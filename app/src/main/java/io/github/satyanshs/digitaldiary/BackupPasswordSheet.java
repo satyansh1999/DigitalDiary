@@ -101,13 +101,13 @@ public class BackupPasswordSheet extends SecureBottomSheet {
       mConfirmLayout.setVisibility(View.GONE);
       note.setVisibility(View.GONE);
       mPrimary.setText(R.string.backup_import_action);
-      mPassword.setImeOptions(EditorInfo.IME_ACTION_DONE);
+      mPassword.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
       mModel.getState().observe(getViewLifecycleOwner(), this::onImportState);
     } else {
       title.setText(R.string.backup_export_title);
       body.setText(R.string.backup_export_body);
       mPrimary.setText(R.string.backup_export_choose_location);
-      mPassword.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+      mPassword.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
       mPassword.addTextChangedListener(new TextWatcher() {
         @Override
         public void beforeTextChanged(CharSequence s, int start, int count, int after) {}

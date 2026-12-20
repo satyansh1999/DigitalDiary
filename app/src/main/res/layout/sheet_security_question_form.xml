@@ -36,6 +36,7 @@
         android:id="@+id/question_custom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:imeOptions="flagNoExtractUi"
         android:importantForAutofill="no"
         android:inputType="textCapSentences"
         android:maxLength="200" />
@@ -54,6 +55,7 @@
         android:id="@+id/question_answer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:imeOptions="flagNoExtractUi"
         android:importantForAutofill="no"
         android:inputType="textVisiblePassword|textNoSuggestions"
         android:maxLength="200"
