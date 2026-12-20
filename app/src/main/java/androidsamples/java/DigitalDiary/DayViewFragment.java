@@ -18,13 +18,25 @@ import androidx.navigation.NavDirections;
 
 import java.util.UUID;
 
+/**
+ * Read-only view of a single day entry (date header, description and full text), with an
+ * "Edit" menu action that opens {@link DayEditFragment}.
+ *
+ * <p>Reached from {@link DayFragment} (via {@link MainActivity#onEntrySelected}) with the Safe
+ * Args argument {@code id}. Uses the <b>Activity-scoped</b> {@link AppViewModel}, shared with
+ * {@link DayEditFragment}, so the selected entry id survives the hop to the edit screen and the
+ * view refreshes automatically when the edit is saved (Room LiveData re-emits).
+ */
 public class DayViewFragment extends Fragment {
     private static final String TAG = "DayViewFragment";
+    /** mTitle = day number, mTitle2 = ordinal suffix ("st"/"nd"/...), mTitle3 = "Month, Year". */
     private TextView mText, mDesc, mTitle, mTitle2, mTitle3;
     private AppViewModel appViewModel;
+    /** Latest copy of the entry from the DB; null until loaded (or after deletion). */
     private DiaryEntry mEntry;
     private UUID entryId;
 
+    /** Reads the {@code id} argument and selects that entry in the shared ViewModel. */
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -48,6 +60,10 @@ public class DayViewFragment extends Fragment {
         return view;
     }
 
+    /** Observes the selected entry and redraws whenever it changes in the DB. */
+    // TODO: observing with requireActivity() keeps this observer alive after the fragment's
+    //  view is destroyed; since the ViewModel is Activity-scoped, a later loadEntry() from
+    //  another screen will call updateUI() on stale views. Use getViewLifecycleOwner().
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -64,6 +80,11 @@ public class DayViewFragment extends Fragment {
         inflater.inflate(R.menu.fragment_day_view, menu);
     }
 
+    /**
+     * "Edit" menu item: opens {@link DayEditFragment} in edit mode with Safe Args
+     * {@code (entryId, edit = true, group = this entry's folder)}.
+     */
+    // NOTE: NPE if tapped before the entry has loaded (mEntry still null).
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == R.id.menu_edit_entry) {
@@ -74,6 +95,7 @@ public class DayViewFragment extends Fragment {
         return super.onOptionsItemSelected(item);
     }
 
+    /** Copies {@link #mEntry} into the text views (day, ordinal suffix, "Month, Year", desc, text). */
     private void updateUI() {
         mText.setText(mEntry.getText());
         mDesc.setText(mEntry.getDesc());
@@ -82,4 +104,3 @@ public class DayViewFragment extends Fragment {
         mTitle3.setText(MainActivity.getMonthYear(mEntry.getMonth(),mEntry.getYear()));
     }
 }
-

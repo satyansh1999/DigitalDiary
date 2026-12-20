@@ -1,21 +1,13 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
-buildscript {
-  repositories {
-    google()
-    mavenCentral()
-  }
-  dependencies {
-    classpath "com.android.tools.build:gradle:7.0.3"
+// Plugin versions are declared here once and applied (without a version) in app/build.gradle.
+plugins {
+  id 'com.android.application' version '8.13.2' apply false
 
-    // NOTE: Do not place your application dependencies here; they belong
-    // in the individual module build.gradle files
-
-    // for safe args; see https://developer.android.com/guide/navigation/navigation-getting-started#ensure_type-safety_by_using_safe_args
-    def nav_version = "2.4.0-alpha02"
-    classpath "androidx.navigation:navigation-safe-args-gradle-plugin:$nav_version"
-  }
+  // for safe args; see https://developer.android.com/guide/navigation/navigation-getting-started#ensure_type-safety_by_using_safe_args
+  // Keep this version in sync with nav_version in app/build.gradle.
+  id 'androidx.navigation.safeargs' version '2.9.8' apply false
 }
 
-task clean(type: Delete) {
-  delete rootProject.buildDir
+tasks.register('clean', Delete) {
+  delete rootProject.layout.buildDirectory
 }
