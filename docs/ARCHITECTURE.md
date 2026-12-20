@@ -1,6 +1,6 @@
 # Digital Diary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. It is written from the code on the `release/v3.0` branch. Build instructions are in the [README](../README.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
+This guide describes how the app is built so that it can be changed safely. It describes version 3.0 of the app. Build instructions are in the [README](../README.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
 
 All Java sources are in one package, `io.github.satyanshs.digitaldiary`, under [app/src/main/java/io/github/satyanshs/digitaldiary/](../app/src/main/java/io/github/satyanshs/digitaldiary/). Class names below refer to files in that folder.
 
@@ -432,7 +432,7 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are from `app/build/test-results/testDebugUnitTest` on `release/v3.0`: **117 JVM tests in 11 classes, all passing.**
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are from `app/build/test-results/testDebugUnitTest` for version 3.0: **118 JVM tests in 11 classes, all passing.**
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
@@ -444,7 +444,7 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `DiaryBackupTest` | JVM | 18 | CSV round trip of tricky text, header, nulls, CRLF/BOM, legacy `==>>`, rejection of bad files. |
 | `EntryDateComparatorTest` | JVM | 5 | Ordering by year, month, day. |
 | `PinBufferTest` | JVM | 2 | Append/backspace/take, and that typing more than 12 digits never matches. |
-| `PinManagerTest` | JVM | 26 | Setup, checks, persisted lockouts (new instance, reboot), commit-before-hash, reset tokens, malformed records. |
+| `PinManagerTest` | JVM | 27 | Setup, checks, wrong-PIN count, persisted lockouts (new instance, reboot), commit-before-hash, reset tokens, malformed records. |
 | `PinRulesTest` | JVM | 5 | Length, digits, repeats, runs. |
 | `ThemePrefsTest` | JVM | 3 | `nightModeFor`: explicit Light/Dark, System default by API level, unknown values. |
 | `DayFragmentTest` | Instrumented | 1 | Launches `DayFragment` in a `FragmentScenario` with a `TestNavHostController` and checks the "New entry" FAB navigates to `dayEditFragment`. |
