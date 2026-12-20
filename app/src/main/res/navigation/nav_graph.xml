@@ -24,8 +24,8 @@
 
   <fragment
       android:id="@+id/DayFragment"
-      android:name="androidsamples.java.DigitalDiary.DayFragment"
-      android:label="fragment_entry_list"
+      android:name="io.github.satyanshs.digitaldiary.DayFragment"
+      android:label=""
       tools:layout="@layout/fragment_day">
     <!-- New entry: args (entryId = placeholder UUID, edit = false, group = this folder). -->
     <action
@@ -50,8 +50,8 @@
 
   <fragment
       android:id="@+id/DayEditFragment"
-      android:name="androidsamples.java.DigitalDiary.DayEditFragment"
-      android:label="fragment_entry_details"
+      android:name="io.github.satyanshs.digitaldiary.DayEditFragment"
+      android:label=""
       tools:layout="@layout/fragment_day_edit">
     <!-- entryId: entry to edit (ignored when edit = false); edit: update vs insert;
          group: id of the month folder the entry belongs to. -->
@@ -72,8 +72,8 @@
 
   <fragment
       android:id="@+id/monthFragment"
-      android:name="androidsamples.java.DigitalDiary.MonthFragment"
-      android:label="fragment_entry_groups"
+      android:name="io.github.satyanshs.digitaldiary.MonthFragment"
+      android:label=""
       tools:layout="@layout/fragment_month">
     <action
         android:id="@+id/groupSelectedAction"
@@ -93,15 +93,15 @@
   <!-- "edit" is passed but currently not read by DatePickerFragment. -->
   <dialog
       android:id="@+id/DatePickerFragment"
-      android:name="androidsamples.java.DigitalDiary.DatePickerFragment">
+      android:name="io.github.satyanshs.digitaldiary.DatePickerFragment">
     <argument
         android:name="edit"
         app:argType="boolean" />
   </dialog>
   <fragment
       android:id="@+id/monthPicker"
-      android:name="androidsamples.java.DigitalDiary.MonthPicker"
-      android:label="MonthPicker"
+      android:name="io.github.satyanshs.digitaldiary.MonthPicker"
+      android:label=""
       tools:layout="@layout/fragment_month_picker">
     <!-- id: month folder to edit (random/unused when adding); edit: update vs insert. -->
     <argument
@@ -113,8 +113,8 @@
   </fragment>
   <fragment
       android:id="@+id/dayViewFragment"
-      android:name="androidsamples.java.DigitalDiary.DayViewFragment"
-      android:label="DayViewFragment"
+      android:name="io.github.satyanshs.digitaldiary.DayViewFragment"
+      android:label=""
       tools:layout="@layout/fragment_day_view">
     <action
         android:id="@+id/action_dayViewFragment_to_DayEditFragment"

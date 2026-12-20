@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The package/applicationId is set by "namespace"/"applicationId" in app/build.gradle. -->
 
-    <!-- Storage permissions are only used by CSV export/import in MonthFragment
+    <!-- Storage permissions are only used by backup export/import in MonthFragment
          (file: <external storage root>/DigitalDiary/diary.csv).
          - Android 10 and below: READ/WRITE_EXTERNAL_STORAGE runtime permissions.
          - Android 11+: MANAGE_EXTERNAL_STORAGE ("All files access"), granted by the user in
@@ -21,7 +21,7 @@
       android:name=".DiaryApplication"
       android:allowBackup="true"
       android:icon="@mipmap/ic_launcher"
-      android:label="DigitalDiary"
+      android:label="@string/app_name"
       android:roundIcon="@mipmap/ic_launcher_round"
       android:supportsRtl="true"
       android:theme="@style/Theme.DigitalDiary"
@@ -32,8 +32,7 @@
       <activity
           android:name=".LockScreenActivity"
           android:exported="true"
-          android:label="DigitalDiary"
-          android:theme="@style/Theme.DigitalDiary.NoActionBar" >
+          android:theme="@style/Theme.DigitalDiary.Stealth" >
         <intent-filter>
           <action android:name="android.intent.action.MAIN" />
           <category android:name="android.intent.category.LAUNCHER" />

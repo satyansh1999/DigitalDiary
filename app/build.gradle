@@ -4,16 +4,16 @@ plugins {
 }
 
 android {
-  namespace = 'androidsamples.java.DigitalDiary'
+  namespace = 'io.github.satyanshs.digitaldiary'
   compileSdk = 35
 
   defaultConfig {
-    applicationId = "androidsamples.java.DigitalDiary"
+    applicationId = "io.github.satyanshs.digitaldiary"
     minSdk = 21
     // Kept at 34 (not 35) to avoid the forced edge-to-edge layout behaviour of API 35.
     targetSdk = 34
-    versionCode = 2
-    versionName = "2.0"
+    versionCode = 3
+    versionName = "3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -27,9 +27,6 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
-  }
-  buildFeatures {
-    viewBinding = true
   }
 }
 
@@ -65,9 +62,6 @@ dependencies {
 
   // Testing Navigation
   androidTestImplementation "androidx.navigation:navigation-testing:$nav_version"
-
-  // needed for instantTaskExecutorRule
-  androidTestImplementation "androidx.arch.core:core-testing:2.2.0"
 
   // Reads/writes the diary.csv backup (see DiaryBackup).
   // commons-logging (pulled in via commons-beanutils) clashes with classes Android already
