@@ -28,13 +28,13 @@
           android:id="@+id/grid_stat_tiles"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
+          android:layout_marginHorizontal="-4dp"
           android:columnCount="@integer/stats_tile_columns"
           android:useDefaultMargins="false" />
 
       <TextView
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          android:layout_marginHorizontal="4dp"
           android:layout_marginTop="4dp"
           android:text="@string/stats_streak_hint"
           android:textAppearance="?attr/textAppearanceBodySmall"

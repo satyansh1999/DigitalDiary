@@ -20,8 +20,9 @@ import java.util.List;
  * can get a new entry without creating its month first).
  */
 public class CalendarViewModel extends ViewModel {
-  private static final String KEY_YEAR = "year";
-  private static final String KEY_MONTH = "month";
+  // Keys must differ from the nav arguments "year"/"month", which the SavedStateHandle also holds.
+  private static final String KEY_YEAR = "calendar_shown_year";
+  private static final String KEY_MONTH = "calendar_shown_month";
 
   /** A year and 0-based month. */
   public static final class YearMonth {
@@ -54,7 +55,7 @@ public class CalendarViewModel extends ViewModel {
   void init(int year, int month) {
     Integer savedYear = mState.get(KEY_YEAR);
     Integer savedMonth = mState.get(KEY_MONTH);
-    if (savedYear != null && savedMonth != null) {
+    if (savedYear != null && savedMonth != null && savedYear >= 1 && savedMonth >= 0 && savedMonth <= 11) {
       if (mShown.getValue() == null) mShown.setValue(new YearMonth(savedYear, savedMonth));
       return;
     }

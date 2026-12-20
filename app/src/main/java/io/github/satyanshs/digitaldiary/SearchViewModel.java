@@ -22,11 +22,12 @@ import java.util.List;
  * {@link Results} with {@code idle == true} and no rows instead of listing the whole diary.
  */
 public class SearchViewModel extends ViewModel {
-  private static final String KEY_QUERY = "query";
-  private static final String KEY_FAVOURITES = "favourites";
-  private static final String KEY_MOOD = "mood";
-  private static final String KEY_YEAR = "year";
-  private static final String KEY_INITIALISED = "initialised";
+  // Keys must differ from the screen's nav arguments, which the SavedStateHandle also holds.
+  private static final String KEY_QUERY = "search_query";
+  private static final String KEY_FAVOURITES = "search_favourites";
+  private static final String KEY_MOOD = "search_mood";
+  private static final String KEY_YEAR = "search_year";
+  private static final String KEY_INITIALISED = "search_initialised";
 
   /** What is being searched for. */
   public static final class Request {

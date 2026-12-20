@@ -52,6 +52,16 @@ public class DiscoverScreensTest {
   }
 
   @Test
+  public void calendarDefaultsToCurrentMonth() {
+    // Default arguments (-1/-1), as from the home toolbar.
+    Bundle args = new CalendarFragmentArgs.Builder().build().toBundle();
+    FragmentScenario.launchInContainer(CalendarFragment.class, args, R.style.Theme_DigitalDiary);
+    Calendar today = Calendar.getInstance();
+    onView(withId(R.id.button_calendar_title)).check(matches(withText(DateLabels.monthYear(
+        today.get(Calendar.MONTH), today.get(Calendar.YEAR), Locale.getDefault()))));
+  }
+
+  @Test
   public void calendarKeepsMonthAcrossRecreation() {
     Bundle args = new CalendarFragmentArgs.Builder().setYear(2024).setMonth(1).build().toBundle();
     FragmentScenario<CalendarFragment> scenario =
