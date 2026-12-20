@@ -1,6 +1,6 @@
 # DigitalDiary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. Everything here is taken from the code on the `release/v2.0` branch. For build instructions see the [README](../README.md).
+This guide describes how the app is built so that it can be changed safely. It describes version 2.0 of the app. For build instructions see the [README](../README.md).
 
 All Java sources live in one package, `androidsamples.java.DigitalDiary`, under [app/src/main/java/androidsamples/java/DigitalDiary/](../app/src/main/java/androidsamples/java/DigitalDiary/). Paths below are relative to that folder unless they start with `../`.
 
