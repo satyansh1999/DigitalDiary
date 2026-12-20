@@ -57,7 +57,7 @@ Tests: 268 JVM tests in 24 classes and 45 instrumented tests in 10 classes, all 
 ## v4.0 (versionCode 4): colour themes and dictation
 
 - **Colour themes.** Settings > Colour theme picks one of eight palettes: Indigo (the v3.0 look), Wallpaper (Material dynamic colour, Android 12+), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine and Dracula, each in light and dark, with text contrast checked against WCAG AA. The picker is a bottom sheet with a preview of each palette, and a choice applies at once. The stealth lock screen is unaffected.
-- **Dictation.** A microphone button in the entry editor dictates into the Title or text with Android's on-device speech recogniser in a continuous session (Android 13+). No cloud recognition, no stored audio, and recognised text is never logged. Adds the `RECORD_AUDIO` permission, the app's first. Design and deviations: [docs/plans/speech-to-text.md](docs/plans/speech-to-text.md).
+- **Dictation.** A microphone button in the entry editor dictates into the Title or text with Android's on-device speech recogniser in a continuous session (Android 13+). No cloud recognition, no stored audio, and recognised text is never logged. Adds the `RECORD_AUDIO` permission, the app's first.
 - The forgot-PIN gesture is hinted after the second wrong PIN in a row and on lockout.
 
 ## v3.0 (versionCode 3): new app ID, redesign, user PIN and encrypted backups

@@ -35,4 +35,3 @@ You need JDK 17 and Android SDK platform 35. Requirements, tests, lint, screensh
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Known issues and limitations |
 | [docs/MIGRATING.md](docs/MIGRATING.md) | Moving your diary from the old app (v1.0/v2.0) |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
-| [docs/plans/](docs/plans/) | Design notes (speech-to-text, v5) |

@@ -35,10 +35,15 @@ DigitalDiary/
 ├── settings.gradle             Repositories, includes :app
 ├── gradle.properties           JVM args, android.useAndroidX
 ├── gradle/wrapper/             Gradle wrapper (8.14.9)
+├── README.md                   Overview and links to the documents below
+├── CHANGELOG.md                What changed in each version
 ├── docs/
-│   ├── ARCHITECTURE.md         Developer guide
-│   ├── SECURITY.md             Threat model, PIN storage, lockout, .ddbackup format, protect features
-│   └── plans/                  Design notes (speech-to-text, v5)
+│   ├── ARCHITECTURE.md         Developer guide (this file)
+│   ├── BUILDING.md             Requirements, build, install, tests, lint
+│   ├── FEATURES.md             Everything the app does, by area
+│   ├── LIMITATIONS.md          Known issues and limitations
+│   ├── MIGRATING.md            Moving a diary from the old app (v1/v2)
+│   └── SECURITY.md             Threat model, PIN storage, lockout, .ddbackup format, protect features
 └── app/
     ├── build.gradle            SDK levels, version, dependencies, R8 for release, SECURE_WINDOWS / -PallowScreenshots
     ├── proguard-rules.pro      R8 keep rules; strips Log.v/d/i from release builds
@@ -576,7 +581,7 @@ The security side is specified in [SECURITY.md section 8](SECURITY.md#8-protect-
 
 `DictationText` (pure Java, unit-tested) computes where a phrase goes and the spacing and capitalisation around it: a selection is replaced; a space is added before the phrase unless it follows whitespace, and after it when the cursor was before a letter or digit; the first letter is capitalised at the start of the field, after a sentence end or after a new line.
 
-`DayEditFragment` owns the `RECORD_AUDIO` request: a rationale dialog, then `RequestPermission` under `AppLock.launchExternal` (so the system dialog does not trigger the re-lock), a Snackbar on denial, and an "Open settings" dialog when permanently denied. A missing language pack is reported from the recogniser's error with a **Download** action (`triggerModelDownload`). Phrases go into the field that last had focus (Title or text) with `Editable.replace`, so they are ordinary, unsaved text. Dictation is cancelled in `onPause` (the phrase in progress is dropped) and the recogniser released in `onDestroyView`. Privacy: on-device recogniser only, no cloud fallback, no audio stored, recognised text never logged. Design and deviations from the plan: [plans/speech-to-text.md](plans/speech-to-text.md).
+`DayEditFragment` owns the `RECORD_AUDIO` request: a rationale dialog, then `RequestPermission` under `AppLock.launchExternal` (so the system dialog does not trigger the re-lock), a Snackbar on denial, and an "Open settings" dialog when permanently denied. A missing language pack is reported from the recogniser's error with a **Download** action (`triggerModelDownload`). Phrases go into the field that last had focus (Title or text) with `Editable.replace`, so they are ordinary, unsaved text. Dictation is cancelled in `onPause` (the phrase in progress is dropped) and the recogniser released in `onDestroyView`. Privacy: on-device recogniser only, no cloud fallback, no audio stored, recognised text never logged.
 
 ## Theming
 
