@@ -33,6 +33,8 @@ import java.util.List;
  * the process dies while the picker is open, the password is gone: the export is abandoned with
  * "The backup was interrupted" and the file the picker created is deleted.
  *
+ * <p>A verified export records its time in {@link PrivacyPrefs#setLastBackupAt(long)}.
+ *
  * <p>Threading: reading/decrypting runs on {@link SecurityExecutor}; the database part of export
  * and import (and the export's encryption, which needs the rows) runs on the repository executor
  * via {@link DiaryRepository#exportEntries} / {@link DiaryRepository#importEntries}. Results come
@@ -175,6 +177,8 @@ public class BackupViewModel extends AndroidViewModel {
     }, new DiaryRepository.ResultCallback<Integer>() {
       @Override
       public void onSuccess(Integer count) {
+        // The file was written and read back successfully: remember when (backup reminder).
+        PrivacyPrefs.get(getApplication()).setLastBackupAt(System.currentTimeMillis());
         finish(Message.plural(R.plurals.backup_export_done, count));
       }
 
