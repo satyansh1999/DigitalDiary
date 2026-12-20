@@ -5,7 +5,6 @@ import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.preference.ListPreference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -13,11 +12,11 @@ import androidx.preference.PreferenceFragmentCompat;
 /**
  * Single-choice dialog for a {@link ListPreference} (Settings &rarr; Theme), built with
  * {@link Dialogs} so it has the Material 3 look of the app's other dialogs, and with its window
- * marked secure ({@link SecureWindows}). Replaces androidx.preference's own list dialog; shown by
- * {@link SettingsFragment#onDisplayPreferenceDialog} in the settings fragment's child fragment
- * manager, so it finds the preference again after a rotation.
+ * marked secure before it is shown ({@link SecureDialogFragment}). Replaces androidx.preference's
+ * own list dialog; shown by {@link SettingsFragment#onDisplayPreferenceDialog} in the settings
+ * fragment's child fragment manager, so it finds the preference again after a rotation.
  */
-public class SecureListPreferenceDialog extends DialogFragment {
+public class SecureListPreferenceDialog extends SecureDialogFragment {
   private static final String ARG_KEY = "key";
 
   /** @param key key of the ListPreference to edit */
@@ -55,7 +54,6 @@ public class SecureListPreferenceDialog extends DialogFragment {
   @Override
   public void onStart() {
     super.onStart();
-    SecureWindows.apply(getDialog());
     if (findListPreference() == null) dismiss();
   }
 

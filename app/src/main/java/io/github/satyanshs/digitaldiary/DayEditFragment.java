@@ -17,10 +17,10 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.MenuProvider;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
-import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 
@@ -109,6 +109,18 @@ public class DayEditFragment extends Fragment {
       mInitialBody = savedInstanceState.getString(STATE_INITIAL_BODY, "");
       mInitialDate = savedInstanceState.getLong(STATE_INITIAL_DATE);
     }
+    // The date picker's window must be marked secure before it is first shown. MaterialDatePicker
+    // is final (no onCreateDialog override), but its dialog already exists when its view has been
+    // created, which is before onStart() shows it. Registered here so a picker restored after
+    // rotation is covered too.
+    getChildFragmentManager().registerFragmentLifecycleCallbacks(
+        new FragmentManager.FragmentLifecycleCallbacks() {
+          @Override
+          public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f,
+                                            @NonNull View v, @Nullable Bundle savedInstanceState) {
+            if (f instanceof DialogFragment) SecureWindows.apply(((DialogFragment) f).getDialog());
+          }
+        }, false);
   }
 
   @Nullable
@@ -254,7 +266,10 @@ public class DayEditFragment extends Fragment {
     picker.show(getChildFragmentManager(), TAG_DATE_PICKER);
   }
 
-  /** Receives the picked date and marks the picker's window secure whenever it starts. */
+  /**
+   * Receives the picked date. (The picker's window is marked secure by the callback registered
+   * in {@link #onCreate}.)
+   */
   private void attachDatePicker(@NonNull MaterialDatePicker<?> picker) {
     picker.addOnPositiveButtonClickListener(selection -> {
       if (!(selection instanceof Long)) return;
@@ -264,12 +279,6 @@ public class DayEditFragment extends Fragment {
       mDay = date[2];
       showDate();
       updateDiscardCallback();
-    });
-    picker.getLifecycle().addObserver(new DefaultLifecycleObserver() {
-      @Override
-      public void onStart(@NonNull LifecycleOwner owner) {
-        SecureWindows.apply(picker.getDialog());
-      }
     });
   }
 

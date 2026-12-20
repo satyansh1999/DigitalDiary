@@ -50,7 +50,7 @@ import java.util.UUID;
  * sheet); "Save" updates the folder (its entries keep their own dates) and closes the sheet.
  *
  * <p>The selection survives rotation (instance state). The sheet window is marked secure in
- * {@link #onStart()}.
+ * {@link #onCreateDialog}, before it is first shown.
  */
 public class MonthPickerSheet extends BottomSheetDialogFragment {
   private static final String STATE_YEAR = "year", STATE_MONTH = "month", STATE_FILLED = "filled";
@@ -158,12 +158,23 @@ public class MonthPickerSheet extends BottomSheetDialogFragment {
     validate();
   }
 
-  /** Expands the sheet fully (also in landscape) and marks its window secure. */
+  /**
+   * Marks the sheet's window secure before it is first shown (dialog windows do not inherit
+   * FLAG_SECURE from the Activity; see {@link SecureWindows}).
+   */
+  @NonNull
+  @Override
+  public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+    Dialog dialog = super.onCreateDialog(savedInstanceState);
+    SecureWindows.apply(dialog);
+    return dialog;
+  }
+
+  /** Expands the sheet fully (also in landscape). */
   @Override
   public void onStart() {
     super.onStart();
     Dialog dialog = getDialog();
-    SecureWindows.apply(dialog);
     if (dialog instanceof BottomSheetDialog) {
       BottomSheetBehavior<?> behavior = ((BottomSheetDialog) dialog).getBehavior();
       behavior.setSkipCollapsed(true);
