@@ -23,7 +23,7 @@ import java.util.UUID;
  *   <li>{@link DayViewFragment} and {@link DayEditFragment}: activity-scoped
  *       ({@code ViewModelProvider(requireActivity())}), so they share one instance and one
  *       selected-entry id.</li>
- *   <li>{@link MonthPicker}: created with {@code new}, i.e. not managed by the framework.</li>
+ *   <li>{@link MonthPicker}: fragment-scoped via {@code new ViewModelProvider(this)}.</li>
  * </ul>
  *
  * <p>Write methods return immediately; the work runs on the repository's background executor.
@@ -64,7 +64,7 @@ public class AppViewModel extends ViewModel {
     public LiveData<List<DiaryEntry>> getAllEntriesOfGroup(UUID grp) {
         return mRepository.getAllEntriesOfGroup(grp);
     }
-    /** @return LiveData of every row in the table (used by CSV export). */
+    /** @return LiveData of every row in the table. */
     public LiveData<List<DiaryEntry>> getAllEntries() {
         return mRepository.getAllEntries();
     }
@@ -95,5 +95,23 @@ public class AppViewModel extends ViewModel {
     void deleteAll() {
         Log.d(TAG, "Deleting all data");
         mRepository.deleteAll();
+    }
+
+    /**
+     * Async backup export; see {@link DiaryRepository#exportEntries}. {@code sink} runs on a
+     * background thread, {@code callback} (row count) on the main thread.
+     */
+    public void exportEntries(DiaryRepository.BackupSink sink,
+                              DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.exportEntries(sink, callback);
+    }
+
+    /**
+     * Async backup import that keeps existing rows; see {@link DiaryRepository#importEntries}.
+     * {@code source} runs on a background thread, {@code callback} on the main thread.
+     */
+    public void importEntries(DiaryRepository.BackupSource source,
+                              DiaryRepository.ResultCallback<DiaryRepository.ImportResult> callback) {
+        mRepository.importEntries(source, callback);
     }
 }

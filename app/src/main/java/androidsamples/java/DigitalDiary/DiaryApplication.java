@@ -4,14 +4,20 @@ import android.app.Application;
 
 /**
  * Custom {@link Application} (registered via {@code android:name} in AndroidManifest.xml).
- * Its only job is to initialise the {@link DiaryRepository} singleton before any Activity,
- * Fragment or {@link AppViewModel} asks for it.
+ * Runs once per process, before any Activity is created, and:
+ * <ul>
+ *   <li>initialises the {@link DiaryRepository} singleton before any Activity, Fragment or
+ *       {@link AppViewModel} asks for it;</li>
+ *   <li>starts {@link AppLock}'s foreground/background tracking, which re-locks the diary when
+ *       the app returns from the background.</li>
+ * </ul>
  */
 public class DiaryApplication extends Application {
-  /** Runs once per process, before any Activity is created. Initialises the repository/DB. */
+  /** Runs once per process, before any Activity is created. Initialises the repository/DB and the app lock. */
   @java.lang.Override
   public void onCreate() {
     super.onCreate();
     DiaryRepository.init(this);
+    AppLock.init();
   }
 }

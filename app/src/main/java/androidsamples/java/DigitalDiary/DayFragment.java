@@ -54,6 +54,8 @@ public class DayFragment extends Fragment {
   private TextView tv;
   /** The month-folder row itself (not a day entry); null until its LiveData emits. */
   private DiaryEntry mEntry;
+  /** Adapter of the entry list; created with the view in {@link #onCreateView}. */
+  private EntryListAdapter mAdapter;
 
   /**
    * Reads the required {@code group} argument and selects the folder row in the ViewModel.
@@ -68,7 +70,7 @@ public class DayFragment extends Fragment {
     mAppViewModel.loadEntry(group);
   }
 
-  /** Inflates the list, wires the "add entry" FAB, and starts observing this folder's entries. */
+  /** Inflates the list and wires the "add entry" FAB. Data is observed in {@link #onViewCreated}. */
   @Nullable
   @Override
   public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -81,21 +83,21 @@ public class DayFragment extends Fragment {
 
     RecyclerView entriesList = view.findViewById(R.id.recyclerView);
     entriesList.setLayoutManager(new LinearLayoutManager(getActivity()));
-    EntryListAdapter adapter = new EntryListAdapter(getActivity());
-    entriesList.setAdapter(adapter);
-
-    // TODO: requireActivity() as lifecycle owner leaks an observer (and the adapter/views it
-    //  references) every time this screen is opened; it stays active until MainActivity is
-    //  destroyed. Use getViewLifecycleOwner() here and in onViewCreated().
-    mAppViewModel.getAllEntriesOfGroup(group).observe(requireActivity(), adapter::setEntries);
+    mAdapter = new EntryListAdapter(getActivity());
+    entriesList.setAdapter(mAdapter);
     return view;
   }
 
-  /** Observes the folder row so the header shows its "Month, Year". */
+  /**
+   * Observes this folder's entries (fills the list) and the folder row itself (header shows its
+   * "Month, Year"). Both observers are tied to the view's lifecycle, so they are removed when
+   * the view is destroyed (e.g. when navigating to another screen).
+   */
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    mAppViewModel.getEntryLiveData().observe(requireActivity(),
+    mAppViewModel.getAllEntriesOfGroup(group).observe(getViewLifecycleOwner(), mAdapter::setEntries);
+    mAppViewModel.getEntryLiveData().observe(getViewLifecycleOwner(),
             entry -> {
               this.mEntry = entry;
               if(entry != null) tv.setText(MainActivity.getMonthYear(mEntry.getMonth(), mEntry.getYear()));
@@ -132,14 +134,17 @@ public class DayFragment extends Fragment {
 
   /**
    * "Delete" menu item: confirms, then deletes this folder and every entry in it (async), and
-   * navigates back to the folder list.
+   * navigates back to the folder list. Ignored until the folder row has loaded ({@link #mEntry}
+   * is still null), because the confirmation message needs its month and year.
    */
-  // NOTE: mEntry can still be null if the menu is used before the folder row has loaded,
-  //  which would throw a NullPointerException when building the message.
   @Override
   public boolean onOptionsItemSelected(@NonNull MenuItem item) {
     if (item.getItemId() == R.id.menu_delete_group) {
       Log.d(TAG, "Group Delete button clicked");
+      if (mEntry == null) {
+        Log.d(TAG, "Folder not loaded yet; ignoring delete");
+        return true;
+      }
 
       AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
       alert.setTitle("Delete Folder");
@@ -225,7 +230,7 @@ public class DayFragment extends Fragment {
     }
   }
 
-  /** RecyclerView adapter over this folder's day entries; fed by the LiveData observer in {@link #onCreateView}. */
+  /** RecyclerView adapter over this folder's day entries; fed by the LiveData observer in {@link #onViewCreated}. */
   private class EntryListAdapter extends RecyclerView.Adapter<EntryViewHolder> {
     private final LayoutInflater mInflater;
     private List<DiaryEntry> mEntries;

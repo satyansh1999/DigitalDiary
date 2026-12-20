@@ -29,18 +29,25 @@ public class DatePickerFragment extends DialogFragment {
   /** {@link DayEditFragment}'s date button, found through the Activity (both share its view tree). */
   private Button mEditDate;
 
+  /**
+   * Starts the calendar on the date DayEditFragment currently shows (its static fields; the
+   * entry's date in edit mode, today in add mode). Falls back to today if they were never set.
+   */
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     calendar = Calendar.getInstance();
+    if (DayEditFragment.year > 0) {
+      calendar.set(DayEditFragment.year, DayEditFragment.month, DayEditFragment.day);
+    }
     mEditDate = requireActivity().findViewById(R.id.btn_entry_date);
   }
 
   /**
-   * Builds a {@link DatePickerDialog} that opens on today's date. On selection it stores the
-   * date in DayEditFragment's static fields and shows it as {@code d-M-yyyy} (month shown 1-based).
+   * Builds a {@link DatePickerDialog} that opens on the currently selected date (see
+   * {@link #onCreate}). On selection it stores the date in DayEditFragment's static fields and
+   * shows it as {@code d-M-yyyy} (month shown 1-based).
    */
-  // NOTE: the dialog always opens on today's date, not the date currently set on the entry.
   @NonNull
   @Override
   public Dialog onCreateDialog(Bundle savedInstanceState) {

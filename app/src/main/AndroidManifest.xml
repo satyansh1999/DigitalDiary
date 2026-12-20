@@ -27,7 +27,8 @@
       android:theme="@style/Theme.DigitalDiary"
       android:fullBackupContent="@xml/backup_descriptor">
 
-      <!-- Launcher: PIN screen, which starts MainActivity on success. -->
+      <!-- Launcher: PIN screen, which starts MainActivity on success. MainActivity also
+           starts it again ("relock" mode) when the app returns from the background; see AppLock. -->
       <activity
           android:name=".LockScreenActivity"
           android:exported="true"
@@ -39,18 +40,12 @@
         </intent-filter>
       </activity>
 
-      <!-- Hosts the NavHostFragment / nav_graph.xml.
-           TODO (security): exported="true" plus this intent filter lets any app or
-           `adb shell am start` open MainActivity directly and bypass the lock screen.
-           It only needs to be started internally, so exported="false" (and no intent
-           filter) would be safer. -->
+      <!-- Hosts the NavHostFragment / nav_graph.xml. Not exported and no intent filter: it is
+           only started by LockScreenActivity, so other apps and `adb shell am start` cannot
+           open it and skip the PIN. -->
       <activity
           android:name=".MainActivity"
-          android:exported="true">
-        <intent-filter>
-          <action android:name="android.intent.action.VIEW" />
-        </intent-filter>
-      </activity>
+          android:exported="false" />
 
   </application>
 

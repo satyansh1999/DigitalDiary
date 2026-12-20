@@ -60,14 +60,15 @@ public class DayViewFragment extends Fragment {
         return view;
     }
 
-    /** Observes the selected entry and redraws whenever it changes in the DB. */
-    // TODO: observing with requireActivity() keeps this observer alive after the fragment's
-    //  view is destroyed; since the ViewModel is Activity-scoped, a later loadEntry() from
-    //  another screen will call updateUI() on stale views. Use getViewLifecycleOwner().
+    /**
+     * Observes the selected entry and redraws whenever it changes in the DB. The observer is tied
+     * to the view's lifecycle, so it stops when the view is destroyed (e.g. while
+     * {@link DayEditFragment} is shown) and never touches stale views.
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        appViewModel.getEntryLiveData().observe(requireActivity(),
+        appViewModel.getEntryLiveData().observe(getViewLifecycleOwner(),
                 entry -> {
                     this.mEntry = entry;
                     if (entry != null) updateUI();
@@ -82,13 +83,17 @@ public class DayViewFragment extends Fragment {
 
     /**
      * "Edit" menu item: opens {@link DayEditFragment} in edit mode with Safe Args
-     * {@code (entryId, edit = true, group = this entry's folder)}.
+     * {@code (entryId, edit = true, group = this entry's folder)}. Ignored until the entry has
+     * loaded ({@link #mEntry} is still null), because its folder id is needed.
      */
-    // NOTE: NPE if tapped before the entry has loaded (mEntry still null).
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == R.id.menu_edit_entry) {
             Log.d(TAG, "Edit button clicked");
+            if (mEntry == null) {
+                Log.d(TAG, "Entry not loaded yet; ignoring edit");
+                return true;
+            }
             NavDirections action = DayViewFragmentDirections.actionDayViewFragmentToDayEditFragment(entryId, true, mEntry.getGroup());
             MainActivity.navController.navigate(action);
         }

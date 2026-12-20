@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData;
 import androidx.room.Dao;
 import androidx.room.Delete;
 import androidx.room.Insert;
+import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 import androidx.room.Update;
 
@@ -28,13 +29,21 @@ import java.util.UUID;
 public interface DiaryEntryDAO {
     /**
      * Inserts a new row. Uses Room's default conflict strategy (ABORT), so inserting an
-     * existing {@code id} throws {@code SQLiteConstraintException}.
+     * existing {@code id} throws {@code SQLiteConstraintException}. Only used for freshly
+     * created rows (random ids); imports use {@link #insertAllIgnoringConflicts(List)}.
      */
-    // TODO: CSV import re-inserts rows with their original ids; importing data that already
-    //  exists throws on the repository executor thread and crashes the app. Consider
-    //  @Insert(onConflict = OnConflictStrategy.REPLACE or IGNORE).
     @Insert
     void insert(DiaryEntry entry);
+
+    /**
+     * Inserts all rows in one transaction, skipping (not replacing) any row whose {@code id}
+     * already exists, so existing data is never overwritten. Used by backup import.
+     *
+     * @return one row id per input entry, in order; {@code -1} for each entry that was skipped
+     *         because its id already existed
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    List<Long> insertAllIgnoringConflicts(List<DiaryEntry> entries);
 
     /** Updates the row with the same primary key; no-op if it does not exist. */
     @Update
@@ -66,9 +75,16 @@ public interface DiaryEntryDAO {
     @Query("Delete from diary_table where `group`=(:group) or `id`=(:group)")
     void deleteGroup(UUID group);
 
-    /** Observes every row in the table (folders and day entries). Used by CSV export. */
+    /** Observes every row in the table (folders and day entries). */
     @Query("SELECT * from diary_table")
     LiveData<List<DiaryEntry>> getAllEntries();
+
+    /**
+     * One-shot, blocking read of every row (folders and day entries). Used by backup export.
+     * Must not be called on the main thread (Room throws if it is).
+     */
+    @Query("SELECT * from diary_table")
+    List<DiaryEntry> getAllEntriesNow();
 
     /** Deletes every row in the table. Irreversible. */
     @Query("Delete from diary_table")

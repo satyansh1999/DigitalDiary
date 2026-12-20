@@ -17,7 +17,9 @@ import java.util.UUID;
 
 /**
  * Single host Activity for all diary screens, started by {@link LockScreenActivity} after the
- * correct PIN is entered.
+ * correct PIN is entered. It is not exported (see AndroidManifest.xml), so other apps cannot
+ * start it directly. Whenever it starts while {@link AppLock} reports the app as locked, it puts
+ * {@link LockScreenActivity} on top of itself again (see {@link #onStart()}).
  *
  * <p>Its layout ({@code activity_main.xml}) contains a {@link NavHostFragment} driven by
  * {@code res/navigation/nav_graph.xml}: {@link MonthFragment} (start) &rarr;
@@ -88,6 +90,23 @@ public class MainActivity extends AppCompatActivity implements MonthFragment.Gro
     monthMap.put(9,"October");
     monthMap.put(10,"November");
     monthMap.put(11,"December");
+  }
+
+  /**
+   * Re-lock check. Runs on every start, including when the app returns from the background and
+   * when Android recreates this Activity directly (for example from Recents after the process was
+   * killed, which starts a new, locked process). If {@link AppLock#isLocked()}, the lock screen is
+   * shown on top in relock mode; this Activity and its back stack stay underneath, so a correct
+   * PIN returns the user to where they were.
+   */
+  @Override
+  protected void onStart() {
+    super.onStart();
+    if (AppLock.isLocked()) {
+      Log.d(TAG, "App is locked; showing lock screen");
+      startActivity(LockScreenActivity.newRelockIntent(this));
+      overridePendingTransition(0, 0);
+    }
   }
 
   /** {@link DayFragment.Callbacks}: opens the read-only {@link DayViewFragment} for a day entry. */

@@ -2,7 +2,6 @@ package androidsamples.java.DigitalDiary;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -28,24 +27,30 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.LiveData;
-import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavDirections;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import com.opencsv.CSVReader;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -62,8 +67,9 @@ import java.util.UUID;
  *       sorted oldest-first by {@link entryCompare}.</li>
  * </ul>
  *
- * <p><b>Backup file:</b> {@code <external storage root>/DigitalDiary/diary.csv}. See
- * {@link #exportCSV()} for the format. Access needs "All files access"
+ * <p><b>Backup file:</b> {@code <external storage root>/DigitalDiary/diary.csv}, UTF-8. The
+ * format (CSV with a header row; legacy {@code ==>>} files are still readable) is defined and
+ * documented in {@link DiaryBackup}. Access needs "All files access"
  * ({@code MANAGE_EXTERNAL_STORAGE}) on Android 11+ or READ/WRITE_EXTERNAL_STORAGE below that.
  */
 public class MonthFragment extends Fragment{
@@ -71,16 +77,20 @@ public class MonthFragment extends Fragment{
     private AppViewModel mAppViewModel;
     /** The host Activity, set in {@link #onAttach} and cleared in {@link #onDetach}. */
     private GroupCallbacks mCallbacks = null;
+    /** Backup folder name, relative to the external storage root. */
+    private static final String BACKUP_FOLDER = "DigitalDiary";
+    /** Backup file name inside {@link #BACKUP_FOLDER}. */
+    private static final String BACKUP_FILE = "diary.csv";
     /** Launches the system "All files access" settings screen (Android 11+). */
     private ActivityResultLauncher<Intent> activityResultLauncher;
-    /** Request code for the legacy runtime permission dialog (Android 10 and below). */
-    private static final int STORAGE_REQUEST_CODE = 1;
+    /** Shows the legacy runtime READ/WRITE storage permission dialog (Android 10 and below). */
+    private ActivityResultLauncher<String[]> legacyPermissionLauncher;
     private String[] storagePermissions;
 
     /**
      * Enables the options menu, creates the fragment-scoped ViewModel, and registers the
-     * Activity-result launcher used for the Android 11+ storage permission flow. (Launchers must
-     * be registered before the fragment is STARTED, hence here rather than on click.)
+     * Activity-result launchers used for the storage permission flow. (Launchers must be
+     * registered before the fragment is STARTED, hence here rather than on click.)
      */
     // NOTE: the @SuppressLint below is orphaned (its field was removed), so it now applies to
     //  onCreate() and does nothing useful. Safe to delete.
@@ -97,27 +107,32 @@ public class MonthFragment extends Fragment{
                 Manifest.permission.WRITE_EXTERNAL_STORAGE
         };
         // Called when the user returns from the "All files access" settings screen. It only
-        // shows a toast; the user has to tap Export/Import again afterwards.
-        // NOTE: that settings screen normally returns RESULT_CANCELED, so this RESULT_OK branch
-        //  rarely runs. Checking isExternalStorageManager() regardless of the result code would
-        //  be more reliable.
+        // shows a toast; the user has to tap Export/Import again afterwards. That screen usually
+        // returns RESULT_CANCELED even when access was granted, so the result code is ignored
+        // and the permission itself is checked instead.
         activityResultLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
                 new ActivityResultCallback<ActivityResult>() {
                     @Override
                     public void onActivityResult(ActivityResult result) {
-                        if( result.getResultCode() == Activity.RESULT_OK ){
-                            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R){
-                                if(Environment.isExternalStorageManager()){
-                                    Toast.makeText(requireContext(), "Permission Granted", Toast.LENGTH_SHORT).show();
-                                }
-                                else {
-                                    Toast.makeText(requireContext(), "Storage Permission Required...", Toast.LENGTH_SHORT).show();
-                                }
-                            }
-                        }
+                        showPermissionResult(checkStoragePermission());
                     }
                 });
+        // Android 10 and below: result of the runtime READ/WRITE permission dialog.
+        legacyPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(),
+                (Map<String, Boolean> grants) -> showPermissionResult(checkStoragePermission()));
+    }
+
+    /** Tells the user whether storage access is now granted (they must repeat the action). */
+    private void showPermissionResult(boolean granted) {
+        if (getContext() == null) return;
+        if (granted) {
+            Toast.makeText(getContext(), "Permission granted. Tap Export/Import again.", Toast.LENGTH_SHORT).show();
+        }
+        else {
+            Toast.makeText(getContext(), "Storage permission is required to export or import data.", Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Inflates the folder list, wires the "add month" FAB, and starts observing all folders. */
@@ -134,11 +149,9 @@ public class MonthFragment extends Fragment{
         EntryListAdapter adapter = new EntryListAdapter(getActivity());
         entriesList.setAdapter(adapter);
 
-        // TODO: observing with requireActivity() as the lifecycle owner adds a new observer
-        //  every time this view is recreated (e.g. on returning from DayFragment), and old
-        //  observers keep updating adapters of destroyed views until the Activity dies.
-        //  Use getViewLifecycleOwner() instead.
-        mAppViewModel.getAllGroups().observe(requireActivity(), adapter::setEntries);
+        // Tied to the view's lifecycle, so the observer is removed when this view is destroyed
+        // (e.g. on navigating to DayFragment) instead of piling up on the Activity.
+        mAppViewModel.getAllGroups().observe(getViewLifecycleOwner(), adapter::setEntries);
         return view;
     }
 
@@ -179,9 +192,7 @@ public class MonthFragment extends Fragment{
             Log.d(TAG, "Export Data button clicked");
             AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
             alert.setTitle("Export data");
-            // TODO: wrong message copied from another app: the file is actually
-            //  DigitalDiary/diary.csv, not expenses.csv in a ManageExpenses folder.
-            alert.setMessage("Are you sure you want to export data? The data will be saved in expenses.csv file in ManageExpenses folder.");
+            alert.setMessage("Are you sure you want to export data? The data will be saved in the diary.csv file in the DigitalDiary folder of your shared storage, replacing any existing file.");
             alert.setPositiveButton(android.R.string.yes, (dialog, which) -> {
                 if(checkStoragePermission()) {
                     exportCSV();
@@ -196,10 +207,8 @@ public class MonthFragment extends Fragment{
         else if (item.getItemId() == R.id.restore) {
             Log.d(TAG, "Import Data button clicked");
             AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
-            // TODO: title should be "Import data", and the message should name
-            //  DigitalDiary/diary.csv (not expenses.csv / ManageExpenses).
-            alert.setTitle("Export data");
-            alert.setMessage("Are you sure you want to import data from expenses.csv file in ManageExpenses folder? You will not loose your current data.");
+            alert.setTitle("Import data");
+            alert.setMessage("Are you sure you want to import data from the diary.csv file in the DigitalDiary folder of your shared storage? You will not lose your current data: entries that already exist are kept and only missing ones are added.");
             alert.setPositiveButton(android.R.string.yes, (dialog, which) -> {
                 if(checkStoragePermission()) {
                     importCSV();
@@ -231,140 +240,113 @@ public class MonthFragment extends Fragment{
         alert.show();
     }
 
-    /**
-     * Reads {@code <external storage root>/DigitalDiary/diary.csv} (as written by
-     * {@link #exportCSV()}) and inserts every record it contains, keeping the original ids
-     * and group links so folders and their entries stay connected.
-     *
-     * <p>Parsing: opencsv's {@link CSVReader} reads the file line by line and the fields of each
-     * line are re-joined with "," (and lines with "\n") to rebuild the raw text, which is then
-     * split on the {@code ==>>} delimiter. Tokens are consumed seven at a time in export order
-     * (day, month, year, id, group, desc, text). The final token is the empty remainder after
-     * the last delimiter, hence {@code tokens.length - 1}.
-     *
-     * <p>Runs on the main thread (file I/O); inserts are queued on the repository's background
-     * executor. Any exception is shown as a toast.
-     */
-    // TODO: fragile/buggy import:
-    //  - inserts use the default ABORT conflict strategy, so importing rows that already exist
-    //    (e.g. re-importing the same backup) throws on the DB executor thread and crashes the
-    //    app, despite the dialog promising "You will not loose your current data";
-    //  - routing the text through a CSV parser mangles entries containing double quotes, and
-    //    any entry containing "==>>" shifts every following field;
-    //  - a malformed file can fail halfway, leaving a partial import;
-    //  - CSVReader is never closed (resource leak); file I/O runs on the main thread.
-    //  A real CSV/JSON format written and read with the same library would fix most of this.
-    private void importCSV() {
-        File file = new File(Environment.getExternalStorageDirectory() + "/DigitalDiary/diary.csv");
-        if(!file.exists()) {
-            Toast.makeText(getContext(), "CSV file not found. Rename your file to diary.csv and place it in DigitalDiary folder.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        try {
-            CSVReader reader = new CSVReader(new FileReader(file.getAbsolutePath()));
-            String[] nextLine;
-            StringBuilder text;
-            String fileText = "";
-            text = new StringBuilder();
-            // Rebuild the original file text: CSVReader splits on commas/newlines, so put them back.
-            while ((nextLine = reader.readNext()) != null) {
-                for (int i = 0; i < nextLine.length; i++) {
-                    if (i == nextLine.length - 1) text.append(nextLine[i]).append("\n");
-                    else text.append(nextLine[i]).append(",");
-                }
-            }
-            fileText = text.toString();
-            // NOTE: logs the full diary contents to logcat; remove or guard for release builds.
-            Log.d(TAG,"fileText - " + fileText);
-            String[] tokens = fileText.split("==>>");
-
-            // Seven tokens per DiaryEntry, in the same order exportCSV() writes them.
-            int i = 0;
-            while (i < tokens.length - 1) {
-                DiaryEntry entry = new DiaryEntry();
-                entry.setDay(Integer.parseInt(tokens[i++]));
-                entry.setMonth(Integer.parseInt(tokens[i++]));
-                entry.setYear(Integer.parseInt(tokens[i++]));
-                entry.setId(UUID.fromString(tokens[i++]));
-                entry.setGroup(UUID.fromString(tokens[i++]));
-                entry.setDesc(tokens[i++]);
-                entry.setText(tokens[i++]);
-                mAppViewModel.insert(entry);
-            }
-            Toast.makeText(getContext(), "Data imported", Toast.LENGTH_SHORT).show();
-        }
-        catch (Exception e) {
-            Toast.makeText(getContext(), e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    /**
-     * Writes every row (month folders and day entries) to
-     * {@code <external storage root>/DigitalDiary/diary.csv}, creating the folder if needed and
-     * overwriting any existing file.
-     *
-     * <p><b>File format</b> (despite the .csv name it is not real CSV): every field of every row
-     * is written followed by the delimiter {@code ==>>}, with no record separator and no
-     * escaping, in this order:
-     * <pre>
-     *   day==>>month==>>year==>>id==>>group==>>desc==>>text==>>  (repeated per row)
-     * </pre>
-     * {@code month} is 0-based; {@code id}/{@code group} are UUID strings; {@code desc} and
-     * {@code text} are written raw (they may contain commas and newlines). Month folders are rows
-     * whose group is {@link MainActivity#grp}. {@link #importCSV()} relies on this exact order.
-     *
-     * <p>Threading: obtains all rows through a one-shot LiveData observer (removed after the
-     * first emission), then writes the file in that callback, i.e. on the main thread.
-     */
-    // TODO: file I/O runs on the main thread; FileWriter is not closed if an exception occurs
-    //  (use try-with-resources); text containing "==>>" will corrupt the backup.
+    /** @return the backup file, {@code <external storage root>/DigitalDiary/diary.csv}. */
     // NOTE: Environment.getExternalStorageDirectory() is deprecated. On Android 10 (API 29)
     //  scoped storage applies and the manifest does not set requestLegacyExternalStorage, so
     //  writing to the storage root can fail even with WRITE_EXTERNAL_STORAGE granted. The
     //  Storage Access Framework (ACTION_CREATE_DOCUMENT / ACTION_OPEN_DOCUMENT) would avoid
     //  both this and the MANAGE_EXTERNAL_STORAGE permission (restricted on Google Play).
-    private void exportCSV() {
-        File folder = new File(Environment.getExternalStorageDirectory() + "/DigitalDiary");
-        Log.d(TAG, "CSV filepath : " + folder.getAbsolutePath());
-        boolean isFolderCreated = false;
-        if(!folder.exists()) {
-            isFolderCreated = folder.mkdirs();
-            if(!isFolderCreated) {
-                Toast.makeText(getContext(), "Unable to create storage folder", Toast.LENGTH_SHORT).show();
-                return;
-            }
-        }
-        String filePath = folder.toString() + File.separator +  "diary.csv";
+    private static File backupFile() {
+        return new File(new File(Environment.getExternalStorageDirectory(), BACKUP_FOLDER), BACKUP_FILE);
+    }
 
-        // One-shot read: Room delivers the current table once, the observer writes the file and
-        // then unregisters itself so later DB changes don't re-trigger an export.
-        LiveData<List<DiaryEntry>> data = mAppViewModel.getAllEntries();
-        data.observe(requireActivity(), new Observer<List<DiaryEntry>>() {
-            @Override
-            public void onChanged(List<DiaryEntry> journalEntries) {
-                try {
-                    File csv = new File(filePath);
-                    csv.createNewFile();
-                    FileWriter fw = new FileWriter(filePath);
-                    for (DiaryEntry entry: journalEntries) {
-                        fw.append(entry.getDay() + "==>>");
-                        fw.append(entry.getMonth() + "==>>");
-                        fw.append(entry.getYear() + "==>>");
-                        fw.append(entry.getUid() + "==>>");
-                        fw.append(entry.getGroup() + "==>>");
-                        fw.append(entry.getDesc() + "==>>");
-                        fw.append(entry.getText() + "==>>");
+    /**
+     * Restores the backup file into the database, keeping existing data: rows whose id already
+     * exists are skipped, missing rows are added with their original ids and group links, so
+     * folders and their entries stay connected. Accepts the current CSV format and the legacy
+     * {@code ==>>} format (see {@link DiaryBackup}).
+     *
+     * <p>All-or-nothing: the whole file is parsed and validated before anything is inserted, so
+     * a malformed file imports nothing. Reading, parsing and the insert transaction run on the
+     * repository's background executor; the outcome (added/skipped counts or an error) is shown
+     * as a toast on the main thread.
+     */
+    private void importCSV() {
+        // Application context: the toast still works if the user leaves this screen meanwhile.
+        Context appContext = requireContext().getApplicationContext();
+        File file = backupFile();
+        mAppViewModel.importEntries(
+                () -> {
+                    if (!file.exists()) {
+                        throw new FileNotFoundException(file.getPath());
                     }
-                    fw.flush();
-                    fw.close();
-                    Toast.makeText(getContext(), "Data exported", Toast.LENGTH_SHORT).show();
-                }
-                catch (Exception e) {
-                    Toast.makeText(getContext(), e.getClass() + " - " + e.getMessage(), Toast.LENGTH_LONG).show();
-                }
-                data.removeObserver(this);
-            }
-        });
+                    try (Reader reader = new BufferedReader(new InputStreamReader(
+                            new FileInputStream(file), StandardCharsets.UTF_8))) {
+                        return DiaryBackup.read(reader);
+                    }
+                },
+                new DiaryRepository.ResultCallback<DiaryRepository.ImportResult>() {
+                    @Override
+                    public void onSuccess(DiaryRepository.ImportResult result) {
+                        String msg = "Data imported: " + result.added + " added";
+                        if (result.skipped > 0) msg += ", " + result.skipped + " already present";
+                        Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onError(Exception e) {
+                        String msg;
+                        if (e instanceof FileNotFoundException) {
+                            msg = "Backup file not found. Place your file at " + BACKUP_FOLDER + "/" + BACKUP_FILE + " in shared storage.";
+                        }
+                        else if (e instanceof DiaryBackup.BackupFormatException) {
+                            msg = "Import failed, nothing was imported. The backup file is not valid: " + e.getMessage();
+                        }
+                        else {
+                            Log.e(TAG, "Import failed", e);
+                            msg = "Import failed, nothing was imported: " + e.getMessage();
+                        }
+                        Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    /**
+     * Writes every row (month folders and day entries) to the backup file in the CSV format
+     * defined by {@link DiaryBackup}, creating the folder if needed and overwriting any existing
+     * file. The rows are read once (not observed), and reading plus file I/O run on the
+     * repository's background executor; the result is shown as a toast on the main thread.
+     */
+    private void exportCSV() {
+        // Application context: the toast still works if the user leaves this screen meanwhile.
+        Context appContext = requireContext().getApplicationContext();
+        File file = backupFile();
+        mAppViewModel.exportEntries(
+                entries -> {
+                    File folder = file.getParentFile();
+                    if (folder != null && !folder.exists() && !folder.mkdirs()) {
+                        throw new IOException("Unable to create the " + BACKUP_FOLDER + " folder");
+                    }
+                    // Write to a temporary file and then swap it in, so a failed export never
+                    // leaves a truncated diary.csv in place of the previous good backup.
+                    File tmp = new File(file.getPath() + ".tmp");
+                    try (Writer writer = new BufferedWriter(new OutputStreamWriter(
+                            new FileOutputStream(tmp), StandardCharsets.UTF_8))) {
+                        DiaryBackup.write(entries, writer);
+                    }
+                    catch (IOException | RuntimeException e) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                        throw e;
+                    }
+                    if (!tmp.renameTo(file)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                        throw new IOException("Unable to replace " + file.getName());
+                    }
+                },
+                new DiaryRepository.ResultCallback<Integer>() {
+                    @Override
+                    public void onSuccess(Integer count) {
+                        Toast.makeText(appContext, "Data exported to " + BACKUP_FOLDER + "/" + BACKUP_FILE, Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onError(Exception e) {
+                        Log.e(TAG, "Export failed", e);
+                        Toast.makeText(appContext, "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
     /**
@@ -389,35 +371,38 @@ public class MonthFragment extends Fragment{
      * Starts the storage permission flow.
      * <ul>
      *   <li>Android 11+: opens the system "All files access" settings page for this app (falls
-     *       back to the generic all-apps page if the per-app intent cannot be built). The result
-     *       comes back to {@link #activityResultLauncher}.</li>
-     *   <li>Android 10 and below: shows the runtime permission dialog for READ/WRITE.</li>
+     *       back to the all-apps list if the per-app page cannot be opened). The result comes
+     *       back to {@link #activityResultLauncher}. {@link AppLock#skipNextLock()} is called
+     *       first so returning from Settings does not show the lock screen.</li>
+     *   <li>Android 10 and below: shows the runtime permission dialog for READ/WRITE; the result
+     *       comes back to {@link #legacyPermissionLauncher}.</li>
      * </ul>
-     * Either way the user has to repeat the Export/Import action after granting.
+     * Either way the user is told the outcome and has to repeat the Export/Import action.
      */
     private void requestStoragePermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            AppLock.skipNextLock();
             try {
-                // NOTE: the documented per-app action is ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
-                //  (takes a "package:" URI). ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION is the
-                //  all-apps list and may not accept a data URI, in which case launch() throws
-                //  ActivityNotFoundException and the catch block below is what actually runs.
-                Intent intent = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-                intent.addCategory("android.intent.category.DEFAULT");
-                intent.setData(Uri.parse(String.format("package:%s", requireContext().getApplicationContext().getPackageName())));
+                // Per-app page (needs a "package:" URI).
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                intent.setData(Uri.parse("package:" + requireContext().getPackageName()));
                 activityResultLauncher.launch(intent);
             }
             catch (Exception e) {
-                // Fallback: the generic "All files access" list of all apps (no package URI).
-                Intent intent = new Intent();
-                intent.setAction(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-                activityResultLauncher.launch(intent);
+                try {
+                    // Fallback: the generic "All files access" list of all apps (no package URI).
+                    activityResultLauncher.launch(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                }
+                catch (Exception e2) {
+                    Log.e(TAG, "Cannot open the All files access settings", e2);
+                    // Settings never opened, so withdraw the skip; otherwise the next normal trip
+                    // to the background would not lock the app.
+                    AppLock.cancelSkipNextLock();
+                    Toast.makeText(getContext(), "Please allow \"All files access\" for this app in system Settings.", Toast.LENGTH_LONG).show();
+                }
             }
         } else {
-            // NOTE: requests on the Activity, and neither it nor this fragment overrides
-            //  onRequestPermissionsResult, so the result is ignored (user must retry the action).
-            //  STORAGE_REQUEST_CODE is otherwise unused.
-            ActivityCompat.requestPermissions(requireActivity(), storagePermissions, STORAGE_REQUEST_CODE);
+            legacyPermissionLauncher.launch(storagePermissions);
         }
     }
 

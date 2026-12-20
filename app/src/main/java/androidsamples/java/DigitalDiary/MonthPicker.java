@@ -6,10 +6,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import java.util.Calendar;
 import java.util.UUID;
@@ -26,7 +28,8 @@ import java.util.UUID;
  * </ul>
  *
  * <p>A new folder is a {@link DiaryEntry} whose group is left at the default sentinel
- * ({@link MainActivity#grp}). DB writes go through {@link AppViewModel} and run on a background thread.
+ * ({@link MainActivity#grp}). DB writes go through a fragment-scoped {@link AppViewModel} and run
+ * on a background thread.
  */
 public class MonthPicker extends Fragment {
     private Button jan,feb,mar,apr,may,jun,jul,aug,sep,oct,nov,dec;
@@ -35,26 +38,37 @@ public class MonthPicker extends Fragment {
     private int year, month;
     private UUID entryId;
     private boolean edit;
-    /** Folder being edited (loaded asynchronously in edit mode) or the newly created folder. */
+    /**
+     * Folder being edited (loaded asynchronously in edit mode; null until then) or the newly
+     * created folder.
+     */
     private DiaryEntry mEntry;
+    /** Edit mode: true once the year field shows the folder's year (or was restored from state). */
+    private boolean yearShown;
     private AppViewModel appViewModel;
 
-    /** Reads the Safe Args ({@code id}, {@code edit}) and creates the ViewModel. */
+    /**
+     * Reads the Safe Args ({@code id}, {@code edit}), gets the ViewModel and, in edit mode,
+     * selects the folder to load.
+     */
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         entryId = MonthPickerArgs.fromBundle(getArguments()).getId();
         edit = MonthPickerArgs.fromBundle(getArguments()).getEdit();
-        // NOTE: instantiated directly instead of via ViewModelProvider, so it is not retained
-        //  across configuration changes and onCleared() is never called.
-        appViewModel = new AppViewModel();
+        // Fragment-scoped, like MonthFragment and DayFragment: its selected entry must not
+        // interfere with the Activity-scoped instance shared by DayViewFragment/DayEditFragment.
+        appViewModel = new ViewModelProvider(this).get(AppViewModel.class);
+        if(edit) {
+            appViewModel.loadEntry(entryId);
+        }
     }
 
     /**
-     * Inflates the picker, pre-fills the year field with the current year (also in edit mode,
-     * i.e. it does not show the folder's existing year), and wires each month button to
-     * {@link #btnClick()} with its 0-based month index.
+     * Inflates the picker, pre-fills the year field with the current year (in edit mode it is
+     * replaced with the folder's year once the folder loads, see {@link #onViewCreated}), and
+     * wires each month button to {@link #btnClick()} with its 0-based month index.
      */
     @Nullable
     @Override
@@ -62,9 +76,6 @@ public class MonthPicker extends Fragment {
         View view = inflater.inflate(R.layout.fragment_month_picker, container, false);
 
         mYear = view.findViewById(R.id.month_picker_year);
-        if(edit) {
-            appViewModel.loadEntry(entryId);
-        }
         year = Calendar.getInstance().get(Calendar.YEAR);
         mYear.setText(String.valueOf(year));
 
@@ -132,16 +143,24 @@ public class MonthPicker extends Fragment {
         return view;
     }
 
-    /** In edit mode, observes the folder being edited so {@link #mEntry} is populated. */
-    // NOTE: observes with the Activity as lifecycle owner, so the observer outlives this
-    //  fragment; getViewLifecycleOwner() would be correct.
+    /**
+     * In edit mode, observes the folder being edited so {@link #mEntry} is populated, and shows
+     * the folder's year the first time it loads (unless the view is being restored, in which case
+     * the year field keeps what the user typed). The observer is tied to the view's lifecycle.
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         if(edit) {
-            appViewModel.getEntryLiveData().observe(requireActivity(),
+            yearShown = savedInstanceState != null;
+            appViewModel.getEntryLiveData().observe(getViewLifecycleOwner(),
                     entry -> {
                         this.mEntry = entry;
+                        if (entry != null && !yearShown) {
+                            year = entry.getYear();
+                            mYear.setText(String.valueOf(year));
+                            yearShown = true;
+                        }
                     });
         }
     }
@@ -149,16 +168,25 @@ public class MonthPicker extends Fragment {
     /**
      * Saves the chosen year/month: updates the existing folder in edit mode, otherwise inserts a
      * new folder. Then pops back to the previous screen. The DB write is asynchronous.
+     *
+     * <p>Ignored in edit mode until the folder has loaded ({@link #mEntry} is still null). A year
+     * that is not a valid number (e.g. too many digits for an int) shows a toast instead.
      */
-    // TODO: in edit mode mEntry is null until the LiveData emits; tapping a month too quickly
-    //  throws a NullPointerException. Also Integer.parseInt can throw NumberFormatException for
-    //  a year longer than int range (inputType="number" only restricts to digits).
     // NOTE: requireActivity().onBackPressed() is deprecated; navController.popBackStack() is the
     //  modern equivalent. Duplicate month folders (same month+year) are not prevented.
     private void btnClick(){
-        // An empty year field keeps the default (current year).
-        if(!mYear.getText().toString().equals(""))
-            year = Integer.parseInt(mYear.getText().toString());
+        if(edit && mEntry == null) return; // folder not loaded yet
+        // An empty year field keeps the default (current year, or the folder's year in edit mode).
+        if(!mYear.getText().toString().equals("")) {
+            try {
+                year = Integer.parseInt(mYear.getText().toString());
+                // Same range DiaryBackup accepts on import, so every folder can be restored.
+                if (year < 1 || year > 9999) throw new NumberFormatException("out of range");
+            } catch (NumberFormatException e) {
+                Toast.makeText(getContext(), "Enter a valid year", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
         if(edit) {
             mEntry.setYear(year);
             mEntry.setMonth(month);

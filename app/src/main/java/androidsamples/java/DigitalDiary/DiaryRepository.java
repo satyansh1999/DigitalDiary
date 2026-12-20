@@ -1,7 +1,11 @@
 package androidsamples.java.DigitalDiary;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 
+import androidx.annotation.MainThread;
+import androidx.annotation.WorkerThread;
 import androidx.lifecycle.LiveData;
 import androidx.room.Room;
 
@@ -24,6 +28,10 @@ import java.util.concurrent.Executors;
  * private single-thread executor, so they run off the main thread, in submission order, and
  * return immediately (fire-and-forget: callers get no completion or error signal). Reads return
  * Room {@link LiveData}, which Room queries on its own background executor.
+ *
+ * <p>Backup export/import ({@link #exportEntries}, {@link #importEntries}) run their file I/O
+ * and DB work on the same executor, so they are ordered with earlier writes, and report back
+ * through a {@link ResultCallback} on the main thread.
  */
 public class DiaryRepository {
     /** SQLite database <i>file</i> name (despite the "_table" suffix). Changing it orphans existing data. */
@@ -32,6 +40,41 @@ public class DiaryRepository {
     private final DiaryEntryDAO mDiaryEntryDao;
     /** Serial background executor for all DB writes. */
     private final Executor mExecutor = Executors.newSingleThreadExecutor();
+    /** Posts {@link ResultCallback} invocations back to the main thread. */
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+
+    /** Result of an async operation, delivered on the main thread. */
+    public interface ResultCallback<T> {
+        @MainThread
+        void onSuccess(T result);
+        @MainThread
+        void onError(Exception e);
+    }
+
+    /** Supplies the entries to import (e.g. reads and parses the backup file). Runs on the executor. */
+    public interface BackupSource {
+        @WorkerThread
+        List<DiaryEntry> read() throws Exception;
+    }
+
+    /** Receives every row to export (e.g. writes the backup file). Runs on the executor. */
+    public interface BackupSink {
+        @WorkerThread
+        void write(List<DiaryEntry> entries) throws Exception;
+    }
+
+    /** Outcome of {@link #importEntries}. */
+    public static final class ImportResult {
+        /** Rows inserted. */
+        public final int added;
+        /** Rows skipped because a row with the same id already existed. */
+        public final int skipped;
+
+        ImportResult(int added, int skipped) {
+            this.added = added;
+            this.skipped = skipped;
+        }
+    }
 
     private DiaryRepository(Context context) {
         // No .addMigrations(...) yet: see DiaryRoomDatabase before changing the schema.
@@ -87,7 +130,7 @@ public class DiaryRepository {
         return mDiaryEntryDao.getAllEntriesOfGroup(grp);
     }
 
-    /** @return LiveData of every row (folders and day entries), used for CSV export. */
+    /** @return LiveData of every row (folders and day entries). */
     public LiveData<List<DiaryEntry>> getAllEntries() {
         return mDiaryEntryDao.getAllEntries();
     }
@@ -107,5 +150,55 @@ public class DiaryRepository {
     /** Deletes every row on the background executor. Irreversible. */
     public void deleteAll() {
         mExecutor.execute(mDiaryEntryDao::deleteAll);
+    }
+
+    /**
+     * Backup export: on the background executor, reads every row once
+     * ({@link DiaryEntryDAO#getAllEntriesNow()}) and hands it to {@code sink}. {@code callback}
+     * then receives the number of rows exported, or the exception thrown by the read or the sink,
+     * on the main thread.
+     */
+    public void exportEntries(BackupSink sink, ResultCallback<Integer> callback) {
+        mExecutor.execute(() -> {
+            try {
+                List<DiaryEntry> entries = mDiaryEntryDao.getAllEntriesNow();
+                sink.write(entries);
+                postSuccess(callback, entries.size());
+            } catch (Exception e) {
+                postError(callback, e);
+            }
+        });
+    }
+
+    /**
+     * Backup import: on the background executor, gets all entries from {@code source} first
+     * (so a parse error imports nothing), then inserts them in one transaction with
+     * {@link DiaryEntryDAO#insertAllIgnoringConflicts(List)}: rows whose id already exists are
+     * kept as they are and counted as skipped. {@code callback} receives the counts, or the
+     * exception from {@code source} or the DB, on the main thread.
+     */
+    public void importEntries(BackupSource source, ResultCallback<ImportResult> callback) {
+        mExecutor.execute(() -> {
+            try {
+                List<DiaryEntry> entries = source.read();
+                int added = 0;
+                if (!entries.isEmpty()) {
+                    for (Long rowId : mDiaryEntryDao.insertAllIgnoringConflicts(entries)) {
+                        if (rowId != null && rowId != -1L) added++;
+                    }
+                }
+                postSuccess(callback, new ImportResult(added, entries.size() - added));
+            } catch (Exception e) {
+                postError(callback, e);
+            }
+        });
+    }
+
+    private <T> void postSuccess(ResultCallback<T> callback, T result) {
+        mMainHandler.post(() -> callback.onSuccess(result));
+    }
+
+    private <T> void postError(ResultCallback<T> callback, Exception e) {
+        mMainHandler.post(() -> callback.onError(e));
     }
 }

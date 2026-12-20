@@ -42,6 +42,10 @@ dependencies {
   implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
   implementation 'androidx.recyclerview:recyclerview:1.4.0'
   implementation 'androidx.preference:preference:1.2.1'
+  // ProcessLifecycleOwner, used by AppLock to re-lock when the app goes to the background.
+  // 2.9.0 matches the lifecycle version the libraries above already resolve to; lifecycle 2.10+
+  // needs minSdk 23.
+  implementation 'androidx.lifecycle:lifecycle-process:2.9.0'
 
   def room_version = "2.7.2"
   implementation "androidx.room:room-runtime:$room_version"
@@ -65,9 +69,10 @@ dependencies {
   // needed for instantTaskExecutorRule
   androidTestImplementation "androidx.arch.core:core-testing:2.2.0"
 
-  // needed for opening csv files
+  // Reads/writes the diary.csv backup (see DiaryBackup).
   // commons-logging (pulled in via commons-beanutils) clashes with classes Android already
-  // provides and fails lint (DuplicatePlatformClasses). Only CSVReader is used, which doesn't need it.
+  // provides and fails lint (DuplicatePlatformClasses). DiaryBackup only uses CSVReader,
+  // CSVWriter and RFC4180Parser, none of which need it.
   implementation('com.opencsv:opencsv:4.6') {
     exclude group: 'commons-logging', module: 'commons-logging'
   }

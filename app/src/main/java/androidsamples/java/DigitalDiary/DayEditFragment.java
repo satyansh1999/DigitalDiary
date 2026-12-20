@@ -38,37 +38,56 @@ import java.util.UUID;
  *
  * <p>Uses the <b>Activity-scoped</b> {@link AppViewModel} shared with {@link DayViewFragment}.
  * The chosen date lives in the static fields {@link #day}/{@link #month}/{@link #year}, which
- * {@link DatePickerFragment} writes to directly.
+ * {@link DatePickerFragment} reads and writes directly; they are also saved in the instance
+ * state so a rotation or process death keeps the picked date.
+ *
+ * <p>In edit mode the Save and date buttons stay disabled until the entry has loaded, and the
+ * form is filled only once, so later DB emissions don't overwrite what the user is typing.
  */
 // NOTE: the entry stays in its original month folder even if the user picks a date in a
 //  different month/year, so it can show up under the "wrong" folder.
 public class DayEditFragment extends Fragment {
   // NOTE: TAG is a leftover name from the original "journal" template.
   private static final String TAG = "EntryDetailsFragment";
+  /** Instance-state keys for the selected date. */
+  private static final String STATE_DAY = "day", STATE_MONTH = "month", STATE_YEAR = "year";
   private EditText mText, mDesc;
   /** Shows the selected date as d-M-yyyy and opens the date picker when tapped. */
   private Button mEditDate;
+  /** Save button; disabled in edit mode until the entry has loaded. */
+  private Button mSave;
   private AppViewModel appViewModel;
-  /** Entry being edited (loaded async in edit mode) or the new, not-yet-saved entry (add mode). */
+  /**
+   * Entry being edited (loaded async in edit mode; null until then, and replaced by each DB
+   * emission) or the new, not-yet-saved entry (add mode).
+   */
   private DiaryEntry mEntry;
+  /** Edit mode: true once the form holds the entry's data (filled from the DB or restored from state). */
+  private boolean mFormFilled;
   private boolean edit;
   private UUID group, entryId;
   /**
-   * Currently selected date (month is 0-based). Static so {@link DatePickerFragment} can set
-   * them; set to today (add mode) or the entry's date (edit mode) in onViewCreated/updateUI.
+   * Currently selected date (month is 0-based). Static so {@link DatePickerFragment} can read
+   * and set them; set to today (add mode) or the entry's date (edit mode) in
+   * onViewCreated/updateUI, and restored from the instance state in {@link #onCreate}.
    */
-  // NOTE: global mutable state shared between screens; not saved across process death, and
-  //  reset to today on configuration change in add mode (losing a picked date).
+  // NOTE: global mutable state shared between screens.
   public static int day, month, year;
 
   /**
    * Reads Safe Args. Edit mode: selects the entry in the shared ViewModel (loaded async).
    * Add mode: creates a fresh {@link DiaryEntry} in the given folder (not saved until Save).
+   * When recreated, restores the selected date.
    */
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     setHasOptionsMenu(true);
+    if (savedInstanceState != null) {
+      day = savedInstanceState.getInt(STATE_DAY);
+      month = savedInstanceState.getInt(STATE_MONTH);
+      year = savedInstanceState.getInt(STATE_YEAR);
+    }
 
     appViewModel = new ViewModelProvider(requireActivity()).get(AppViewModel.class);
 
@@ -85,7 +104,10 @@ public class DayEditFragment extends Fragment {
     }
   }
 
-  /** Inflates the form; Save calls {@link #saveEntry}, the date button opens the date picker dialog. */
+  /**
+   * Inflates the form; Save calls {@link #saveEntry}, the date button opens the date picker
+   * dialog. In edit mode both buttons start disabled until the entry loads.
+   */
   @Nullable
   @Override
   public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -94,41 +116,61 @@ public class DayEditFragment extends Fragment {
     mText = view.findViewById(R.id.edit_text);
     mEditDate = view.findViewById(R.id.btn_entry_date);
     mDesc = view.findViewById(R.id.edit_desc);
-    view.findViewById(R.id.btn_save).setOnClickListener(this::saveEntry);
+    mSave = view.findViewById(R.id.btn_save);
+    mSave.setOnClickListener(this::saveEntry);
 
     // The dialog's result comes back through the static day/month/year fields, not a nav result.
     mEditDate.setOnClickListener(v -> {
       NavDirections action = DayEditFragmentDirections.datePickerAction(edit);
       MainActivity.navController.navigate(action);
     });
+    if (edit) setFormEnabled(false);
     return view;
   }
 
   /**
-   * Edit mode: observes the entry and fills the form when it loads. Add mode: defaults the date
-   * to today (month is 0-based, shown +1).
+   * Edit mode: observes the entry (tied to the view's lifecycle). The first time it loads, the
+   * form is filled from it ({@link #updateUI}); later emissions (any write to the table makes
+   * Room re-emit) only refresh {@link #mEntry}, so they don't overwrite what the user is typing.
+   * When the view is being restored, the EditTexts and date keep their saved state instead.
+   * Add mode: defaults the date to today (month is 0-based, shown +1), unless restoring.
    */
-  // TODO: in edit mode the observer uses requireActivity() as owner and stays alive after this
-  //  screen closes; because the ViewModel is shared, it keeps calling updateUI() (and replacing
-  //  mEntry) on later loadEntry() calls. Every DB emission also overwrites unsaved edits in the
-  //  form. Use getViewLifecycleOwner() and only fill the form once.
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
+    if (savedInstanceState != null) {
+      // The EditTexts restore their own text; the date comes from the restored static fields.
+      showDate();
+    }
     if(edit) {
-      appViewModel.getEntryLiveData().observe(requireActivity(),
+      mFormFilled = savedInstanceState != null;
+      appViewModel.getEntryLiveData().observe(getViewLifecycleOwner(),
               entry -> {
                 this.mEntry = entry;
-                if (entry != null) updateUI();
+                if (entry != null && !mFormFilled) {
+                  updateUI();
+                  mFormFilled = true;
+                }
+                // Disabled again if the entry disappears (e.g. deleted elsewhere).
+                setFormEnabled(entry != null);
               });
     }
-    else{
+    else if (savedInstanceState == null) {
       Calendar cal = Calendar.getInstance();
       day = cal.get(Calendar.DAY_OF_MONTH);
       month = cal.get(Calendar.MONTH);
       year = cal.get(Calendar.YEAR);
-      mEditDate.setText(day+"-"+(month+1)+"-"+year);
+      showDate();
     }
+  }
+
+  /** Saves the selected date (the static fields) so it survives rotation and process death. */
+  @Override
+  public void onSaveInstanceState(@NonNull Bundle outState) {
+    super.onSaveInstanceState(outState);
+    outState.putInt(STATE_DAY, day);
+    outState.putInt(STATE_MONTH, month);
+    outState.putInt(STATE_YEAR, year);
   }
 
   @Override
@@ -138,23 +180,27 @@ public class DayEditFragment extends Fragment {
   }
 
   /**
-   * "Delete" menu item. Edit mode: confirms, deletes the entry (async) and goes back.
-   * Add mode: nothing was saved yet, so it just goes back (discarding the draft).
+   * "Delete" menu item. Edit mode: confirms, deletes the entry (async) and goes back to the
+   * folder's entry list ({@link DayFragment}), skipping the now-deleted entry's
+   * {@link DayViewFragment}; ignored until the entry has loaded. Add mode: nothing was saved yet,
+   * so it just goes back (discarding the draft).
    */
-  // NOTE: after deleting in edit mode, onBackPressed returns to DayViewFragment, which then
-  //  shows a now-deleted entry (its LiveData emits null and the old text stays on screen).
   @Override
   public boolean onOptionsItemSelected(@NonNull MenuItem item) {
     if (item.getItemId() == R.id.menu_delete_entry) {
       Log.d(TAG, "Delete button clicked");
       if(edit) {
+        if (mEntry == null) {
+          Log.d(TAG, "Entry not loaded yet; ignoring delete");
+          return true;
+        }
         AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
         alert.setTitle("Delete Journal Entry");
         alert.setMessage("Are you sure you want to delete?");
         alert.setPositiveButton(android.R.string.yes, (dialog, which) -> {
           appViewModel.delete(mEntry);
           Toast.makeText(getContext(), "Item deleted", Toast.LENGTH_SHORT).show();
-          requireActivity().onBackPressed();
+          MainActivity.navController.popBackStack(R.id.DayFragment, false);
         });
         alert.setNegativeButton(android.R.string.no, (dialog, which) -> dialog.dismiss());
         alert.show();
@@ -172,17 +218,28 @@ public class DayEditFragment extends Fragment {
     year = mEntry.getYear();
     month = mEntry.getMonth();
     day = mEntry.getDay();
+    showDate();
+  }
+
+  /** Shows the static date fields on the date button as d-M-yyyy (month shown 1-based). */
+  private void showDate() {
     mEditDate.setText(day+"-"+(month+1)+"-"+year);
+  }
+
+  /** Enables/disables the Save and date buttons (edit mode: only once the entry has loaded). */
+  private void setFormEnabled(boolean enabled) {
+    mSave.setEnabled(enabled);
+    mEditDate.setEnabled(enabled);
   }
 
   /**
    * Save button: copies the form and the static date into {@link #mEntry}, then updates
-   * (edit mode) or inserts (add mode) it asynchronously and navigates back.
+   * (edit mode) or inserts (add mode) it asynchronously and navigates back. Ignored if the
+   * entry has not loaded yet (the button is also disabled then).
    */
-  // TODO: in edit mode mEntry is null until the LiveData emits, so tapping Save very quickly
-  //  throws a NullPointerException. The toast says "Item added" even when updating.
   private void saveEntry(View v) {
     Log.d(TAG, "Save button clicked");
+    if (mEntry == null) return;
     mEntry.setText(mText.getText().toString());
     mEntry.setDesc(mDesc.getText().toString());
     mEntry.setDay(day);
@@ -190,7 +247,7 @@ public class DayEditFragment extends Fragment {
     mEntry.setYear(year);
     if (edit) appViewModel.update(mEntry);
     else appViewModel.insert(mEntry);
-    Toast.makeText(getContext(), "Item added", Toast.LENGTH_SHORT).show();
+    Toast.makeText(getContext(), edit ? "Entry updated" : "Item added", Toast.LENGTH_SHORT).show();
     requireActivity().onBackPressed();
   }
 }
