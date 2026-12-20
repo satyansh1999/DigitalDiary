@@ -1,7 +1,16 @@
 package io.github.satyanshs.digitaldiary;
 
+import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -12,10 +21,15 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
@@ -25,7 +39,9 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Calendar;
 import java.util.Locale;
@@ -56,7 +72,16 @@ import java.util.UUID;
  *       changes?".</li>
  *   <li><b>Loading:</b> the form is filled once, when the entry (edit) or the month (new, for the
  *       default date) has loaded; later DB emissions never overwrite what the user is typing.
- *       Until then Save is ignored and the date button is disabled.</li>
+ *       Until then Save is ignored and the date and mic buttons are disabled.</li>
+ *   <li><b>Dictation</b> (Android 13+ with an on-device recogniser, otherwise the mic button is
+ *       hidden): tap the mic to start, tap again to stop. {@link DictationController} runs the
+ *       on-device recogniser; live text shows above the body and each final phrase is inserted at
+ *       the cursor of the focused field (title or body; body if neither) by
+ *       {@link DictationText}. The first tap explains and requests {@code RECORD_AUDIO}; when it is
+ *       permanently denied, a dialog offers the app's settings page (opened under
+ *       {@link AppLock#launchExternal}, so returning does not ask for the PIN). Dictation is
+ *       cancelled in {@link #onPause} (navigation, rotation, background, re-lock): phrases already
+ *       inserted stay, the phrase in progress is dropped. Nothing is saved until Save.</li>
  * </ul>
  */
 public class DayEditFragment extends Fragment {
@@ -85,6 +110,27 @@ public class DayEditFragment extends Fragment {
 
   private EditText mTitle, mBody;
   private MaterialButton mDateButton;
+  /** Dictation mic button; gone when dictation is unavailable. */
+  private MaterialButton mDictateButton;
+  /** Live (partial) dictated text. */
+  private TextView mDictationPartial;
+  /** The field dictation writes into: the last one that had focus. */
+  private EditText mDictationTarget;
+  /** Null below API 33 or when no on-device recogniser exists, and outside the view's lifetime. */
+  @Nullable
+  private DictationController mDictation;
+  /** Pulses the mic button while listening. */
+  @Nullable
+  private ObjectAnimator mPulse;
+  /** Asks for RECORD_AUDIO; registered in onCreate. */
+  private ActivityResultLauncher<String> mMicPermissionLauncher;
+  /** Opens the app's system settings page (for a permanently denied permission). */
+  private ActivityResultLauncher<Intent> mAppSettingsLauncher;
+  /**
+   * Set when the permission was just granted: results arrive while the fragment is only started,
+   * so dictation begins in {@link #onResume}.
+   */
+  private boolean mStartDictationOnResume;
   /** Enabled while there are unsaved changes: Back then asks "Discard changes?". */
   private final OnBackPressedCallback mDiscardCallback = new OnBackPressedCallback(false) {
     @Override
@@ -121,6 +167,17 @@ public class DayEditFragment extends Fragment {
             if (f instanceof DialogFragment) SecureWindows.apply(((DialogFragment) f).getDialog());
           }
         }, false);
+
+    // Dictation permission. The system permission dialog can stop the Activity on some versions,
+    // so the request runs under AppLock.launchExternal and the result withdraws the skip.
+    mMicPermissionLauncher = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(), granted -> {
+          AppLock.cancelSkipNextLock();
+          onMicPermissionResult(granted);
+        });
+    mAppSettingsLauncher = registerForActivityResult(
+        new ActivityResultContracts.StartActivityForResult(),
+        result -> AppLock.cancelSkipNextLock());
   }
 
   @Nullable
@@ -148,6 +205,7 @@ public class DayEditFragment extends Fragment {
     };
     mTitle.addTextChangedListener(watcher);
     mBody.addTextChangedListener(watcher);
+    setUpDictation(view);
     requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), mDiscardCallback);
 
     // A picker restored after rotation lost its listeners; attach them again.
@@ -160,6 +218,7 @@ public class DayEditFragment extends Fragment {
       showDate();
     } else {
       mDateButton.setEnabled(false);
+      mDictateButton.setEnabled(false);
       if (isNew) {
         // Wait for the month to pick the default date, then focus the title.
         mViewModel.getEntry(mFolderId).observe(getViewLifecycleOwner(), folder -> {
@@ -210,6 +269,34 @@ public class DayEditFragment extends Fragment {
   }
 
   @Override
+  public void onResume() {
+    super.onResume();
+    if (mStartDictationOnResume) {
+      mStartDictationOnResume = false;
+      startDictation();
+    }
+  }
+
+  @Override
+  public void onPause() {
+    super.onPause();
+    // Navigation away, rotation, Home and the re-lock screen all pause first (R9).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && mDictation != null) {
+      mDictation.cancel();
+    }
+  }
+
+  @Override
+  public void onDestroyView() {
+    super.onDestroyView();
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && mDictation != null) {
+      mDictation.release();
+    }
+    mDictation = null;
+    stopPulse();
+  }
+
+  @Override
   public void onSaveInstanceState(@NonNull Bundle outState) {
     super.onSaveInstanceState(outState);
     outState.putInt(STATE_DAY, mDay);
@@ -236,12 +323,13 @@ public class DayEditFragment extends Fragment {
     updateDiscardCallback();
   }
 
-  /** Shows the selected date on the button ("Sun, 20 Dec 2026") and enables it. */
+  /** Shows the selected date on the button ("Sun, 20 Dec 2026") and enables it (and the mic). */
   private void showDate() {
     String label = DateLabels.mediumDate(mYear, mMonth, mDay, Locale.getDefault());
     mDateButton.setText(label);
     mDateButton.setContentDescription(getString(R.string.entry_date_description, label));
     mDateButton.setEnabled(true);
+    mDictateButton.setEnabled(true);
   }
 
   /** @return true if the title, body or date differ from what the form started with. */
@@ -280,6 +368,226 @@ public class DayEditFragment extends Fragment {
       showDate();
       updateDiscardCallback();
     });
+  }
+
+  // ===== Dictation =====
+
+  /** Shows the mic button if on-device dictation is available, and tracks the focused field. */
+  private void setUpDictation(@NonNull View view) {
+    mDictateButton = view.findViewById(R.id.button_dictate);
+    mDictationPartial = view.findViewById(R.id.dictation_partial);
+    mDictationTarget = mBody;
+    View.OnFocusChangeListener focus = (v, hasFocus) -> {
+      if (hasFocus) mDictationTarget = (EditText) v;
+    };
+    mTitle.setOnFocusChangeListener(focus);
+    mBody.setOnFocusChangeListener(focus);
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        || !DictationController.isAvailable(requireContext())) {
+      mDictateButton.setVisibility(View.GONE);
+      return;
+    }
+    mDictation = new DictationController(requireContext(), new DictationListener());
+    mDictateButton.setVisibility(View.VISIBLE);
+    mDictateButton.setOnClickListener(v -> onDictateClicked());
+    showDictationState(false);
+  }
+
+  private void onDictateClicked() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || mDictation == null || !mLoaded) {
+      return;
+    }
+    if (mDictation.isListening()) {
+      mDictation.stop();
+    } else if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+        == PackageManager.PERMISSION_GRANTED) {
+      startDictation();
+    } else {
+      // Explain first (also before the very first request: this is a private diary), then ask.
+      hideKeyboard();
+      Dialogs.show(Dialogs.builder(requireContext())
+          .setTitle(R.string.dictation_permission_title)
+          .setMessage(R.string.dictation_permission_message)
+          .setNegativeButton(R.string.action_cancel, null)
+          .setPositiveButton(R.string.dictation_action_continue, (d, w) -> requestMicPermission()));
+    }
+  }
+
+  private void requestMicPermission() {
+    if (!AppLock.launchExternal(() -> mMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO))) {
+      showDictationMessage(getString(R.string.dictation_permission_denied), null, null);
+    }
+  }
+
+  private void onMicPermissionResult(boolean granted) {
+    if (getView() == null) return;
+    if (granted) {
+      // Delivered before onResume (the permission dialog paused the fragment).
+      if (isResumed()) {
+        startDictation();
+      } else {
+        mStartDictationOnResume = true;
+      }
+    } else if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+      showDictationMessage(getString(R.string.dictation_permission_denied), null, null);
+    } else {
+      // "Don't ask again" (or denied twice): only the settings page can grant it now.
+      Dialogs.show(Dialogs.builder(requireContext())
+          .setTitle(R.string.dictation_permission_settings_title)
+          .setMessage(R.string.dictation_permission_settings_message)
+          .setNegativeButton(R.string.action_cancel, null)
+          .setPositiveButton(R.string.dictation_action_open_settings, (d, w) -> openAppSettings()));
+    }
+  }
+
+  /** Opens this app's page in system Settings without being asked for the PIN on return. */
+  private void openAppSettings() {
+    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", requireContext().getPackageName(), null));
+    AppLock.launchExternal(() -> mAppSettingsLauncher.launch(intent));
+  }
+
+  private void startDictation() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || mDictation == null || !mLoaded
+        || !isResumed()) {
+      return;
+    }
+    if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+        != PackageManager.PERMISSION_GRANTED) {
+      return;
+    }
+    mDictation.start();
+  }
+
+  /** Mic button look: idle (tonal, mic) or listening (primary, stop, pulsing). */
+  private void showDictationState(boolean listening) {
+    int background = MaterialColors.getColor(mDictateButton, listening
+        ? androidx.appcompat.R.attr.colorPrimary
+        : com.google.android.material.R.attr.colorSecondaryContainer);
+    int foreground = MaterialColors.getColor(mDictateButton, listening
+        ? com.google.android.material.R.attr.colorOnPrimary
+        : com.google.android.material.R.attr.colorOnSecondaryContainer);
+    mDictateButton.setBackgroundTintList(ColorStateList.valueOf(background));
+    mDictateButton.setIconTint(ColorStateList.valueOf(foreground));
+    mDictateButton.setIconResource(listening ? R.drawable.ic_stop : R.drawable.ic_mic);
+    mDictateButton.setContentDescription(
+        getString(listening ? R.string.dictation_stop : R.string.dictation_start));
+    if (listening) {
+      mDictationPartial.setText(R.string.dictation_listening);
+      mDictationPartial.setVisibility(View.VISIBLE);
+      startPulse();
+    } else {
+      mDictationPartial.setText(null);
+      mDictationPartial.setVisibility(View.GONE);
+      stopPulse();
+    }
+  }
+
+  private void startPulse() {
+    stopPulse();
+    // Skipped when the user turned animations off (animator duration scale 0).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) return;
+    mPulse = ObjectAnimator.ofFloat(mDictateButton, View.ALPHA, 1f, 0.55f);
+    mPulse.setDuration(700);
+    mPulse.setRepeatMode(ValueAnimator.REVERSE);
+    mPulse.setRepeatCount(ValueAnimator.INFINITE);
+    mPulse.start();
+  }
+
+  private void stopPulse() {
+    if (mPulse != null) {
+      mPulse.cancel();
+      mPulse = null;
+    }
+    if (mDictateButton != null) mDictateButton.setAlpha(1f);
+  }
+
+  /** Inserts a final phrase at the cursor of the dictation target, keeping the cursor after it. */
+  private void insertDictated(@NonNull String segment) {
+    EditText field = mDictationTarget;
+    Editable text = field.getText();
+    DictationText.Insertion insertion = DictationText.insert(
+        text, field.getSelectionStart(), field.getSelectionEnd(), segment);
+    if (insertion.text.isEmpty()) return;
+    text.replace(insertion.start, insertion.end, insertion.text);
+    field.setSelection(Math.min(insertion.cursor, text.length()));
+  }
+
+  /** Shows a dictation message as a Snackbar, with an optional action. */
+  private void showDictationMessage(@NonNull CharSequence message, @Nullable CharSequence action,
+                                    @Nullable Runnable onAction) {
+    View view = getView();
+    if (view == null) return;
+    Snackbar snackbar = NavHelper.snackbar(this, view, message,
+        action == null ? Snackbar.LENGTH_LONG : 8000);
+    if (action != null && onAction != null) snackbar.setAction(action, v -> onAction.run());
+    snackbar.show();
+  }
+
+  @NonNull
+  private static String languageName() {
+    Locale locale = Locale.getDefault();
+    return locale.getDisplayName(locale);
+  }
+
+  /** Last characters of the live text, so a long phrase stays on two lines. */
+  @NonNull
+  private static String tail(@NonNull String text) {
+    final int max = 120;
+    return text.length() <= max ? text : "\u2026" + text.substring(text.length() - max);
+  }
+
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  private final class DictationListener implements DictationController.Listener {
+    @Override
+    public void onListening() {
+      showDictationState(true);
+    }
+
+    @Override
+    public void onPartial(@NonNull String text) {
+      mDictationPartial.setText(tail(text));
+    }
+
+    @Override
+    public void onFinalSegment(@NonNull String text) {
+      insertDictated(text);
+      mDictationPartial.setText(R.string.dictation_listening);
+    }
+
+    @Override
+    public void onStopped(@NonNull DictationController.StopReason reason, int errorCode) {
+      showDictationState(false);
+      switch (reason) {
+        case DONE:
+          break;
+        case NO_SPEECH:
+          showDictationMessage(getString(R.string.dictation_no_speech), null, null);
+          break;
+        case NO_PERMISSION:
+          showDictationMessage(getString(R.string.dictation_permission_denied), null, null);
+          break;
+        case LANGUAGE_NOT_SUPPORTED:
+          showDictationMessage(getString(R.string.dictation_language_not_supported, languageName()),
+              null, null);
+          break;
+        case LANGUAGE_NOT_DOWNLOADED:
+          showDictationMessage(getString(R.string.dictation_language_not_downloaded, languageName()),
+              getString(R.string.dictation_action_download), () -> {
+                if (mDictation != null) mDictation.triggerModelDownload();
+              });
+          break;
+        case BUSY:
+          showDictationMessage(getString(R.string.dictation_busy), null, null);
+          break;
+        case AUDIO:
+          showDictationMessage(getString(R.string.dictation_audio_error), null, null);
+          break;
+        default:
+          showDictationMessage(getString(R.string.dictation_error, errorCode), null, null);
+          break;
+      }
+    }
   }
 
   /** Toolbar Save: inserts or updates, then goes back with "Entry added" / "Entry updated". */
