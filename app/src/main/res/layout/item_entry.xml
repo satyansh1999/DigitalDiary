@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of the month screen (DayFragment.EntryViewHolder): day + weekday, title, preview. -->
+<!-- One row of the month screen (DayFragment.EntryViewHolder): day + weekday, title with the
+     mood face and star (when set), preview. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     style="@style/Widget.DigitalDiary.ListCard"
     android:layout_width="match_parent"
@@ -58,14 +60,46 @@
           tools:text="20 Dec 2026"
           tools:visibility="visible" />
 
-      <TextView
-          android:id="@+id/text_entry_title"
+      <LinearLayout
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          android:ellipsize="end"
-          android:maxLines="2"
-          android:textAppearance="?attr/textAppearanceTitleMedium"
-          tools:text="Trip to the hills" />
+          android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/text_entry_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            tools:text="Trip to the hills" />
+
+        <!-- Mood face; content description "Mood: Good" set in code. -->
+        <ImageView
+            android:id="@+id/image_entry_mood"
+            android:contentDescription="@string/mood_label"
+            android:layout_width="@dimen/entry_badge_icon_size"
+            android:layout_height="@dimen/entry_badge_icon_size"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="2dp"
+            android:visibility="gone"
+            app:tint="?attr/colorPrimary"
+            tools:srcCompat="@drawable/ic_mood_4"
+            tools:visibility="visible" />
+
+        <ImageView
+            android:id="@+id/image_entry_favorite"
+            android:layout_width="@dimen/entry_badge_icon_size"
+            android:layout_height="@dimen/entry_badge_icon_size"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="2dp"
+            android:contentDescription="@string/entry_favorite_description"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_star"
+            app:tint="?attr/colorTertiary"
+            tools:visibility="visible" />
+      </LinearLayout>
 
       <TextView
           android:id="@+id/text_entry_preview"

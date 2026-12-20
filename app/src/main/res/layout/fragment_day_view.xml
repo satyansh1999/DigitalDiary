@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Entry view (DayViewFragment): full date, title and the selectable body text. -->
+<!--
+  Entry view (DayViewFragment): full date, title, a meta line (mood face and name, word count,
+  reading time), the entry's #tags as chips (tap to search) and the selectable body text. The
+  star (favourite) is in the toolbar (menu_day_view.xml).
+-->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -29,6 +34,28 @@
         android:textAppearance="?attr/textAppearanceTitleLarge"
         android:textIsSelectable="true"
         tools:text="Trip to the hills" />
+
+    <!-- "Good · 312 words · 2 min read", with the mood face in front (when set). -->
+    <TextView
+        android:id="@+id/text_entry_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:drawablePadding="6dp"
+        android:gravity="center_vertical"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:drawableStart="@drawable/ic_mood_4"
+        tools:text="Good · 312 words · 2 min read" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chips_tags"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:chipSpacingVertical="0dp"
+        tools:visibility="visible" />
 
     <TextView
         android:id="@+id/text_entry_body"

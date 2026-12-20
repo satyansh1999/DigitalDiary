@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Toolbar of the entry editor (DayEditFragment). Delete is hidden for a new entry. -->
+<!-- Toolbar of the entry editor (DayEditFragment): star (favourite, saved with the entry), Save,
+     and Delete in the overflow (hidden for a new entry). -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+  <item
+      android:id="@+id/action_toggle_favorite"
+      android:icon="@drawable/ic_star_border"
+      android:title="@string/action_favorite_add"
+      app:showAsAction="ifRoom" />
   <item
       android:id="@+id/action_save_entry"
       android:icon="@drawable/ic_check"
