@@ -8,14 +8,23 @@ import java.util.UUID;
  * entries on the same day) {@code created_at}, then id, so the order is stable across undo and
  * import (B10). Rows from before schema v2 have {@code created_at} 0 and fall back to the id.
  *
- * <p>{@link #PREVIEWS} applies the same order to {@link EntryPreview}s; the DAO's preview
- * queries already return this order ({@link DiaryEntryDAO#DATE_ORDER_ASC}).
+ * <p>{@link #PREVIEWS} applies the DAO's order to {@link EntryPreview}s
+ * ({@link DiaryEntryDAO#DATE_ORDER_ASC}): the same, with {@link EntryPreview#rowId} (insertion
+ * order) before the id, so pre-v5 entries on the same day keep the order they were written in.
+ * Full {@link DiaryEntry} rows carry no rowid, so for them two pre-v5 entries on the same day are
+ * ordered by id; prefer the preview queries, which are already sorted.
  */
 public class EntryDateComparator implements Comparator<DiaryEntry> {
 
     /** The same order for {@link EntryPreview}s. */
-    public static final Comparator<EntryPreview> PREVIEWS = (a, b) -> compare(
-            a.year, a.month, a.day, a.createdAt, a.id, b.year, b.month, b.day, b.createdAt, b.id);
+    public static final Comparator<EntryPreview> PREVIEWS = (a, b) -> {
+        int r = compare(a.year, a.month, a.day, a.createdAt, null,
+                b.year, b.month, b.day, b.createdAt, null);
+        if (r != 0) return r;
+        r = Long.compare(a.rowId, b.rowId);
+        if (r != 0) return r;
+        return compare(0, 0, 0, 0, a.id, 0, 0, 0, 0, b.id);
+    };
 
     /** @return negative/zero/positive if {@code o1} sorts before/same as/after {@code o2}. */
     @Override

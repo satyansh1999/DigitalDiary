@@ -66,7 +66,11 @@ import java.util.UUID;
  * {@link BackupFormatException} on the first bad row, so callers can import all-or-nothing.
  * Each row needs exactly as many fields as the header (7 or 11); day 1-31, month 0-11, year
  * 1-9999 (integers); id a UUID; group a UUID or empty; timestamps integers &ge; 0; favorite 0/1;
- * mood empty or 1-5.
+ * mood empty or 1-5. An empty {@code group} is repaired (see {@link #parseRow}).
+ *
+ * <p>{@link #read} only checks the format, so an export can always be read back and verified.
+ * The rules for importing ({@link #checkImportable}: title and text length, real calendar dates)
+ * are applied by the import flow before anything is written.
  *
  * <p>When adding a column to {@link DiaryEntry}: add a new header version (append the column),
  * update {@link #toRow} and {@link #parseRow}, and keep accepting the older (shorter) headers so
@@ -226,7 +230,11 @@ public final class DiaryBackup {
         entry.setYear(parseInt(row[2], 1, 9999, "year", where));
         entry.setId(parseUuid(row[3], "id", where));
         String group = row[4].trim();
-        entry.setGroup(group.isEmpty() ? null : parseUuid(group, "group", where));
+        // B4: an empty group used to reach the database as null and crash the import. Such a
+        // row can only be a day entry (folders carry FOLDER_GROUP), so it gets a fresh folder id
+        // that matches nothing: the import treats it like any entry whose folder is missing and
+        // files it under the month of its date (ImportPlanner, B6).
+        entry.setGroup(group.isEmpty() ? UUID.randomUUID() : parseUuid(group, "group", where));
         entry.setDesc(row[5]);
         entry.setText(row[6]);
         if (fieldCount == HEADER.length) {
@@ -238,6 +246,50 @@ public final class DiaryBackup {
                     : parseInt(mood, DiaryEntry.MOOD_MIN, DiaryEntry.MOOD_MAX, "mood", where));
         }
         return entry;
+    }
+
+    /**
+     * Checks the rules a row must meet to be imported, beyond the file format: title at most
+     * {@link DiaryEntry#MAX_TITLE_LENGTH} and text at most {@link DiaryEntry#MAX_TEXT_LENGTH}
+     * characters (B5), and for day entries a date that exists (B7: no 31 February, 29 February
+     * only in leap years). Month folders only need month/year, which {@link #read} checked.
+     * The first failing row rejects the whole import; nothing is truncated or dropped.
+     *
+     * @throws BackupException {@link BackupException.Reason#ENTRY_TOO_LONG} or
+     *     {@link BackupException.Reason#INVALID_DATE}, with the row's date
+     *     ({@link #dateLabel}, e.g. {@code 2021-02-31}) as {@link BackupException#getDetail()}
+     */
+    public static void checkImportable(List<DiaryEntry> rows) throws BackupException {
+        for (DiaryEntry row : rows) {
+            String desc = row.getDesc();
+            String text = row.getText();
+            if ((desc != null && desc.length() > DiaryEntry.MAX_TITLE_LENGTH)
+                    || (text != null && text.length() > DiaryEntry.MAX_TEXT_LENGTH)) {
+                throw new BackupException(BackupException.Reason.ENTRY_TOO_LONG,
+                        "Entry too long", dateLabel(row));
+            }
+            if (!row.isFolder() && !isRealDate(row.getYear(), row.getMonth(), row.getDay())) {
+                throw new BackupException(BackupException.Reason.INVALID_DATE,
+                        "Impossible date", dateLabel(row));
+            }
+        }
+    }
+
+    /**
+     * @param month 0-based
+     * @return true if {@code day} exists in that month of the (proleptic/Julian-Gregorian)
+     *     calendar used by the app's date pickers ({@link java.util.GregorianCalendar})
+     */
+    static boolean isRealDate(int year, int month, int day) {
+        if (month < 0 || month > 11 || day < 1) return false;
+        java.util.GregorianCalendar cal = new java.util.GregorianCalendar(year, month, 1);
+        return day <= cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
+    }
+
+    /** @return {@code yyyy-mm-dd} with a 1-based month, e.g. {@code 2021-02-31}; never contains text. */
+    static String dateLabel(DiaryEntry row) {
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d",
+                row.getYear(), row.getMonth() + 1, row.getDay());
     }
 
     private static long parseLong(String value, String field, String where)

@@ -36,13 +36,18 @@ import java.util.UUID;
 public interface DiaryEntryDAO {
     /** Columns of an {@link EntryPreview}, selected from {@code diary_table}. */
     String PREVIEW_COLUMNS = "id, `group`, `desc` AS title, substr(text, 1, 300) AS preview,"
-            + " year, month, day, favorite, mood, created_at";
+            + " year, month, day, favorite, mood, created_at, rowid AS row_id";
 
-    /** Same-day order of preview queries, oldest first (B10 tie-break). */
-    String DATE_ORDER_ASC = " ORDER BY year, month, day, created_at, id";
+    /**
+     * Order of preview queries, oldest first. Entries on the same day are ordered by
+     * {@code created_at} (B10), then by {@code rowid}, the insertion order: rows from before v5
+     * all have {@code created_at} 0 and so keep the order they were written in (as in v4).
+     * Imports and undo insert rows in their original order, so they keep it too.
+     */
+    String DATE_ORDER_ASC = " ORDER BY year, month, day, created_at, rowid";
 
-    /** Newest first. */
-    String DATE_ORDER_DESC = " ORDER BY year DESC, month DESC, day DESC, created_at DESC, id DESC";
+    /** Newest first (the reverse of {@link #DATE_ORDER_ASC}). */
+    String DATE_ORDER_DESC = " ORDER BY year DESC, month DESC, day DESC, created_at DESC, rowid DESC";
 
     // --- diary_table writes ---------------------------------------------------------------------
 
@@ -95,7 +100,7 @@ public interface DiaryEntryDAO {
      * Blocking: the month folder row {@code folderId} and all of its day entries (full rows), as
      * deleted by {@link #deleteFolder(UUID)}.
      */
-    @Query("SELECT * from diary_table where `group`=(:folderId) or `id`=(:folderId)")
+    @Query("SELECT * from diary_table where `group`=(:folderId) or `id`=(:folderId) ORDER BY rowid")
     List<DiaryEntry> getFolderRowsNow(UUID folderId);
 
     /**
@@ -157,8 +162,28 @@ public interface DiaryEntryDAO {
      * One-shot, blocking read of every row (folders and day entries). Used by backup export.
      * Must not be called on the main thread (Room throws if it is).
      */
-    @Query("SELECT * from diary_table")
+    @Query("SELECT * from diary_table ORDER BY rowid")
     List<DiaryEntry> getAllEntriesNow();
+
+    /** Blocking: every month folder (callers pass {@link DiaryEntry#FOLDER_GROUP}). */
+    @Query("SELECT * FROM diary_table WHERE `group` = :folderGroup")
+    List<DiaryEntry> getAllFoldersNow(UUID folderGroup);
+
+    /** Blocking: the id of every row. Used by backup import. */
+    @Query("SELECT id FROM diary_table")
+    List<UUID> getAllIdsNow();
+
+    /** Blocking: number of month folders (callers pass {@link DiaryEntry#FOLDER_GROUP}). */
+    @Query("SELECT COUNT(*) FROM diary_table WHERE `group` = :folderGroup")
+    int countFoldersNow(UUID folderGroup);
+
+    /**
+     * Blocking: number of rows that are not month folders, i.e. every day entry, including any
+     * whose folder is missing or whose group is null (they are still stored, so "Delete all"
+     * must count them).
+     */
+    @Query("SELECT COUNT(*) FROM diary_table WHERE `group` IS NULL OR `group` != :folderGroup")
+    int countEntriesNow(UUID folderGroup);
 
     /**
      * Observes previews of the day entries whose title or text contains {@code pattern}
