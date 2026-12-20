@@ -19,7 +19,7 @@
   The Safe Args Gradle plugin generates <Fragment>Args / <Fragment>Directions classes from the
   <argument> and <action> elements below. Renaming an id, action or argument renames the
   generated Java methods, so update the fragments at the same time. Fragments navigate through
-  Navigation#navigateSafely, which ignores an action the current destination does not have
+  NavHelper#navigate, which ignores an action the current destination does not have
   (double taps, a sheet already open).
 
   Labels become the toolbar title (NavigationUI). Screens whose title depends on data
