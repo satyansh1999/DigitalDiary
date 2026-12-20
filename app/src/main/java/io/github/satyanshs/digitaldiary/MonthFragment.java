@@ -204,7 +204,7 @@ public class MonthFragment extends Fragment {
     String title = monthTitle(summary.folder);
     String message = summary.entryCount == 0
         ? getString(R.string.delete_month_message_empty_undoable)
-        : getResources().getQuantityString(R.plurals.delete_month_message_undoable,
+        : getResources().getQuantityString(R.plurals.delete_month_undoable_message,
             summary.entryCount, summary.entryCount);
     Bundle payload = new Bundle();
     payload.putString(PAYLOAD_FOLDER_ID, summary.folder.getId().toString());

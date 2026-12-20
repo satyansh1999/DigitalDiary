@@ -7,10 +7,6 @@
   <string name="action_stats">Statistics</string>
 
   <!-- Home: deleting a month (undo is offered in a Snackbar) -->
-  <plurals name="delete_month_message_undoable">
-    <item quantity="one">The entry in it will be deleted too.</item>
-    <item quantity="other">All %d entries in it will be deleted too.</item>
-  </plurals>
   <string name="delete_month_message_empty_undoable">This month has no entries.</string>
   <!-- %1$s = month and year -->
   <string name="month_delete_failed_named">Couldn\'t delete %1$s</string>

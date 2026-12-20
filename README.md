@@ -169,7 +169,7 @@ DigitalDiary/
         │                               values-v23, values-v27, values-v31), strings per area
         │                               (strings_writing, strings_discover, strings_protect, ...),
         │                               settings.xml, launcher icons for the disguises
-        ├── test/                       JVM unit tests (267 tests in 24 classes, plus FakeClock and InMemoryKeyValueStore)
+        ├── test/                       JVM unit tests (268 tests in 24 classes, plus FakeClock and InMemoryKeyValueStore)
         └── androidTest/                Instrumented tests (45 tests in 10 classes: DAO, repository, migration,
                                         screens, dialogs, launcher aliases, crypto)
 ```
@@ -247,7 +247,7 @@ Bug fixes:
 - The export message counted months as items; it now counts entries.
 - Confirmation dialogs (delete, discard, delete all, change app icon, restore draft) now survive rotation.
 
-Tests: 267 JVM tests in 24 classes, all passing, and 45 instrumented tests in 10 classes (DAO, repository, migration 1 to 2, screens, dialogs, launcher aliases). Lint: 0 errors.
+Tests: 268 JVM tests in 24 classes and 45 instrumented tests in 10 classes, all passing (DAO, repository, migration 1 to 2, screens, dialogs, launcher aliases). Lint: 0 errors.
 
 ### v4.0 (versionCode 4): colour themes and dictation
 

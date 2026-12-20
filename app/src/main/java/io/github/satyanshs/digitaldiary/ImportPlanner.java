@@ -44,7 +44,10 @@ final class ImportPlanner {
     final int entriesAdded;
     /** Day entries skipped because their id already exists. */
     final int entriesPresent;
-    /** Incoming month folders folded into a folder for the same month (existing or earlier in the file). */
+    /**
+     * Incoming month folders folded into a folder for the same month (existing or earlier in the
+     * file) that receive at least one added entry. A re-import that adds nothing merges nothing.
+     */
     final int monthsMerged;
     /** Month folders created: from the file, plus new ones for orphaned entries. */
     final int monthsCreated;
@@ -89,7 +92,10 @@ final class ImportPlanner {
 
     List<DiaryEntry> folderRows = new ArrayList<>();
     List<DiaryEntry> entryRows = new ArrayList<>();
-    int merged = 0;
+    // Parallel to entryRows: the entry's group as it was in the file.
+    List<UUID> entryOriginalGroups = new ArrayList<>();
+    // Incoming folder ids folded into another folder; counted only if an entry lands through them.
+    Set<UUID> mergedFolderIds = new HashSet<>();
     int created = 0;
 
     for (DiaryEntry f : incoming) {
@@ -106,7 +112,7 @@ final class ImportPlanner {
           into = copy.getId();
           created++;
         } else {
-          merged++;
+          mergedFolderIds.add(id);
         }
         target.put(id, into);
         continue;
@@ -114,7 +120,7 @@ final class ImportPlanner {
       UUID into = folderForMonth.get(monthKey(f));
       if (into != null) {
         target.put(id, into);
-        merged++;
+        mergedFolderIds.add(id);
       } else {
         folderRows.add(copyOf(f));
         folderForMonth.put(monthKey(f), id);
@@ -147,15 +153,20 @@ final class ImportPlanner {
       DiaryEntry copy = copyOf(e);
       copy.setGroup(into);
       entryRows.add(copy);
+      entryOriginalGroups.add(e.getGroup());
       added++;
     }
 
     // Two incoming entries with the same id: the database keeps the first; count the rest as present.
     Set<UUID> seen = new HashSet<>();
+    Set<UUID> mergedAndUsed = new HashSet<>();
     List<DiaryEntry> uniqueEntries = new ArrayList<>(entryRows.size());
-    for (DiaryEntry e : entryRows) {
+    for (int i = 0; i < entryRows.size(); i++) {
+      DiaryEntry e = entryRows.get(i);
       if (seen.add(e.getId())) {
         uniqueEntries.add(e);
+        UUID original = entryOriginalGroups.get(i);
+        if (original != null && mergedFolderIds.contains(original)) mergedAndUsed.add(original);
       } else {
         added--;
         present++;
@@ -165,7 +176,7 @@ final class ImportPlanner {
     List<DiaryEntry> rows = new ArrayList<>(folderRows.size() + uniqueEntries.size());
     rows.addAll(folderRows);
     rows.addAll(uniqueEntries);
-    return new Plan(rows, added, present, merged, created);
+    return new Plan(rows, added, present, mergedAndUsed.size(), created);
   }
 
   private static Integer monthKey(DiaryEntry row) {

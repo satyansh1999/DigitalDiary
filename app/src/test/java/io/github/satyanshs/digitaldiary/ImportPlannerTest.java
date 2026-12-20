@@ -116,6 +116,22 @@ public class ImportPlannerTest {
   }
 
   @Test
+  public void reimportAfterMerge_reportsNoMergedMonth() {
+    // First import merged "theirs" into "mine"; its entries now exist under "mine".
+    DiaryEntry mine = folder(5, 2022);
+    DiaryEntry theirs = folder(5, 2022);
+    DiaryEntry e1 = entry(theirs, 10);
+
+    ImportPlanner.Plan plan = ImportPlanner.plan(Arrays.asList(theirs, e1),
+        Collections.singletonList(mine), ids(mine, e1), NOW);
+
+    assertTrue(plan.rows.isEmpty());
+    assertEquals(0, plan.entriesAdded);
+    assertEquals(1, plan.entriesPresent);
+    assertEquals(0, plan.monthsMerged);
+  }
+
+  @Test
   public void sameFolderAlreadyPresent_newEntriesGoIntoIt() {
     DiaryEntry jan = folder(0, 2021);
     DiaryEntry old = entry(jan, 1);
