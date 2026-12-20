@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Owned by WP-A (data & backup): database, repository, backup format, navigation scaffolding.
+  Other work packages add their strings to their own strings_<package>.xml.
+-->
+<resources>
+  <!-- Toolbar titles of the v5 destinations in nav_graph.xml. -->
+  <string name="title_search">Search</string>
+  <string name="title_calendar">Calendar</string>
+  <string name="title_stats">Statistics</string>
+</resources>
