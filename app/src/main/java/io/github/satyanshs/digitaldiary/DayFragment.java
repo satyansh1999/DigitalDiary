@@ -199,16 +199,16 @@ public class DayFragment extends Fragment {
     checkForDraft();
   }
 
-  /** Opens the editor for a new entry in this month. */
-  private void addEntry() {
-    NavHelper.navigate(this, DayFragmentDirections.addEntryAction(mFolderId));
+  /** Opens the editor for a new entry in this month. @return true if it navigated */
+  private boolean addEntry() {
+    return NavHelper.navigate(this, DayFragmentDirections.addEntryAction(mFolderId));
   }
 
-  /** Opens the editor for an existing entry. */
-  private void editEntry(@NonNull UUID entryId) {
+  /** Opens the editor for an existing entry. @return true if it navigated */
+  private boolean editEntry(@NonNull UUID entryId) {
     DayFragmentDirections.EditEntryAction action = DayFragmentDirections.editEntryAction(mFolderId);
     action.setEntryId(entryId);
-    NavHelper.navigate(this, action);
+    return NavHelper.navigate(this, action);
   }
 
   // ===== Draft card =====
@@ -280,12 +280,10 @@ public class DayFragment extends Fragment {
     EntryDraft draft = mDraft;
     if (draft == null) return;
     NavBackStackEntry current = NavHostFragment.findNavController(this).getCurrentBackStackEntry();
-    if (current != null) current.getSavedStateHandle().set(DayEditFragment.KEY_RESTORE_DRAFT, true);
-    if (draft.entryId == null) {
-      addEntry();
-    } else {
-      editEntry(draft.entryId);
-    }
+    if (current == null) return;
+    current.getSavedStateHandle().set(DayEditFragment.KEY_RESTORE_DRAFT, true);
+    boolean opened = draft.entryId == null ? addEntry() : editEntry(draft.entryId);
+    if (!opened) current.getSavedStateHandle().remove(DayEditFragment.KEY_RESTORE_DRAFT);
   }
 
   private void confirmDiscardDraft() {
@@ -367,7 +365,7 @@ public class DayFragment extends Fragment {
     int count = mAdapter.getItemCount();
     String message = count == 0
         ? getString(R.string.delete_month_message_empty)
-        : getResources().getQuantityString(R.plurals.delete_month_message, count, count);
+        : getResources().getQuantityString(R.plurals.delete_month_undoable_message, count, count);
     Bundle payload = new Bundle();
     payload.putString(PAYLOAD_TITLE, title);
     ConfirmDialogFragment.builder(REQUEST_DELETE_MONTH)
@@ -442,7 +440,30 @@ public class DayFragment extends Fragment {
       }
     });
     nav.addOnDestinationChangedListener(dismissOnNavigate);
-    snackbar.show();
+    // Keep the previous screen's FAB ("New month") uncovered once that screen is shown.
+    host.post(() -> {
+      View fab = findFab(host);
+      if (fab != null) snackbar.setAnchorView(fab);
+      snackbar.show();
+    });
+  }
+
+  /** @return the first visible floating action button inside {@code view}, or null. */
+  @Nullable
+  private static View findFab(@NonNull View view) {
+    if (view.getVisibility() != View.VISIBLE) return null;
+    if (view instanceof ExtendedFloatingActionButton
+        || view instanceof com.google.android.material.floatingactionbutton.FloatingActionButton) {
+      return view;
+    }
+    if (view instanceof ViewGroup) {
+      ViewGroup group = (ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        View fab = findFab(group.getChildAt(i));
+        if (fab != null) return fab;
+      }
+    }
+    return null;
   }
 
   /** Long-press menu of an entry: Edit / Delete. */

@@ -337,6 +337,10 @@ public class DayEditFragment extends Fragment {
       } else {
         mViewModel.clearDraft(mFolderId, mEntryId);
         mDraftChecked = true;
+        if (getView() != null && mEntryId == null) {
+          mTitle.requestFocus();
+          showKeyboard(mTitle);
+        }
       }
     });
     fm.setFragmentResultListener(REQUEST_DISCARD, this, (key, result) -> {
@@ -416,8 +420,8 @@ public class DayEditFragment extends Fragment {
       if (folder == null || mLoaded || !isNew) return;
       int[] date = defaultDate(folder);
       fillForm("", "", date[0], date[1], date[2], null, false);
+      // The keyboard opens once the draft check is done (not behind "Restore unsaved draft?").
       mTitle.requestFocus();
-      showKeyboard(mTitle);
     });
     if (!isNew) {
       mViewModel.getEntry(mEntryId).observe(getViewLifecycleOwner(), entry -> {
@@ -793,6 +797,7 @@ public class DayEditFragment extends Fragment {
         if (!offer || draft == null) {
           mDraftChecked = true;
           if (draft != null) mViewModel.clearDraft(mFolderId, mEntryId); // stale
+          if (mEntryId == null) showKeyboard(mTitle);
           return;
         }
         if (mAutoRestore) {
@@ -806,6 +811,7 @@ public class DayEditFragment extends Fragment {
       public void onError(@NonNull Exception e) {
         mDraftCheckRunning = false;
         mDraftChecked = true; // nothing to offer; autosave may start
+        if (getView() != null && mEntryId == null) showKeyboard(mTitle);
       }
     });
   }
@@ -869,6 +875,7 @@ public class DayEditFragment extends Fragment {
     requireActivity().invalidateMenu();
     mBody.requestFocus();
     mBody.setSelection(mBody.getText().length());
+    showKeyboard(mBody);
     onFormChanged();
   }
 
@@ -1116,7 +1123,8 @@ public class DayEditFragment extends Fragment {
   // ===== Save, discard, delete =====
 
   /** Toolbar Save: inserts or updates, waits for the result (see {@link #onSaveOutcome}). */
-  private void save() {
+  @VisibleForTesting
+  void save() {
     if (!mLoaded || mState.saving) return;
     if (mEntryId != null && !mEntryLoaded) return;
     if (mFolderGone) {

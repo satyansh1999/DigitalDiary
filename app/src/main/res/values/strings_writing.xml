@@ -63,6 +63,11 @@
   <string name="draft_discarded">Draft discarded</string>
 
   <!-- ===== Month delete undo ===== -->
+  <!-- Delete-month confirmation in the month screen (Undo is offered afterwards). -->
+  <plurals name="delete_month_undoable_message">
+    <item quantity="one">The entry in it will be deleted too.</item>
+    <item quantity="other">All %d entries in it will be deleted too.</item>
+  </plurals>
   <string name="month_delete_failed">Couldn\'t delete the month</string>
 
   <!-- ===== Entry delete ===== -->
