@@ -1,7 +1,8 @@
 # Security and backups
 
 This document covers the PIN lock, the "forgot PIN" security question, screen protection and the
-encrypted backup format introduced in v3.0. Class names refer to
+encrypted backup format introduced in v3.0, plus the v5.0 protect features (Lock now, privacy
+cover, disguised launcher icon, keyboard learning, backup reminder; section 8). Class names refer to
 `app/src/main/java/io/github/satyanshs/digitaldiary/`.
 
 ## 1. Threat model
@@ -13,7 +14,9 @@ Digital Diary is an offline, single-user app. The aim is to keep diary entries p
 |---|---|---|
 | Someone picks up the unlocked phone and opens the app | PIN lock (`LockScreenActivity`, `AppLock`). The app relocks whenever it leaves the foreground. | None within the app's own UI. |
 | Someone tries to guess the PIN | 5–12 digits from 1–6 (at least 7,776 combinations), trivial patterns rejected (`PinRules`), persisted lockout (section 3). | A determined guesser with weeks of access can still try about 24 PINs a day. |
-| Someone sees the screen or asks "what is this app?" | Stealth lock screen: all black, no visible controls, nothing happens until the PIN is checked. | It is obscurity, not security. The setup screens explain the zones, and TalkBack users get spoken labels (section 6). |
+| Someone sees the screen or asks "what is this app?" | Stealth lock screen: all black, no visible controls, nothing happens until the PIN is checked. Optional disguised launcher icon and name ("Notes", "Calculator", "Weather"; section 8). Lock now. | It is obscurity, not security. The setup screens explain the zones, and TalkBack users get spoken labels (section 6). The disguise does not change the package name, the system Settings > Apps entry or the uninstall dialog. |
+| Diary content flashes while the app comes back, before the lock screen covers it | Privacy cover: `MainActivity` hides its content when it stops and while locked; no Recents snapshot on Android 13+ (section 8). | — |
+| The keyboard learns diary words (suggestions, cloud sync of a personal dictionary) | Entry fields ask for `flagNoPersonalizedLearning` (Settings > Private keyboard, on by default). | Only a request: keyboards may ignore it. |
 | Screenshots, screen recording, Recents thumbnails, casting | `FLAG_SECURE` on every Activity window, bottom sheet and dialog the app creates (`SecureWindows`, `SecureBottomSheet`, `SecureDialogFragment`). | System UI the app does not own (toasts, the file picker) is not covered. Debug builds made with `-PallowScreenshots` turn it off. |
 | A backup file leaks (cloud drive, shared Downloads folder, email) | Backups are encrypted with a separate backup password: AES-256-GCM, PBKDF2 at 600,000 iterations (section 5). | Security depends on the password. Only 8 characters are required; the UI recommends 12 or more. |
 | Android cloud backup, device-to-device transfer, `adb backup` | `allowBackup="false"`; `data_extraction_rules.xml` and `backup_descriptor.xml` exclude every domain. | — |
@@ -124,13 +127,20 @@ newPin)` consumes it.
 
 ## 4. App lock and screen protection
 
-- `AppLock` keeps a process-wide "locked" flag. `MainActivity.onStart()` shows
+- `AppLock` keeps a process-wide "locked" flag. `AppLock.lockNow()` sets it at once (Lock now,
+  section 8). `MainActivity.onStart()` shows
   `LockScreenActivity` in relock mode whenever the app is locked. The lock screen also uses
   relock mode when the launcher opens it on top of a diary task that is still running (it is not
   the task root), so unlocking returns the user to the screen they were on.
 - Leaving the app locks it. The one exception is the Storage Access Framework picker for
   export and import: `AppLock.launchExternal` sets a one-shot skip that is valid for
   `SKIP_LOCK_MAX_AWAY_MS` (2 minutes). Every picker callback cancels it first.
+- **Lockout on the relock screen (v5.0, bug B1):** when a lockout starts on the lock screen shown
+  over a running diary, the task is only moved to the background (`moveTaskToBack`). Before v5.0
+  it called `finishAffinity()`, which destroyed `MainActivity` and the entry being written. The
+  lock screen stays on top of the task and the lockout is persisted, so returning to the app shows
+  the lock screen again and the wait still applies. A lockout on a cold start from the launcher
+  (nothing underneath) still closes the task.
 - **Forgot PIN:** on the lock screen, with no digits typed, hold the middle strip for 2 seconds.
   A dark bottom sheet asks the security question, then the new PIN twice, then unlocks.
 - `FLAG_SECURE` is set on every window the app creates (see the table in section 1), before a dialog is first shown.
@@ -262,3 +272,62 @@ not secret anyway: the setup screens show it. The PIN itself is never announced.
   `BackupFilesTest`, `AppLockTest`.
 - Device: `SecurityCryptoDeviceTest` checks the RFC 6070 PBKDF2 vectors and the golden backup on
   the Android crypto provider, and logs timings under the tag `SecurityCryptoTiming`.
+- v5.0: `AppLockTest` (Lock now), `PrivacyPrefsTest` (backup reminder rule), `LauncherAliasesTest`
+  (exactly one launcher entry for every choice) and the device test `LauncherAliasesDeviceTest`
+  (every alias targets the lock screen, which is not exported; switching leaves one launcher
+  entry).
+
+## 8. Protect features (v5.0)
+
+### Lock now
+"Lock now" (a lock icon on the home toolbar, and Settings > Security) calls `AppLock.lockNow()`,
+hides the content and shows the stealth lock screen in relock mode on top of the current screen.
+The correct PIN returns to that screen; Back on the lock screen sends the app to the background.
+`lockNow()` also withdraws a pending file-picker skip (`skipNextLock`).
+
+### Privacy cover
+`MainActivity` makes its whole content (`main_root`: toolbar and screens) invisible in `onStop()`
+(except for rotation) and whenever `onStart()` finds the app locked; only an unlocked `onStart()`
+shows it again. The first frame drawn when the app comes back, before the lock screen appears, is
+therefore empty. On Android 13+ the Activity also calls `setRecentsScreenshotEnabled(false)`, so
+no snapshot of the diary is kept for Recents or reused as the starting window (release builds
+already blank it with `FLAG_SECURE`; this also covers `-PallowScreenshots` debug builds). The
+stealth pad disables the default focus highlight, which otherwise drew a grey overlay on the black
+screen after a key event. `MainActivity`'s debug `Log.d` calls were removed.
+
+### Disguised launcher icon and name
+`LockScreenActivity` has no launcher intent filter and is not exported. The manifest declares four
+`<activity-alias>` entries that target it: `LauncherDefault` (Digital Diary, enabled on a fresh
+install), `LauncherNotes`, `LauncherCalculator` and `LauncherWeather` (disabled). Settings >
+Privacy > App icon asks for confirmation (`ConfirmDialogFragment`, survives rotation), then
+`LauncherAliases.apply` enables the chosen alias and then disables the others with
+`PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`, so there is never no launcher
+entry; the choice is mirrored in `PrivacyPrefs.launcher_alias`, but the component state is the
+source of truth. `LockScreenActivity` and `MainActivity` set the task description (Recents label
+and icon) to the enabled alias.
+
+The disguise icons are plain vector drawings made for this app (a lined page, a keypad, a sun and
+cloud), not copies of any real app's icon.
+
+Limits: the launcher may take a few seconds to update; home-screen shortcuts to the old alias
+disappear; Android may close the app's task when the alias it was started from is disabled (the
+confirmation says so; the app is locked again when reopened). The package name, the system
+Settings > Apps entry, notifications of the system itself and the uninstall dialog still say
+Digital Diary. Updating from v4.0 replaces the old launcher component (`.LockScreenActivity`) with
+`.LauncherDefault`, so a home-screen shortcut made with v4.0 may disappear once; the app-list entry
+is unaffected.
+
+### Keyboard learning
+Settings > Security > Private keyboard (`keyboard_learning_off`, default on). The entry editor
+sets `EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING` on its fields when it is on. It is a request to
+the keyboard, which may ignore it.
+
+### Backup reminder
+Settings > Backup shows the last verified export in the Export summary ("Last backup: never /
+today / yesterday / N days ago", from `PrivacyPrefs.last_backup_at`, which `BackupViewModel` sets).
+"Backup reminder" (Off / 7 / 14 / 30 / 90 days, default 30, `backup_reminder_days`) controls an
+in-app Snackbar on the home screen with an "Export" action. It is shown only inside the unlocked
+app, never as a notification, at most once a day (`backup_reminder_shown_at`), only when the diary
+has entries, and only when the last backup is older than the chosen period; a diary that was never
+backed up is measured from when the reminder was first checked (`backup_reminder_anchor_at`), so a
+new diary is not reminded on day one. The rule is `PrivacyPrefs.shouldShowBackupReminder`.

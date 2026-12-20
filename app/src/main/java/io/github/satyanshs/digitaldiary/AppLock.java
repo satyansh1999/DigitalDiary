@@ -14,6 +14,8 @@ import androidx.lifecycle.ProcessLifecycleOwner;
  * <ul>
  *   <li>A new process starts <b>locked</b>. This covers a normal launch and also Android
  *       recreating {@link MainActivity} directly from Recents after the process was killed.</li>
+ *   <li>{@link #lockNow()} locks at once ("Lock now"); {@link MainActivity} then shows the
+ *       lock screen on top of itself.</li>
  *   <li>{@link LockScreenActivity} calls {@link #markUnlocked()} when the correct PIN is entered (and
  *       {@link PinSetupActivity} after first-run setup).</li>
  *   <li>{@link #init()} (called from {@link DiaryApplication#onCreate()}) registers an observer on
@@ -96,6 +98,17 @@ public final class AppLock {
   /** Called by {@link LockScreenActivity} after the correct PIN is entered. */
   public static void markUnlocked() {
     sLocked = false;
+  }
+
+  /**
+   * Locks immediately ("Lock now" in the toolbar and Settings): the next
+   * {@link MainActivity#onStart()} shows the lock screen. Also withdraws a pending
+   * {@link #skipNextLock()}, so nothing can exempt the next return from the PIN.
+   */
+  public static void lockNow() {
+    sLocked = true;
+    sSkipNextLock = false;
+    sSkippedBackgroundAtNanos = 0;
   }
 
   /** Don't re-lock the next time the app comes back to the foreground. */

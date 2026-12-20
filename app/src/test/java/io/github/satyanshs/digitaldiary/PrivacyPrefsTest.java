@@ -94,4 +94,53 @@ public class PrivacyPrefsTest {
     assertTrue(mPrefs.isBackupDue(2 * DAY));
     assertFalse(mPrefs.isBackupDue(2 * DAY - 1));
   }
+
+  // --- In-app backup reminder ---------------------------------------------------------------------
+
+  @Test
+  public void reminder_offNeverShows() {
+    assertFalse(PrivacyPrefs.shouldShowBackupReminder(0, 1, 0, 0, 400 * DAY));
+  }
+
+  @Test
+  public void reminder_dueFromLastBackup() {
+    long last = 10 * DAY;
+    assertFalse(PrivacyPrefs.shouldShowBackupReminder(last, 1, 0, 30, last + 29 * DAY));
+    assertTrue(PrivacyPrefs.shouldShowBackupReminder(last, 1, 0, 30, last + 30 * DAY));
+  }
+
+  @Test
+  public void reminder_withoutBackup_countsFromAnchor() {
+    long anchor = 100 * DAY;
+    assertFalse(PrivacyPrefs.shouldShowBackupReminder(0, anchor, 0, 7, anchor + 6 * DAY));
+    assertTrue(PrivacyPrefs.shouldShowBackupReminder(0, anchor, 0, 7, anchor + 7 * DAY));
+    // No anchor: never due without a backup.
+    assertFalse(PrivacyPrefs.shouldShowBackupReminder(0, 0, 0, 7, anchor));
+  }
+
+  @Test
+  public void reminder_atMostOncePerDay() {
+    long now = 100 * DAY;
+    long last = now - 40 * DAY;
+    assertFalse(PrivacyPrefs.shouldShowBackupReminder(last, 1, now - DAY + 1, 30, now));
+    assertTrue(PrivacyPrefs.shouldShowBackupReminder(last, 1, now - DAY, 30, now));
+    // Clock moved back before the last showing: show again rather than never.
+    assertTrue(PrivacyPrefs.shouldShowBackupReminder(last, 1, now + DAY, 30, now));
+  }
+
+  @Test
+  public void reminder_storedValues_firstCheckSetsAnchor() {
+    long now = 50 * DAY;
+    assertFalse(mPrefs.shouldShowBackupReminder(now));
+    assertEquals(now, mMap.get(PrivacyPrefs.KEY_REMINDER_ANCHOR_AT));
+    // Never backed up: due 30 days (the default) after the anchor.
+    assertFalse(mPrefs.shouldShowBackupReminder(now + 29 * DAY));
+    assertTrue(mPrefs.shouldShowBackupReminder(now + 30 * DAY));
+    mPrefs.markBackupReminderShown(now + 30 * DAY);
+    assertFalse(mPrefs.shouldShowBackupReminder(now + 30 * DAY + 1));
+    assertTrue(mPrefs.shouldShowBackupReminder(now + 31 * DAY));
+    // A fresh backup stops it.
+    mPrefs.setLastBackupAt(now + 31 * DAY);
+    assertFalse(mPrefs.shouldShowBackupReminder(now + 32 * DAY));
+  }
 }

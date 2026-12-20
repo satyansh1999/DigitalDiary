@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disguised launcher icon (Settings > App icon; see LauncherAliases) for Android 5-7.1. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape android:shape="rectangle">
+      <corners android:radius="8dp" />
+      <solid android:color="#F6C445" />
+      <size
+          android:width="48dp"
+          android:height="48dp" />
+    </shape>
+  </item>
+  <item android:drawable="@drawable/ic_launcher_notes_foreground" />
+</layer-list>

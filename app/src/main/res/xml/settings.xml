@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Settings screen (SettingsFragment). Only "theme" stores a value itself (default
-  SharedPreferences, read by ThemePrefs); "colour_theme" is stored by ThemePrefs from
-  ColourThemeSheet; every other item is an action handled in SettingsFragment.
+  Settings screen (SettingsFragment). Values stored by the preferences themselves (default
+  SharedPreferences): "theme" (read by ThemePrefs), "keyboard_learning_off" and
+  "backup_reminder_days" (read by PrivacyPrefs). "launcher_alias" is written only after the
+  confirmation (SettingsFragment / LauncherAliases); "colour_theme" is stored by ThemePrefs from
+  ColourThemeSheet. Every other item is an action handled in SettingsFragment.
 -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-  <PreferenceCategory
-      android:title="@string/pref_category_security"
->
+  <PreferenceCategory android:title="@string/pref_category_security">
     <Preference
         android:icon="@drawable/ic_password"
         android:key="@string/pref_key_change_pin"
@@ -22,14 +22,37 @@
         android:persistent="false"
         android:summary="@string/pref_security_question_summary"
         android:title="@string/pref_security_question" />
+    <Preference
+        android:icon="@drawable/ic_lock"
+        android:key="@string/pref_key_lock_now"
+        android:persistent="false"
+        android:summary="@string/pref_lock_now_summary"
+        android:title="@string/action_lock_now" />
+    <!-- PrivacyPrefs.KEY_KEYBOARD_LEARNING_OFF; the editor applies it (flagNoPersonalizedLearning). -->
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:icon="@drawable/ic_keyboard"
+        android:key="@string/pref_key_keyboard_learning_off"
+        android:summary="@string/pref_private_keyboard_summary"
+        android:title="@string/pref_private_keyboard" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/pref_category_privacy">
+    <!-- Entries, values and summary are set by SettingsFragment from LauncherAliases.Option. Not
+         persisted by the dialog: the change listener asks for confirmation first. -->
+    <ListPreference
+        android:icon="@drawable/ic_apps"
+        android:key="@string/pref_key_launcher_alias"
+        android:persistent="false"
+        android:title="@string/pref_app_icon" />
   </PreferenceCategory>
 
   <PreferenceCategory android:title="@string/pref_category_backup">
+    <!-- Summary set by SettingsFragment: the usual text plus "Last backup: ...". -->
     <Preference
         android:icon="@drawable/ic_file_upload"
         android:key="@string/pref_key_export"
         android:persistent="false"
-        android:summary="@string/pref_export_summary"
         android:title="@string/pref_export" />
     <Preference
         android:icon="@drawable/ic_file_download"
@@ -37,6 +60,12 @@
         android:persistent="false"
         android:summary="@string/pref_import_summary"
         android:title="@string/pref_import" />
+    <!-- PrivacyPrefs.KEY_BACKUP_REMINDER_DAYS (String). Entries, values and summary set in code. -->
+    <ListPreference
+        android:defaultValue="30"
+        android:icon="@drawable/ic_schedule"
+        android:key="@string/pref_key_backup_reminder_days"
+        android:title="@string/pref_backup_reminder" />
   </PreferenceCategory>
 
   <PreferenceCategory android:title="@string/pref_category_appearance">
