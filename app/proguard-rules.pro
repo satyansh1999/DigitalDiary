@@ -1,21 +1,36 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 rules for release builds (minifyEnabled + shrinkResources, see build.gradle).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Most reflection is covered by the libraries' own consumer rules (Room keeps its generated
+# *_Impl classes, lifecycle keeps ViewModel constructors, AndroidX keeps Fragment/Preference
+# constructors) and by the rules AAPT2 generates from the manifest, layouts, preference XML and
+# the navigation graph (activities, views, fragments named there).
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Fragments are re-created by class name after process death and rotation (FragmentFactory
+# instantiates the saved name), and nav_graph.xml / settings.xml name them. Keep each fragment's
+# name and public no-arg constructor, so restore works no matter how a fragment was reached.
+-keep public class io.github.satyanshs.digitaldiary.** extends androidx.fragment.app.Fragment {
+    public <init>();
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Navigation safe-args: argument and direction classes are referenced directly from Java, but
+# keep their static fromBundle/fromSavedStateHandle in case something looks them up by name.
+-keepclassmembers class io.github.satyanshs.digitaldiary.**Args {
+    public static ** fromBundle(android.os.Bundle);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# UUIDs travel in Bundles (navigation arguments, saved state) as Serializable.
+-keepclassmembers class * implements java.io.Serializable {
+    static final long serialVersionUID;
+    private void writeObject(java.io.ObjectOutputStream);
+    private void readObject(java.io.ObjectInputStream);
+    java.lang.Object writeReplace();
+    java.lang.Object readResolve();
+}
+
+# Remove verbose/debug/info logging from release builds. Warnings and errors stay (they never
+# contain diary text; see DiaryRepository.ResultCallback#ignore).
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

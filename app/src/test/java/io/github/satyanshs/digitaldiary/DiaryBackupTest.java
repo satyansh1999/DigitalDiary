@@ -206,6 +206,65 @@ public class DiaryBackupTest {
         assertFalse(parsed.get(0).getGroup().equals(parsed.get(1).getGroup()));
     }
 
+    // ---- CSV edge cases (own RFC 4180 reader/writer, v5.0) ----
+
+    @Test
+    public void write_quotesEveryFieldAndDoublesQuotes() throws Exception {
+        DiaryEntry e = entry(2, 1, 2022, UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                FOLDER_GROUP, "a \"b\", c", "");
+        String csv = write(Collections.singletonList(e));
+        String row = csv.substring(csv.indexOf('\n') + 1);
+        assertEquals("\"2\",\"1\",\"2022\",\"00000000-0000-0000-0000-000000000001\",\""
+                + FOLDER_GROUP + "\",\"a \"\"b\"\", c\",\"\",\"0\",\"0\",\"0\",\"\"\n", row);
+    }
+
+    @Test
+    public void parseCsv_edgeCases() throws Exception {
+        assertTrue(DiaryBackup.parseCsv("").isEmpty());
+        // Trailing line end does not add a record; missing one is fine too.
+        assertEquals(1, DiaryBackup.parseCsv("a,b\n").size());
+        assertEquals(1, DiaryBackup.parseCsv("a,b").size());
+        // Empty fields, including a trailing one.
+        assertEquals(Arrays.asList("", "x", ""), Arrays.asList(DiaryBackup.parseCsv(",x,\n").get(0)));
+        // A field that is just a quote, and an empty quoted field.
+        assertEquals(Arrays.asList("\"", ""), Arrays.asList(DiaryBackup.parseCsv("\"\"\"\",\"\"").get(0)));
+        // Line ends inside quotes become \n; outside they end the record (\n, \r\n or \r).
+        List<String[]> r = DiaryBackup.parseCsv("\"a\r\nb\rc\nd\"\r1\r\n2\n");
+        assertEquals(3, r.size());
+        assertEquals("a\nb\nc\nd", r.get(0)[0]);
+        assertEquals("1", r.get(1)[0]);
+        assertEquals("2", r.get(2)[0]);
+        // A blank line is one empty field (skipped by read()).
+        assertEquals(Arrays.asList(""), Arrays.asList(DiaryBackup.parseCsv("x\n\ny\n").get(1)));
+        // Commas inside quotes stay in the field.
+        assertEquals(Arrays.asList("a,b", "c"), Arrays.asList(DiaryBackup.parseCsv("\"a,b\",c").get(0)));
+    }
+
+    @Test
+    public void parseCsv_rejectsTextAfterClosingQuote() throws Exception {
+        try {
+            DiaryBackup.parseCsv("\"a\"b,c\n");
+            fail();
+        } catch (DiaryBackup.BackupFormatException expected) {
+            // ok
+        }
+    }
+
+    @Test
+    public void roundTrip_manyTrickyFields() throws Exception {
+        String[] samples = {"", "\"", "\"\"", ",", "\n", "\n\n", " lead", "trail ", "a,\"b\"\nc",
+                "==>>", "\uFEFFbom", "\u00e9\u0301 \uD83D\uDE00", "\\back\\slash\\", "'single'"};
+        List<DiaryEntry> rows = new ArrayList<>();
+        for (String desc : samples) {
+            for (String text : samples) {
+                rows.add(entry(1, 0, 2021, UUID.randomUUID(), UUID.randomUUID(), desc, text));
+            }
+        }
+        List<DiaryEntry> back = read(write(rows));
+        assertEquals(rows.size(), back.size());
+        for (int i = 0; i < rows.size(); i++) assertEntryEquals(rows.get(i), back.get(i));
+    }
+
     // ---- import rules (B5, B7) ----
 
     private static BackupException.Reason importReason(DiaryEntry row) {

@@ -1,13 +1,7 @@
 package io.github.satyanshs.digitaldiary;
 
-import com.opencsv.CSVReader;
-import com.opencsv.CSVReaderBuilder;
-import com.opencsv.CSVWriter;
-import com.opencsv.RFC4180Parser;
-
 import java.io.IOException;
 import java.io.Reader;
-import java.io.StringReader;
 import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,7 +19,8 @@ import java.util.UUID;
  * files from older versions (after the user confirms), passing their text to {@link #read}.
  *
  * <h2>Current format, header v2 (written by {@link #write} since v5.0)</h2>
- * Standard CSV (RFC 4180 quoting, written with opencsv's {@link CSVWriter}), UTF-8 when used by
+ * Standard CSV (RFC 4180 quoting; a small reader/writer in this class since v5.0, replacing the
+ * opencsv library, same output byte for byte), UTF-8 when used by
  * {@link BackupFiles}. The first row is the header, then one row per {@code diary_table} row
  * (month folders and day entries alike):
  * <pre>
@@ -109,16 +104,31 @@ public final class DiaryBackup {
      * @throws IOException if writing to {@code out} fails
      */
     public static void write(List<DiaryEntry> entries, Writer out) throws IOException {
-        // CSVWriter defaults: ',' separator, '"' quote, quotes escaped by doubling, "\n" line end.
-        CSVWriter csv = new CSVWriter(out);
-        csv.writeNext(HEADER);
+        StringBuilder line = new StringBuilder();
+        writeRecord(HEADER, line, out);
         for (DiaryEntry entry : entries) {
-            csv.writeNext(toRow(entry));
+            writeRecord(toRow(entry), line, out);
         }
-        // writeNext() swallows IOExceptions; checkError() flushes and reports them.
-        if (csv.checkError()) {
-            throw new IOException("Could not write the backup file");
+        out.flush();
+    }
+
+    /** Writes one record: every field quoted, quotes doubled, fields joined by ',', then "\n". */
+    private static void writeRecord(String[] fields, StringBuilder line, Writer out)
+            throws IOException {
+        line.setLength(0);
+        for (int i = 0; i < fields.length; i++) {
+            if (i > 0) line.append(',');
+            line.append('"');
+            String f = fields[i];
+            for (int j = 0; j < f.length(); j++) {
+                char c = f.charAt(j);
+                if (c == '"') line.append('"');
+                line.append(c);
+            }
+            line.append('"');
         }
+        line.append('\n');
+        out.append(line);
     }
 
     /**
@@ -162,36 +172,95 @@ public final class DiaryBackup {
         return content.startsWith(HEADER[0] + ",") || content.startsWith("\"" + HEADER[0] + "\",");
     }
 
-    private static List<DiaryEntry> readCsv(String content) throws IOException, BackupFormatException {
-        // RFC4180Parser matches CSVWriter's quote doubling (the default CSVParser would treat
-        // backslashes as escapes). Lines are read with BufferedReader semantics, so "\r\n" and
-        // "\n" both end a record and become "\n" inside multi-line fields.
-        CSVReader reader = new CSVReaderBuilder(new StringReader(content))
-                .withCSVParser(new RFC4180Parser())
-                .build();
-        try {
-            String[] header = reader.readNext();
-            if (header == null
-                    || !(Arrays.equals(HEADER, header) || Arrays.equals(HEADER_V1, header))) {
-                throw new BackupFormatException("Unexpected header row: " + Arrays.toString(header));
+    private static List<DiaryEntry> readCsv(String content) throws BackupFormatException {
+        List<String[]> records = parseCsv(content);
+        String[] header = records.isEmpty() ? null : records.get(0);
+        if (header == null
+                || !(Arrays.equals(HEADER, header) || Arrays.equals(HEADER_V1, header))) {
+            throw new BackupFormatException("Unexpected header row");
+        }
+        final int fieldCount = header.length;
+        List<DiaryEntry> entries = new ArrayList<>();
+        for (int i = 1; i < records.size(); i++) {
+            String[] row = records.get(i);
+            // Tolerate blank lines (e.g. a trailing empty line added by an editor).
+            if (row.length == 1 && row[0].trim().isEmpty()) continue;
+            entries.add(parseRow(row, fieldCount, "row " + (i + 1)));
+        }
+        return entries;
+    }
+
+    /**
+     * Splits RFC 4180 CSV into records. Fields may be quoted ({@code "..."}, with {@code ""} for a
+     * quote inside) or not. A record ends at {@code \n}, {@code \r\n} or {@code \r} outside
+     * quotes; inside quotes each of those line ends is kept as {@code \n}. A line end at the very
+     * end of the input does not start another record; an empty line gives a record with one empty
+     * field.
+     *
+     * @throws BackupFormatException on an unterminated quoted field, or text between a closing
+     *     quote and the next separator
+     */
+    static List<String[]> parseCsv(String s) throws BackupFormatException {
+        List<String[]> records = new ArrayList<>();
+        List<String> fields = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        final int n = s.length();
+        int i = 0;
+        int record = 1;
+        if (n == 0) return records;
+        while (true) {
+            // At the start of a field.
+            field.setLength(0);
+            if (i < n && s.charAt(i) == '"') {
+                i++;
+                while (true) {
+                    if (i >= n) {
+                        throw new BackupFormatException("Malformed CSV: unterminated quote in record "
+                                + record);
+                    }
+                    char c = s.charAt(i++);
+                    if (c == '"') {
+                        if (i < n && s.charAt(i) == '"') {
+                            field.append('"');
+                            i++;
+                        } else {
+                            break; // closing quote
+                        }
+                    } else if (c == '\r') {
+                        if (i < n && s.charAt(i) == '\n') i++;
+                        field.append('\n');
+                    } else {
+                        field.append(c);
+                    }
+                }
+                if (i < n) {
+                    char c = s.charAt(i);
+                    if (c != ',' && c != '\n' && c != '\r') {
+                        throw new BackupFormatException("Malformed CSV: text after a closing quote in record "
+                                + record);
+                    }
+                }
+            } else {
+                while (i < n) {
+                    char c = s.charAt(i);
+                    if (c == ',' || c == '\n' || c == '\r') break;
+                    field.append(c);
+                    i++;
+                }
             }
-            final int fieldCount = header.length;
-            List<DiaryEntry> entries = new ArrayList<>();
-            String[] row;
-            int line = 1;
-            while ((row = reader.readNext()) != null) {
-                line++;
-                // Tolerate blank lines (e.g. a trailing empty line added by an editor).
-                if (row.length == 1 && row[0].trim().isEmpty()) continue;
-                entries.add(parseRow(row, fieldCount, "row " + line));
+            fields.add(field.toString());
+            if (i >= n) {
+                records.add(fields.toArray(new String[0]));
+                return records;
             }
-            return entries;
-        } catch (IOException | RuntimeException e) {
-            // Input is an in-memory string, so an IOException here can only be opencsv reporting
-            // malformed content (e.g. an unterminated quote); it may also throw unchecked ones.
-            throw new BackupFormatException("Malformed CSV: " + e.getMessage());
-        } finally {
-            reader.close();
+            char sep = s.charAt(i++);
+            if (sep == ',') continue;
+            // Line end: \n, \r\n or \r.
+            if (sep == '\r' && i < n && s.charAt(i) == '\n') i++;
+            records.add(fields.toArray(new String[0]));
+            fields = new ArrayList<>();
+            record++;
+            if (i >= n) return records;
         }
     }
 
