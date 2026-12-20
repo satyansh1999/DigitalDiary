@@ -115,6 +115,7 @@ public class PinSetupActivity extends AppCompatActivity {
 
   @Override
   protected void onCreate(@Nullable Bundle savedInstanceState) {
+    ThemePrefs.applyColourTheme(this);
     super.onCreate(savedInstanceState);
     // Must happen before setContentView; harmless if the theme has no action bar.
     supportRequestWindowFeature(Window.FEATURE_NO_TITLE);

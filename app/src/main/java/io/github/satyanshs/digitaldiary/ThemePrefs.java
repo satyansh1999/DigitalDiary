@@ -1,20 +1,31 @@
 package io.github.satyanshs.digitaldiary;
 
+import android.app.Activity;
 import android.content.Context;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.preference.PreferenceManager;
 
+import com.google.android.material.color.DynamicColors;
+
 /**
- * The "Theme" setting (System default / Light / Dark).
+ * The two appearance settings, both stored in the default SharedPreferences:
  *
- * <p>The value is stored by the ListPreference in {@code res/xml/settings.xml} under
- * {@link #KEY_THEME} in the default SharedPreferences. {@link DiaryApplication} calls
- * {@link #applySaved(Context)} at process start, and {@link SettingsFragment} calls
- * {@link #apply(String)} when the user changes it (AppCompat then recreates the activities).
+ * <ul>
+ *   <li><b>Theme</b> (System default / Light / Dark), stored by the ListPreference in
+ *       {@code res/xml/settings.xml} under {@link #KEY_THEME}. {@link DiaryApplication} calls
+ *       {@link #applySaved(Context)} at process start, and {@link SettingsFragment} calls
+ *       {@link #apply(String)} when the user changes it (AppCompat then recreates the
+ *       activities).</li>
+ *   <li><b>Colour theme</b> ({@link ColourTheme}), stored under {@link #KEY_COLOUR_THEME} by
+ *       {@link ColourThemeSheet}. Each themed Activity calls {@link #applyColourTheme(Activity)}
+ *       at the start of {@code onCreate}; the sheet recreates the Activity after a change.
+ *       {@link LockScreenActivity} does not: the stealth lock screen stays black.</li>
+ * </ul>
  */
 public final class ThemePrefs {
 
@@ -22,6 +33,8 @@ public final class ThemePrefs {
   public static final String KEY_THEME = "theme";
   /** Stored values; must match {@code @array/theme_values}. */
   public static final String SYSTEM = "system", LIGHT = "light", DARK = "dark";
+  /** Preference key of the colour theme ({@link ColourTheme#value}). */
+  public static final String KEY_COLOUR_THEME = "colour_theme";
 
   private ThemePrefs() {}
 
@@ -46,5 +59,46 @@ public final class ThemePrefs {
     return sdkInt >= Build.VERSION_CODES.Q
         ? AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         : AppCompatDelegate.MODE_NIGHT_AUTO_BATTERY;
+  }
+
+  /** @return the saved colour theme ({@link ColourTheme#DEFAULT} if none or unknown). */
+  @NonNull
+  public static ColourTheme savedColourTheme(@NonNull Context context) {
+    return ColourTheme.fromValue(PreferenceManager.getDefaultSharedPreferences(context)
+        .getString(KEY_COLOUR_THEME, null), Build.VERSION.SDK_INT);
+  }
+
+  /** Saves {@code theme}; it takes effect when an Activity is (re)created. */
+  public static void saveColourTheme(@NonNull Context context, @NonNull ColourTheme theme) {
+    PreferenceManager.getDefaultSharedPreferences(context).edit()
+        .putString(KEY_COLOUR_THEME, theme.value).apply();
+  }
+
+  /**
+   * Applies the saved colour theme to {@code activity}'s theme. Call at the start of
+   * {@code onCreate}, before {@code super.onCreate} (so restored dialogs and sheets get it too)
+   * and before {@code setContentView}.
+   */
+  public static void applyColourTheme(@NonNull Activity activity) {
+    ColourTheme theme = savedColourTheme(activity);
+    if (theme == ColourTheme.WALLPAPER) {
+      DynamicColors.applyToActivityIfAvailable(activity);
+    } else if (theme.overlay != 0) {
+      activity.getTheme().applyStyle(theme.overlay, true);
+    }
+  }
+
+  /**
+   * @return a context themed with {@code theme} on top of Theme.DigitalDiary, in the light/dark
+   *     mode of {@code context}; used for the picker's colour previews.
+   */
+  @NonNull
+  static Context previewContext(@NonNull Context context, @NonNull ColourTheme theme) {
+    // The base theme is re-applied over the caller's (already overlaid) theme, so every preview
+    // starts from the default colours.
+    ContextThemeWrapper base = new ContextThemeWrapper(context, R.style.Theme_DigitalDiary);
+    if (theme == ColourTheme.WALLPAPER) return DynamicColors.wrapContextIfAvailable(base);
+    if (theme.overlay != 0) base.getTheme().applyStyle(theme.overlay, true);
+    return base;
   }
 }

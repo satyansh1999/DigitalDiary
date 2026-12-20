@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Colour theme (ColourTheme, ColourThemeSheet). -->
+<resources>
+  <string name="pref_colour_theme">Colour theme</string>
+  <string name="colour_theme_helper">Used in both light and dark mode.</string>
+
+  <string name="colour_theme_indigo">Indigo</string>
+  <string name="colour_theme_indigo_summary">Ink blue and brick red (default)</string>
+  <string name="colour_theme_wallpaper">Wallpaper</string>
+  <string name="colour_theme_wallpaper_summary">Colours from your wallpaper</string>
+  <string name="colour_theme_nord" translatable="false">Nord</string>
+  <string name="colour_theme_nord_summary">Cool arctic blues</string>
+  <string name="colour_theme_solarized" translatable="false">Solarized</string>
+  <string name="colour_theme_solarized_summary">Calm cream and deep teal</string>
+  <string name="colour_theme_gruvbox" translatable="false">Gruvbox</string>
+  <string name="colour_theme_gruvbox_summary">Warm retro earth tones</string>
+  <string name="colour_theme_catppuccin" translatable="false">Catppuccin</string>
+  <string name="colour_theme_catppuccin_summary">Soft pastels</string>
+  <string name="colour_theme_rose_pine" translatable="false">Rosé Pine</string>
+  <string name="colour_theme_rose_pine_summary">Muted rose and pine</string>
+  <string name="colour_theme_dracula" translatable="false">Dracula</string>
+  <string name="colour_theme_dracula_summary">Vivid purple and pink</string>
+
+  <!-- Preference key (not shown); must match ThemePrefs.KEY_COLOUR_THEME. -->
+  <string name="pref_key_colour_theme" translatable="false">colour_theme</string>
+</resources>
