@@ -24,7 +24,6 @@ import androidx.preference.PreferenceManager;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.util.List;
 
 /**
  * Settings screen ({@code res/xml/settings.xml}; nav_graph {@code settingsFragment}, opened
@@ -69,13 +68,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
   private AppViewModel mViewModel;
   /** Current number of months and entries, for the "Delete all data" confirmation. */
-  private int mMonthCount, mEntryCount;
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
-    mViewModel.getFolderSummaries().observe(this, this::countData);
     // The PIN check's result (rotation-safe; the listener is re-registered when recreated).
     requireActivity().getSupportFragmentManager().setFragmentResultListener(REQUEST_DELETE_ALL, this,
         (key, result) -> {
@@ -309,27 +306,62 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
   }
 
-  private void countData(@NonNull List<FolderSummary> summaries) {
-    mMonthCount = summaries.size();
-    int entries = 0;
-    for (FolderSummary summary : summaries) entries += summary.entryCount;
-    mEntryCount = entries;
+  /** Receives the month and entry counts for "Delete all data". */
+  private interface CountsConsumer {
+    void accept(int months, int entries);
+  }
+
+  /**
+   * Counts months and entries straight from the database (B6: entries whose month is missing
+   * are included), then hands both to {@code then} if this screen is still attached.
+   */
+  private void countThen(@NonNull CountsConsumer then) {
+    mViewModel.countFolders(new DiaryRepository.ResultCallback<Integer>() {
+      @Override
+      public void onSuccess(Integer months) {
+        mViewModel.countEntries(new DiaryRepository.ResultCallback<Integer>() {
+          @Override
+          public void onSuccess(Integer entries) {
+            if (isAdded()) then.accept(months, entries);
+          }
+
+          @Override
+          public void onError(Exception e) {
+            onCountFailed();
+          }
+        });
+      }
+
+      @Override
+      public void onError(Exception e) {
+        onCountFailed();
+      }
+    });
+  }
+
+  private void onCountFailed() {
+    if (isAdded()) showSnackbar(getString(R.string.delete_all_count_failed));
   }
 
   /** "Delete all data": nothing to do if empty, otherwise ask for the PIN first. */
   private void startDeleteAll() {
-    if (mMonthCount == 0 && mEntryCount == 0) {
-      showSnackbar(getString(R.string.delete_all_empty));
-      return;
-    }
-    PinFlows.requirePin(requireActivity(), REQUEST_DELETE_ALL, getString(R.string.delete_all_pin_reason));
+    countThen((months, entries) -> {
+      if (months == 0 && entries == 0) {
+        showSnackbar(getString(R.string.delete_all_empty));
+      } else {
+        PinFlows.requirePin(requireActivity(), REQUEST_DELETE_ALL,
+            getString(R.string.delete_all_pin_reason));
+      }
+    });
   }
 
-  /** After the PIN check: final confirmation with the amounts, or "Export first". */
+  /** After the PIN check: count again, then the final confirmation or "Export first". */
   private void confirmDeleteAll() {
-    FragmentManager fm = getChildFragmentManager();
-    if (fm.isStateSaved() || fm.findFragmentByTag(DELETE_ALL_TAG) != null) return;
-    DeleteAllDialogFragment.newInstance(mMonthCount, mEntryCount).show(fm, DELETE_ALL_TAG);
+    countThen((months, entries) -> {
+      FragmentManager fm = getChildFragmentManager();
+      if (fm.isStateSaved() || fm.findFragmentByTag(DELETE_ALL_TAG) != null) return;
+      DeleteAllDialogFragment.newInstance(months, entries).show(fm, DELETE_ALL_TAG);
+    });
   }
 
   private void onDeleteAllChoice(int choice) {
