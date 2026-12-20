@@ -41,10 +41,11 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
   /**
    * Marks the window secure, creates the {@link BackupController}, inflates the layout and wires
    * the toolbar to the NavController. The light/dark theme is applied app-wide by
-   * {@link ThemePrefs} (from {@link DiaryApplication}).
+   * {@link ThemePrefs} (from {@link DiaryApplication}); the colour theme is applied here, first.
    */
   @Override
   protected void onCreate(Bundle savedInstanceState) {
+    ThemePrefs.applyColourTheme(this);
     super.onCreate(savedInstanceState);
     Log.d(TAG, "Entered MainActivity");
     SecureWindows.apply(getWindow());

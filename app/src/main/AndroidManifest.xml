@@ -3,9 +3,22 @@
     xmlns:tools="http://schemas.android.com/tools">
   <!-- The package/applicationId is set by "namespace"/"applicationId" in app/build.gradle.
 
-       No permissions: backup export/import uses the Storage Access Framework (the system file
-       picker grants access to the one file the user picks), so the old READ/WRITE/
+       No storage permissions: backup export/import uses the Storage Access Framework (the system
+       file picker grants access to the one file the user picks), so the old READ/WRITE/
        MANAGE_EXTERNAL_STORAGE permissions and the "All files access" flow are gone. -->
+
+  <!-- Dictation in the entry editor (DictationController): requested at run time on the first
+       tap of the mic button, Android 13+ only. Speech is recognised by the phone's on-device
+       recogniser; audio is never stored or sent anywhere, and the app has no INTERNET
+       permission. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+  <!-- Package visibility (Android 11+): lets SpeechRecognizer find the recognition service. -->
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
 
   <!-- DiaryApplication initialises the DiaryRepository / Room database and AppLock.
 

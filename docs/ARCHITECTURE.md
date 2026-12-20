@@ -1,6 +1,6 @@
 # Digital Diary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. It describes version 3.0 of the app. Build instructions are in the [README](../README.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
+This guide describes how the app is built so that it can be changed safely. It describes version 4.0 of the app. Build instructions are in the [README](../README.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
 
 All Java sources are in one package, `io.github.satyanshs.digitaldiary`, under [app/src/main/java/io/github/satyanshs/digitaldiary/](../app/src/main/java/io/github/satyanshs/digitaldiary/). Class names below refer to files in that folder.
 
@@ -15,6 +15,7 @@ Words: the database and the code say **folder** (a month row) and **entry** (a d
 - [Screens and navigation](#screens-and-navigation)
 - [Lock screen and first-run setup](#lock-screen-and-first-run-setup)
 - [Backup export and import](#backup-export-and-import)
+- [Dictation](#dictation)
 - [Theming](#theming)
 - [Resource naming conventions](#resource-naming-conventions)
 - [Threading](#threading)
@@ -108,6 +109,10 @@ Every class, by area:
 | | `Dialogs` | Material alert dialog builders (`builder`, `destructive`) and `show`, which marks the window secure. |
 | | `DateLabels` | Localised date labels and `MaterialDatePicker` UTC conversions. Pure Java. |
 | | `ThemePrefs` | Theme setting (System default / Light / Dark) mapped to `AppCompatDelegate` night modes. |
+| | `ColourTheme` | Enum of colour palettes: stored value, label, overlay style; `fromValue` falls back to Indigo. |
+| | `ColourThemeSheet`, `ThemeSwatchView` | Bottom sheet that picks a colour theme; each row draws a preview of the palette. |
+| | `DictationController` | `@RequiresApi(33)` wrapper around the on-device `SpeechRecognizer` in a segmented session. |
+| | `DictationText` | Where a dictated phrase goes, with spacing and capitals. Pure Java. |
 | | `SecureListPreferenceDialog` | Material 3, `FLAG_SECURE` replacement for the Theme `ListPreference` dialog. |
 | Data | `DiaryEntry` | The one Room entity (`diary_table`), holding both month folders and entries. |
 | | `FolderSummary` | Query result: a folder row (`@Embedded`) plus `entryCount`. Not a table. |
@@ -232,7 +237,7 @@ Procedure for a schema change:
 
 ### Activities
 
-[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) declares three activities and no permissions. `allowBackup="false"`; [data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml) and [backup_descriptor.xml](../app/src/main/res/xml/backup_descriptor.xml) exclude every domain.
+[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) declares three activities and one permission, `RECORD_AUDIO` (dictation), plus a `<queries>` entry for `android.speech.RecognitionService`. There is no `INTERNET` permission. `allowBackup="false"`; [data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml) and [backup_descriptor.xml](../app/src/main/res/xml/backup_descriptor.xml) exclude every domain.
 
 | Activity | Exported | Theme | Role |
 |---|---|---|---|
@@ -309,7 +314,7 @@ Toolbar menus are added with `MenuProvider` tied to the view lifecycle (`menu_mo
 - **`DayFragment`**: observes the folder row (title, empty-state text) and `getEntriesInFolder`, sorted with `EntryDateComparator`. Cards (`item_entry.xml`) show day, weekday, Title or "Untitled", preview, and the full date when the entry is outside the month. Tap → `viewEntryAction`; FAB / "Write first entry" → `addEntryAction`; long press → Edit (`editEntryAction`) / Delete; swipe left or right (`ItemTouchHelper`) → delete with Undo (re-inserts the same row). Edit and Delete are also accessibility actions. Toolbar: Change month, Delete month (confirm, `deleteFolder`, post message, pop).
 - **`DayViewFragment`**: full date (`DateLabels.fullDate`), selectable Title and text. Edit → `editEntryAction(entry.getGroup())` with `entryId`; Delete → confirm, delete, post "Entry deleted", pop.
 - **`DayEditFragment`**: date button (`MaterialDatePicker`, UTC millis via `DateLabels`), Title and text. New entries wait for the folder row to pick the default date (`DateLabels.defaultEntryDate`) and focus the Title; existing entries fill the form once on first load. Date, "loaded" flag and initial values are kept in instance state. An `OnBackPressedCallback` is enabled while the form differs from its starting values ("Discard changes?"). Save inserts or updates and posts "Entry added" / "Entry updated"; a new entry with empty Title and text is dropped. Delete (edit only) pops to `dayFragment`.
-- **`SettingsFragment`**: Change PIN / security question → `PinFlows`; Export / Import backup → `BackupFlows`; Theme → `ThemePrefs.apply` (AppCompat recreates the activities); Delete all data → `PinFlows.requirePin(..., REQUEST_DELETE_ALL, ...)`, then a confirmation with month and entry counts and an "Export first" neutral button; About shows `BuildConfig.VERSION_NAME`. The Delete-all title is set in code (red), which is why it has no `android:title` in [settings.xml](../app/src/main/res/xml/settings.xml).
+- **`SettingsFragment`**: Change PIN / security question → `PinFlows`; Export / Import backup → `BackupFlows`; Theme → `ThemePrefs.apply` (AppCompat recreates the activities); Colour theme → `ColourThemeSheet`; Delete all data → `PinFlows.requirePin(..., REQUEST_DELETE_ALL, ...)`, then a confirmation with month and entry counts and an "Export first" neutral button; About shows `BuildConfig.VERSION_NAME`. The Delete-all title is set in code (red), which is why it has no `android:title` in [settings.xml](../app/src/main/res/xml/settings.xml).
 
 ## Lock screen and first-run setup
 
@@ -378,6 +383,14 @@ sequenceDiagram
 - Import never overwrites: rows whose `id` already exists are skipped.
 - No storage permission is needed; the pickers grant access to one document. `BackupController.suggestedFileName` gives `DigitalDiary-yyyy-MM-dd.ddbackup`.
 
+## Dictation
+
+`DictationController` (`@RequiresApi(33)`) wraps `SpeechRecognizer.createOnDeviceSpeechRecognizer` in a segmented session: `EXTRA_SEGMENTED_SESSION` is set to `EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS` (5 min), passed as an `int` because Google's on-device service reads it with `getInt()` (a `long` reads as 0 and the service silently drops the segmented session). The complete-silence variant is not used because that service caps it at 10 s. The controller reports `onListening` / `onPartial` / `onFinalSegment` / `onStopped(StopReason, errorCode)`, stops itself after 5 minutes without speech, treats `onResults` as a final segment for recognisers without segmented sessions, and gives up 3 s after a stop if the recogniser never reports the end. `isAvailable(Context)` (API 33+ and `isOnDeviceRecognitionAvailable`) decides whether `DayEditFragment` shows the mic button.
+
+`DictationText` (pure Java, unit-tested) computes where a phrase goes and the spacing and capitalisation around it: a selection is replaced; a space is added before the phrase unless it follows whitespace, and after it when the cursor was before a letter or digit; the first letter is capitalised at the start of the field, after a sentence end or after a new line.
+
+`DayEditFragment` owns the `RECORD_AUDIO` request: a rationale dialog, then `RequestPermission` under `AppLock.launchExternal` (so the system dialog does not trigger the re-lock), a Snackbar on denial, and an "Open settings" dialog when permanently denied. A missing language pack is reported from the recogniser's error with a **Download** action (`triggerModelDownload`). Phrases go into the field that last had focus (Title or text) with `Editable.replace`, so they are ordinary, unsaved text. Dictation is cancelled in `onPause` (the phrase in progress is dropped) and the recogniser released in `onDestroyView`. Privacy: on-device recogniser only, no cloud fallback, no audio stored, recognised text never logged. Design and deviations from the plan: [plans/speech-to-text.md](plans/speech-to-text.md).
+
 ## Theming
 
 Files: [values/themes.xml](../app/src/main/res/values/themes.xml), [values-v23/themes.xml](../app/src/main/res/values-v23/themes.xml), [values-v27/themes.xml](../app/src/main/res/values-v27/themes.xml), [values/colors.xml](../app/src/main/res/values/colors.xml), [values-night/colors.xml](../app/src/main/res/values-night/colors.xml), `values/bools.xml` / `values-night/bools.xml`.
@@ -398,6 +411,7 @@ Theme.Material3.Dark.NoActionBar
 - **Night mode** comes from `ThemePrefs`: the Theme `ListPreference` stores `system`, `light` or `dark` under key `theme` in the default `SharedPreferences`; `DiaryApplication` applies it at start-up and `SettingsFragment` when it changes. "System default" is `MODE_NIGHT_FOLLOW_SYSTEM` on API 29+ and `MODE_NIGHT_AUTO_BATTERY` below.
 - **Widget styles** in `values/themes.xml`: `Widget.DigitalDiary.ExtendedFab` (secondary-coloured FABs), `.Button.Tonal`, `.ListCard`, `.MonthButton` (with the `res/color/month_button_*` state lists), `.EditorField`, `.DestructiveDialogButton`.
 - **Overlays:** `ThemeOverlay.DigitalDiary.MaterialAlertDialog` (and `.Destructive`, red positive button, used by `Dialogs.destructive`), `ThemeOverlay.DigitalDiary.BottomSheetDialog` (edge-to-edge, `adjustResize`). `SecureBottomSheet.useDarkTheme()` switches a security sheet to Material 3's dark bottom-sheet theme (the RECOVER sheet over the black lock screen).
+- **Colour themes.** A second appearance setting, Settings → Colour theme, chooses one of the `ColourTheme` values: Indigo (default), Wallpaper (API 31+ only), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine or Dracula. `ColourThemeSheet` stores the value under key `colour_theme` in the default `SharedPreferences` through `ThemePrefs.saveColourTheme`, then recreates the Activity. Each themed Activity (`MainActivity`, `PinSetupActivity`) calls `ThemePrefs.applyColourTheme(this)` first in `onCreate`, before `super.onCreate`, so restored dialogs and sheets get it too. That applies the theme's `ThemeOverlay.DigitalDiary.Palette.*` style with `Theme.applyStyle(overlay, true)`, or `DynamicColors.applyToActivityIfAvailable` for Wallpaper; Indigo applies nothing. The overlays live in `values/themes_palettes.xml` (light) and `values-night/themes_palettes.xml` (dark) under the same names, so they combine with the separate night mode. They replace only colour roles. An unknown value, or Wallpaper below Android 12, falls back to Indigo. `LockScreenActivity` never applies a colour theme. The previews read each palette from `ThemePrefs.previewContext`, a `ContextThemeWrapper` of `Theme.DigitalDiary` plus the overlay.
 - Code and layouts use theme attributes (`?attr/colorPrimary`, `MaterialColors.getColor(...)`) rather than `@color/md_theme_*` directly.
 - `targetSdk` is 34, so the app does not have to handle API 35's forced edge-to-edge layout (bottom sheets opt in to edge-to-edge themselves).
 
@@ -432,16 +446,18 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are from `app/build/test-results/testDebugUnitTest` for version 3.0: **118 JVM tests in 11 classes, all passing.**
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are from `app/build/test-results/testDebugUnitTest` for version 4.0: **141 JVM tests in 13 classes, all passing.**
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
 | `AppLockTest` | JVM | 10 | Starts locked, re-locks after background, `skipNextLock` / `launchExternal` within and beyond `SKIP_LOCK_MAX_AWAY_MS`, cancel. Uses the package-private `onAppBackgrounded(nanos)` / `onAppForegrounded(nanos)` hooks. |
 | `BackupCryptoTest` | JVM | 17 | `.ddbackup` v1: golden vector, round trips, header layout, NFC passwords, wrong password, tampering, truncation, unknown versions/algorithms, iteration limits, fresh salt and nonce, key wiping. |
 | `BackupFilesTest` | JVM | 12 | Encrypted round trips, wrong password, authenticated-but-not-CSV, plain v2 CSV (with and without BOM) and v1 files, invalid UTF-8, file-size cap, gzip bomb. |
+| `ColourThemeTest` | JVM | 5 | Stored value → palette, unknown values and Wallpaper below API 31 fall back to Indigo. |
 | `CredentialHasherTest` | JVM | 14 | PBKDF2 vectors, record format, answer normalisation. |
 | `DateLabelsTest` | JVM | 5 | Month and day labels with a fixed locale, localised month names, UTC round trip, default entry date. |
 | `DiaryBackupTest` | JVM | 18 | CSV round trip of tricky text, header, nulls, CRLF/BOM, legacy `==>>`, rejection of bad files. |
+| `DictationTextTest` | JVM | 18 | Insertion at the cursor: empty field, mid-word, after punctuation or a new line (capitals), whitespace (no double space), replacing a selection. |
 | `EntryDateComparatorTest` | JVM | 5 | Ordering by year, month, day. |
 | `PinBufferTest` | JVM | 2 | Append/backspace/take, and that typing more than 12 digits never matches. |
 | `PinManagerTest` | JVM | 27 | Setup, checks, wrong-PIN count, persisted lockouts (new instance, reboot), commit-before-hash, reset tokens, malformed records. |
@@ -482,7 +498,9 @@ Something that is not part of the navigation (a flow callable from several place
 
 ### Change colours
 
-- Edit the `md_theme_*` values in **both** `values/colors.xml` (light) and `values-night/colors.xml` (dark); keep the names identical.
+- Edit the `md_theme_*` values in **both** `values/colors.xml` (light) and `values-night/colors.xml` (dark); keep the names identical. These are the Indigo palette.
+- Other palettes are overlays in `values/themes_palettes.xml` and `values-night/themes_palettes.xml`. To add one, add the overlay in both files, a `ColourTheme` value and a label in `strings_themes.xml`. Keep text at WCAG AA contrast (4.5:1) on every surface level.
+- Never reference `@color/md_theme_*` from layouts, styles or code: use theme attributes, or the overlays won't recolour it.
 - If a surface changes between light and dark, check `@bool/light_system_bars` and the `Platform.Theme.DigitalDiary` overrides in `values-v23` / `values-v27`.
 - Keep `Theme.DigitalDiary.Stealth` pure black: the lock screen must not flash a colour.
 - Per-widget looks (FABs, cards, month buttons, destructive dialog button) are the `Widget.DigitalDiary.*` styles in `values/themes.xml`.
@@ -524,7 +542,7 @@ Found while reading the code; none of them breaks the app.
 - **Duplicate queries.** `DiaryEntryDAO.getAllFolders` and `getEntriesInFolder` run the same SQL with different arguments.
 - **Unused code.** `AppViewModel.getAllEntries`, `loadEntry` and `getEntryLiveData` (and `DiaryRepository.getAllEntries` / `DiaryEntryDAO.getAllEntries`) have no caller.
 - **Entries do not follow their month.** Changing a month's month or year updates only the folder row; the editor accepts dates outside the month and the card then shows the full date.
-- **The "unencrypted older backup" count includes months.** `BackupViewModel.getPlainEntryCount` returns every parsed row (folders and entries), and the dialog calls them entries. The export toast says "items" for the same reason.
+- **The export toast counts months as items.** "Backup saved (N items)" counts month folders too. (The unencrypted-backup confirmation counts entries only.)
 - **Plain alert dialogs** (`Dialogs`) close on rotation instead of being restored.
 - **Plain writes have no error path.** If an `insert` / `update` / `delete` on the repository executor throws, the exception is not caught.
 - **Database not encrypted, small PIN keyspace, toasts and the file picker not covered by `FLAG_SECURE`**: see [SECURITY.md section 1](SECURITY.md#1-threat-model).

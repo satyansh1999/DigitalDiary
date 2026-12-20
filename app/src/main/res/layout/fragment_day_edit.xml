@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Entry editor (DayEditFragment): date button, borderless title and body. The body fills all
-  remaining height, so tapping anywhere below the text focuses it.
+  Entry editor (DayEditFragment): date button (with the dictation mic button at the end of its
+  row), borderless title and body. The body fills all remaining height, so tapping anywhere below
+  the text focuses it. The mic sits in the top row so it stays visible above the keyboard and
+  never covers text; it dictates into whichever field has focus. While dictating, the live text
+  line above the body shows the phrase being recognised.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -10,15 +13,40 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-  <com.google.android.material.button.MaterialButton
-      android:id="@+id/button_entry_date"
-      style="@style/Widget.DigitalDiary.Button.Tonal"
-      android:layout_width="wrap_content"
+  <LinearLayout
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginStart="@dimen/screen_padding"
       android:layout_marginTop="4dp"
-      app:icon="@drawable/ic_event"
-      tools:text="Sun, 20 Dec 2026" />
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="@dimen/screen_padding"
+      android:paddingEnd="8dp">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_entry_date"
+        style="@style/Widget.DigitalDiary.Button.Tonal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:icon="@drawable/ic_event"
+        tools:text="Sun, 20 Dec 2026" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Speech-to-text (DictationController). Gone unless on-device recognition is available;
+         colours and icon are set by DayEditFragment for the idle / listening states. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_dictate"
+        style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/dictation_start"
+        android:visibility="gone"
+        app:icon="@drawable/ic_mic"
+        tools:visibility="visible" />
+  </LinearLayout>
 
   <EditText
       android:id="@+id/edit_entry_title"
@@ -28,6 +56,7 @@
       android:layout_marginTop="8dp"
       android:hint="@string/hint_title"
       android:imeOptions="actionNext|flagNoExtractUi"
+      android:privateImeOptions="nm,com.google.android.inputmethod.latin.noMicrophoneKey"
       android:importantForAutofill="no"
       android:inputType="text|textCapSentences"
       android:minHeight="48dp"
@@ -40,6 +69,22 @@
       app:dividerInsetEnd="@dimen/screen_padding"
       app:dividerInsetStart="@dimen/screen_padding" />
 
+  <!-- Live (not yet final) dictated text; gone unless dictating. -->
+  <TextView
+      android:id="@+id/dictation_partial"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:maxLines="2"
+      android:paddingStart="@dimen/screen_padding"
+      android:paddingEnd="@dimen/screen_padding"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorPrimary"
+      android:textStyle="italic"
+      android:visibility="gone"
+      tools:text="and then we walked along the river"
+      tools:visibility="visible" />
+
   <EditText
       android:id="@+id/edit_entry_body"
       style="@style/Widget.DigitalDiary.EditorField"
@@ -49,6 +94,7 @@
       android:gravity="top|start"
       android:hint="@string/hint_body"
       android:imeOptions="flagNoExtractUi"
+      android:privateImeOptions="nm,com.google.android.inputmethod.latin.noMicrophoneKey"
       android:importantForAutofill="no"
       android:inputType="textMultiLine|textCapSentences"
       android:lineSpacingMultiplier="1.2"

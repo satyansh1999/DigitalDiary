@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Speech-to-text dictation in the entry editor (DayEditFragment, DictationController). -->
+<resources>
+  <!-- Mic button content descriptions (change with the state). -->
+  <string name="dictation_start">Start dictation</string>
+  <string name="dictation_stop">Stop dictation</string>
+  <!-- Shown in the live-text line until the first words are recognised. -->
+  <string name="dictation_listening">Listening…</string>
+
+  <!-- Permission -->
+  <string name="dictation_permission_title">Use the microphone?</string>
+  <string name="dictation_permission_message">Dictation turns your speech into text on this phone. Audio is not recorded, stored or sent anywhere.</string>
+  <string name="dictation_action_continue">Continue</string>
+  <string name="dictation_permission_denied">Dictation needs the microphone permission.</string>
+  <string name="dictation_permission_settings_title">Microphone permission is off</string>
+  <string name="dictation_permission_settings_message">To dictate, allow the microphone for Digital Diary in its app settings (Permissions → Microphone).</string>
+  <string name="dictation_action_open_settings">Open settings</string>
+
+  <!-- Errors. %1$s = language name, e.g. "English (United Kingdom)". -->
+  <string name="dictation_no_speech">No speech was recognised.</string>
+  <string name="dictation_busy">Speech recognition is busy. Try again in a moment.</string>
+  <string name="dictation_audio_error">The microphone could not be used.</string>
+  <string name="dictation_language_not_supported">On-device dictation is not available for %1$s.</string>
+  <string name="dictation_language_not_downloaded">Offline speech recognition for %1$s is not downloaded. Download it here, or in your phone\'s Settings (search for “offline speech recognition” or “on-device recognition”).</string>
+  <string name="dictation_action_download">Download</string>
+  <!-- %1$d = SpeechRecognizer error code -->
+  <string name="dictation_error">Dictation stopped (error %1$d).</string>
+</resources>

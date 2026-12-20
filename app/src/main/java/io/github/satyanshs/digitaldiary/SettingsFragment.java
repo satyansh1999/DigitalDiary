@@ -29,7 +29,8 @@ import java.util.List;
  *   <li><b>Security</b>: Change PIN, Change security question &rarr; {@link PinFlows}.</li>
  *   <li><b>Backup</b>: Export backup, Import backup &rarr; {@link BackupFlows} (they own the
  *       password sheets, file pickers and result messages).</li>
- *   <li><b>Appearance</b>: Theme (System default / Light / Dark) &rarr; {@link ThemePrefs}.</li>
+ *   <li><b>Appearance</b>: Theme (System default / Light / Dark) &rarr; {@link ThemePrefs};
+ *       Colour theme &rarr; {@link ColourThemeSheet}.</li>
  *   <li><b>Data</b>: Delete all data. Asks for the PIN first
  *       ({@link PinFlows#requirePin}, request key {@link #REQUEST_DELETE_ALL}), then shows a
  *       confirmation with the number of months and entries and an "Export first" button.</li>
@@ -41,6 +42,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   static final String REQUEST_DELETE_ALL = "deleteAll";
   /** Fragment tag of the Theme choice dialog. */
   private static final String LIST_DIALOG_TAG = "listPreferenceDialog";
+  /** Fragment tag of the colour theme sheet. */
+  private static final String COLOUR_THEME_TAG = "colourThemeSheet";
 
   private AppViewModel mViewModel;
   /** Current number of months and entries, for the "Delete all data" confirmation. */
@@ -73,6 +76,17 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     if (theme != null) {
       theme.setOnPreferenceChangeListener((preference, newValue) -> {
         ThemePrefs.apply((String) newValue);
+        return true;
+      });
+    }
+
+    Preference colourTheme = findPreference(getString(R.string.pref_key_colour_theme));
+    if (colourTheme != null) {
+      colourTheme.setSummary(ThemePrefs.savedColourTheme(activity).label);
+      colourTheme.setOnPreferenceClickListener(p -> {
+        if (getChildFragmentManager().findFragmentByTag(COLOUR_THEME_TAG) == null) {
+          new ColourThemeSheet().show(getChildFragmentManager(), COLOUR_THEME_TAG);
+        }
         return true;
       });
     }
