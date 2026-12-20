@@ -186,6 +186,14 @@ public interface DiaryEntryDAO {
     int countEntriesNow(UUID folderGroup);
 
     /**
+     * Blocking: number of day entries dated {@code year}-{@code month}-{@code day} (month
+     * 0-based), whatever month folder they are in. Used by the daily writing reminder.
+     */
+    @Query("SELECT COUNT(*) FROM diary_table WHERE year = :year AND month = :month AND day = :day"
+        + " AND (`group` IS NULL OR `group` != :folderGroup)")
+    int countEntriesOnDayNow(int year, int month, int day, UUID folderGroup);
+
+    /**
      * Observes previews of the day entries whose title or text contains {@code pattern}
      * ({@code LIKE ... ESCAPE '\'}; build it with {@link SearchQuery#containsPattern}), newest
      * first. {@code mood}/{@code year} null means "any"; {@code favoritesOnly} false means "any".

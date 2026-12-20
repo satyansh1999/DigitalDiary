@@ -2,7 +2,8 @@
 <!--
   Settings screen (SettingsFragment). Values stored by the preferences themselves (default
   SharedPreferences): "theme" (read by ThemePrefs), "keyboard_learning_off" and
-  "backup_reminder_days" (read by PrivacyPrefs). "launcher_alias" is written only after the
+  "backup_reminder_days" (read by PrivacyPrefs), "writing_reminder_enabled" and
+  "writing_reminder_skip_if_written" (read by WritingReminder). "launcher_alias" is written only after the
   confirmation (SettingsFragment / LauncherAliases); "colour_theme" is stored by ThemePrefs from
   ColourThemeSheet. Every other item is an action handled in SettingsFragment.
 -->
@@ -45,6 +46,30 @@
         android:key="@string/pref_key_launcher_alias"
         android:persistent="false"
         android:title="@string/pref_app_icon" />
+  </PreferenceCategory>
+
+  <!-- Daily writing reminder (WritingReminder). The switch persists WritingReminder.KEY_ENABLED
+       but SettingsFragment may refuse the change until notifications are allowed; the time is
+       stored by SettingsFragment (an int), not by the preference. -->
+  <PreferenceCategory android:title="@string/pref_category_reminders">
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:icon="@drawable/ic_notifications"
+        android:key="@string/pref_key_writing_reminder"
+        android:title="@string/pref_writing_reminder" />
+    <Preference
+        android:dependency="@string/pref_key_writing_reminder"
+        android:icon="@drawable/ic_schedule"
+        android:key="@string/pref_key_writing_reminder_time"
+        android:persistent="false"
+        android:title="@string/pref_writing_reminder_time" />
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:dependency="@string/pref_key_writing_reminder"
+        android:icon="@drawable/ic_event_available"
+        android:key="@string/pref_key_writing_reminder_skip"
+        android:summary="@string/pref_writing_reminder_skip_summary"
+        android:title="@string/pref_writing_reminder_skip" />
   </PreferenceCategory>
 
   <PreferenceCategory android:title="@string/pref_category_backup">

@@ -2,6 +2,14 @@
 
 Versions of Digital Diary, newest first. `versionCode` is the number Android uses to order installs.
 
+## v5.1 (versionCode 6): daily writing reminder
+
+- **Daily writing reminder.** Settings > Reminders can send a notification every day at a time you choose (9:00 PM by default), skipping days that already have an entry dated today unless you turn that off. Off by default. The notification's text is fixed and never contains diary text; tapping it opens the lock screen. It uses an exact alarm, comes back after a restart, an app update or a clock or time-zone change, and asks for the notification permission on Android 13+ only when you switch it on.
+- New permissions for the reminder: `POST_NOTIFICATIONS` (asked for when you switch it on), `USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM` (Android 12) and `RECEIVE_BOOT_COMPLETED`.
+- Docs: the README is split into FEATURES, BUILDING, LIMITATIONS, MIGRATING and this changelog; the design notes in `docs/plans/` are removed.
+
+Tests: 278 JVM tests in 25 classes (new `WritingReminderTest`), all passing, and 46 instrumented tests in 10 classes (a new DAO test); for v5.1 only the DAO and repository tests (26) were re-run, all passing. Lint: 0 errors.
+
 ## v5.0 (versionCode 5): writing, discover, protect, safer data
 
 Writing:
@@ -57,7 +65,7 @@ Tests: 268 JVM tests in 24 classes and 45 instrumented tests in 10 classes, all 
 ## v4.0 (versionCode 4): colour themes and dictation
 
 - **Colour themes.** Settings > Colour theme picks one of eight palettes: Indigo (the v3.0 look), Wallpaper (Material dynamic colour, Android 12+), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine and Dracula, each in light and dark, with text contrast checked against WCAG AA. The picker is a bottom sheet with a preview of each palette, and a choice applies at once. The stealth lock screen is unaffected.
-- **Dictation.** A microphone button in the entry editor dictates into the Title or text with Android's on-device speech recogniser in a continuous session (Android 13+). No cloud recognition, no stored audio, and recognised text is never logged. Adds the `RECORD_AUDIO` permission, the app's first. Design and deviations: [docs/plans/speech-to-text.md](docs/plans/speech-to-text.md).
+- **Dictation.** A microphone button in the entry editor dictates into the Title or text with Android's on-device speech recogniser in a continuous session (Android 13+). No cloud recognition, no stored audio, and recognised text is never logged. Adds the `RECORD_AUDIO` permission, the app's first.
 - The forgot-PIN gesture is hinted after the second wrong PIN in a row and on lockout.
 
 ## v3.0 (versionCode 3): new app ID, redesign, user PIN and encrypted backups

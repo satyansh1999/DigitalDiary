@@ -25,5 +25,7 @@ public class DiaryApplication extends Application {
     DiaryRepository.init(this);
     AppLock.init();
     ThemePrefs.applySaved(this);
+    // Alarms are dropped by a force stop; re-arm the daily writing reminder if it is on.
+    if (WritingReminder.isEnabled(this)) WritingReminder.reschedule(this);
   }
 }

@@ -1,9 +1,16 @@
 package io.github.satyanshs.digitaldiary;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.text.format.DateFormat;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -12,17 +19,28 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.DrawableCompat;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
+import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.timepicker.MaterialTimePicker;
+import com.google.android.material.timepicker.TimeFormat;
+
+import java.util.Calendar;
 
 
 /**
@@ -35,6 +53,10 @@ import com.google.android.material.snackbar.Snackbar;
  *       {@link PrivacyPrefs#KEY_KEYBOARD_LEARNING_OFF}, applied by the entry editor).</li>
  *   <li><b>Privacy</b>: App icon (disguised launcher icon and name) &rarr; a rotation-safe
  *       {@link ConfirmDialogFragment}, then {@link LauncherAliases#apply}.</li>
+ *   <li><b>Reminders</b>: Daily writing reminder (switch, {@link WritingReminder#KEY_ENABLED};
+ *       on Android 13+ turning it on first asks for the notification permission), Reminder time
+ *       (a {@link MaterialTimePicker}) and Skip days I wrote. Each change re-arms or cancels the
+ *       alarm ({@link WritingReminder#reschedule}).</li>
  *   <li><b>Backup</b>: Export backup (its summary also says when the last verified export was,
  *       {@link PrivacyPrefs#getLastBackupAt}), Import backup &rarr; {@link BackupFlows} (they own
  *       the password sheets, file pickers and result messages); Backup reminder (Off / 7 / 14 /
@@ -60,11 +82,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   private static final String REQUEST_APP_ICON = "appIconConfirm";
   private static final String ARG_ALIAS = "alias";
   private static final String DELETE_ALL_TAG = "deleteAllDialog";
+  /** Fragment tag of the reminder's time picker. */
+  private static final String REMINDER_TIME_TAG = "reminderTimePicker";
 
   /** Updates the Export summary when an export finishes while Settings is showing. */
   private final SharedPreferences.OnSharedPreferenceChangeListener mPrefsListener = (prefs, key) -> {
     if (PrivacyPrefs.KEY_LAST_BACKUP_AT.equals(key)) updateExportSummary();
   };
+
+  /** Android 13+ notification permission, asked when the writing reminder is switched on. */
+  private ActivityResultLauncher<String> mNotificationPermissionLauncher;
+  /** The system's notification settings for this app (the PIN is not asked on return). */
+  private ActivityResultLauncher<Intent> mNotificationSettingsLauncher;
+  /**
+   * The user tried to switch the reminder on while notifications were blocked: switch it on
+   * when they come back from the notification settings with notifications allowed.
+   */
+  private boolean mEnableReminderWhenAllowed;
 
   private AppViewModel mViewModel;
   /** Current number of months and entries, for the "Delete all data" confirmation. */
@@ -80,6 +114,17 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
     getChildFragmentManager().setFragmentResultListener(DeleteAllDialogFragment.REQUEST_KEY, this,
         (key, result) -> onDeleteAllChoice(result.getInt(DeleteAllDialogFragment.RESULT_CHOICE)));
+    mNotificationPermissionLauncher = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(), granted -> {
+          AppLock.cancelSkipNextLock();
+          onNotificationPermissionResult(granted);
+        });
+    mNotificationSettingsLauncher = registerForActivityResult(
+        new ActivityResultContracts.StartActivityForResult(), result -> {
+          AppLock.cancelSkipNextLock();
+          enableReminderIfNowAllowed();
+          updateWritingReminderSummary();
+        });
     getChildFragmentManager().setFragmentResultListener(REQUEST_APP_ICON, this, (key, result) -> {
       if (ConfirmDialogFragment.isConfirmed(result)) {
         changeAppIcon(ConfirmDialogFragment.payload(result).getString(ARG_ALIAS));
@@ -100,6 +145,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     onClick(R.string.pref_key_lock_now, () -> MainActivity.lockNow(activity));
     setUpAppIcon(activity);
     setUpBackupReminder(activity);
+    setUpWritingReminder();
     updateExportSummary();
 
     ListPreference theme = findPreference(getString(R.string.pref_key_theme));
@@ -146,6 +192,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         deleteAll.setIcon(icon);
       }
     }
+    // A time picker restored after rotation has lost its listener: attach it again.
+    Fragment picker = getChildFragmentManager().findFragmentByTag(REMINDER_TIME_TAG);
+    if (picker instanceof MaterialTimePicker) attachTimePicker((MaterialTimePicker) picker);
   }
 
   /**
@@ -168,6 +217,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     super.onResume();
     // "Last backup: N days ago" moves on with the date; an export may also have just finished.
     updateExportSummary();
+    // Notifications may have been allowed or blocked in system settings meanwhile.
+    updateWritingReminderSummary();
     PreferenceManager.getDefaultSharedPreferences(requireContext())
         .registerOnSharedPreferenceChangeListener(mPrefsListener);
   }
@@ -177,6 +228,164 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     PreferenceManager.getDefaultSharedPreferences(requireContext())
         .unregisterOnSharedPreferenceChangeListener(mPrefsListener);
     super.onPause();
+  }
+
+  // --- Reminders: daily writing reminder ------------------------------------------------------
+
+  private void setUpWritingReminder() {
+    SwitchPreferenceCompat reminder = findPreference(getString(R.string.pref_key_writing_reminder));
+    if (reminder != null) {
+      reminder.setOnPreferenceChangeListener((p, newValue) -> {
+        boolean on = Boolean.TRUE.equals(newValue);
+        if (on && needsNotificationPermission()) {
+          // Turned on once the permission is granted (onNotificationPermissionResult).
+          if (!AppLock.launchExternal(() -> mNotificationPermissionLauncher.launch(
+              Manifest.permission.POST_NOTIFICATIONS))) {
+            showNotificationsOff();
+          }
+          return false;
+        }
+        applyWritingReminder(on);
+        return true;
+      });
+    }
+    Preference time = findPreference(getString(R.string.pref_key_writing_reminder_time));
+    if (time != null) time.setOnPreferenceClickListener(p -> {
+      showTimePicker();
+      return true;
+    });
+    updateWritingReminderSummary();
+  }
+
+  private boolean needsNotificationPermission() {
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED;
+  }
+
+  private void onNotificationPermissionResult(boolean granted) {
+    if (!isAdded()) return;
+    if (granted) {
+      SwitchPreferenceCompat reminder = findPreference(getString(R.string.pref_key_writing_reminder));
+      if (reminder != null) reminder.setChecked(true);
+      applyWritingReminder(true);
+    } else {
+      showNotificationsOff();
+    }
+  }
+
+  /** Arms or cancels the alarm for the new switch state (the preference stores the value). */
+  private void applyWritingReminder(boolean on) {
+    Context context = requireContext();
+    if (on) {
+      WritingReminder.schedule(context, WritingReminder.getMinuteOfDay(context));
+      if (!WritingReminder.canNotify(context)) showNotificationsOff();
+    } else {
+      WritingReminder.cancel(context);
+    }
+    // The preference stores the new value after this listener returns.
+    View view = getView();
+    if (view != null) view.post(this::updateWritingReminderSummary);
+  }
+
+  private void enableReminderIfNowAllowed() {
+    if (!mEnableReminderWhenAllowed || !isAdded()) return;
+    mEnableReminderWhenAllowed = false;
+    SwitchPreferenceCompat reminder = findPreference(getString(R.string.pref_key_writing_reminder));
+    if (reminder != null && !reminder.isChecked() && !needsNotificationPermission()
+        && WritingReminder.canNotify(requireContext())) {
+      reminder.setChecked(true);
+      applyWritingReminder(true);
+    }
+  }
+
+  private void showNotificationsOff() {
+    View view = getView();
+    if (view == null) return;
+    SwitchPreferenceCompat reminder = findPreference(getString(R.string.pref_key_writing_reminder));
+    mEnableReminderWhenAllowed = reminder != null && !reminder.isChecked();
+    NavHelper.snackbar(this, view, getString(R.string.writing_reminder_permission_denied),
+            Snackbar.LENGTH_LONG)
+        .setAction(R.string.writing_reminder_action_settings, v -> openNotificationSettings())
+        .show();
+  }
+
+  /** This app's notification settings (Android 8+) or its app details page. */
+  private void openNotificationSettings() {
+    Context context = requireContext();
+    Intent intent;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+          .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+    } else {
+      intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+          Uri.fromParts("package", context.getPackageName(), null));
+    }
+    AppLock.launchExternal(() -> mNotificationSettingsLauncher.launch(intent));
+  }
+
+  private void showTimePicker() {
+    FragmentManager fm = getChildFragmentManager();
+    if (fm.isStateSaved() || fm.findFragmentByTag(REMINDER_TIME_TAG) != null) return;
+    int minutes = WritingReminder.getMinuteOfDay(requireContext());
+    MaterialTimePicker picker = new MaterialTimePicker.Builder()
+        .setTimeFormat(DateFormat.is24HourFormat(requireContext())
+            ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)
+        .setHour(minutes / 60)
+        .setMinute(minutes % 60)
+        .setTitleText(R.string.writing_reminder_time_picker_title)
+        .build();
+    attachTimePicker(picker);
+    picker.show(fm, REMINDER_TIME_TAG);
+  }
+
+  /** Listens for OK on {@code picker} and gives its window FLAG_SECURE, like every dialog. */
+  private void attachTimePicker(@NonNull MaterialTimePicker picker) {
+    picker.addOnPositiveButtonClickListener(v -> {
+      Context context = requireContext();
+      WritingReminder.setMinuteOfDay(context, picker.getHour() * 60 + picker.getMinute());
+      WritingReminder.reschedule(context);
+      updateWritingReminderSummary();
+    });
+    picker.getLifecycle().addObserver(new DefaultLifecycleObserver() {
+      @Override
+      public void onStart(@NonNull LifecycleOwner owner) {
+        SecureWindows.apply(picker.getDialog());
+      }
+    });
+  }
+
+  /** "Every day at 9:00 PM", or why it can't notify, plus the disguise caveat. */
+  private void updateWritingReminderSummary() {
+    if (!isAdded()) return;
+    Context context = requireContext();
+    String time = formatMinuteOfDay(context, WritingReminder.getMinuteOfDay(context));
+    Preference timePref = findPreference(getString(R.string.pref_key_writing_reminder_time));
+    if (timePref != null) timePref.setSummary(time);
+    SwitchPreferenceCompat reminder = findPreference(getString(R.string.pref_key_writing_reminder));
+    if (reminder == null) return;
+    String summary;
+    if (!reminder.isChecked()) {
+      summary = getString(R.string.pref_writing_reminder_off);
+    } else if (!WritingReminder.canNotify(context)) {
+      summary = getString(R.string.pref_writing_reminder_blocked);
+    } else {
+      summary = getString(R.string.pref_writing_reminder_on, time);
+    }
+    if (reminder.isChecked()
+        && !PrivacyPrefs.ALIAS_DEFAULT.equals(PrivacyPrefs.get(context).getLauncherAlias())) {
+      summary = getString(R.string.pref_writing_reminder_disguised, summary);
+    }
+    reminder.setSummary(summary);
+  }
+
+  /** Formats minutes after midnight in the device's 12- or 24-hour style. */
+  @NonNull
+  private static String formatMinuteOfDay(@NonNull Context context, int minuteOfDay) {
+    Calendar c = Calendar.getInstance();
+    c.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
+    c.set(Calendar.MINUTE, minuteOfDay % 60);
+    return DateFormat.getTimeFormat(context).format(c.getTime());
   }
 
   // --- Privacy: App icon ---------------------------------------------------------------------------
