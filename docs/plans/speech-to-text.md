@@ -1,6 +1,40 @@
 # Plan: speech-to-text dictation for diary entries
 
-Status: **planned, not started** (written 2026-12-20). Pick this up as a self-contained task.
+Status: **implemented in v4.0** (written and implemented 2026-12-20): `DictationController`,
+`DictationText` (+ `DictationTextTest`), mic button and live-text line in `fragment_day_edit.xml`,
+`res/values/strings_dictation.xml`. Deviations and decisions:
+
+- **Stale names in this plan:** the body field is `@id/edit_entry_body` and the title (stored as
+  the entry's description) is `@id/edit_entry_title`. `DayEditFragment` has no
+  `setFormEnabled(false)`; it gates on `mLoaded` and disables the date button until the entry has
+  loaded, so the mic button is disabled the same way. `MonthFragment` no longer opens Settings;
+  the settings page is opened under `AppLock.launchExternal` (the `BackupController` pattern),
+  and the permission request runs under it too, with `cancelSkipNextLock()` in both results.
+- **Mic placement (R1):** at the end of the date row, not inside the body field: it stays visible
+  above the keyboard, never covers text, and dictates into whichever field has focus (body by
+  default). The live text shows on a line between the title and the body. Listening state:
+  primary-coloured button with a stop icon (not "mic-off", which reads as "muted") pulsing via
+  an alpha animation (skipped when animations are off).
+- **Segmented session type:** `EXTRA_SEGMENTED_SESSION` = `EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS`
+  with 5 minutes, not the complete-silence type: Google's on-device service caps the silence
+  length at 10 s. The length extras **must be `int`s**: the service reads them with `getInt()`,
+  and a `long` reads as 0 and silently disables the segmented session (seen in logcat). The
+  controller also stops after 5 minutes without recognised speech, treats `onResults` (a
+  recogniser without segmented sessions) as a final segment, and gives up 3 s after a stop if
+  the recogniser never reports the end.
+- **R4 extras:** a selection is replaced (as typing would); a space is also added *after* the
+  segment when the cursor was before a letter or digit; a new line counts as a sentence start;
+  the recogniser's own capitalisation is otherwise kept. Inserted with `Editable.replace`.
+- **R6:** a short rationale dialog is shown before every system request (also the first), then
+  "denied" gives a Snackbar, and a denial with no rationale allowed ("don't ask again") offers
+  Open settings.
+- **R8:** handled from the recogniser's errors rather than a pre-check: `ERROR_LANGUAGE_UNAVAILABLE`
+  shows a Snackbar with a **Download** action (`triggerModelDownload`, which shows the system's
+  own download confirmation), `ERROR_LANGUAGE_NOT_SUPPORTED` a message.
+- **R9:** dictation is *cancelled* (not stopped) in `onPause`, so the phrase in progress is
+  dropped; the recogniser is released in `onDestroyView`.
+- Manifest: `RECORD_AUDIO` plus the `<queries>` entry; the app still has no `INTERNET` permission.
+
 
 ## Goal
 
