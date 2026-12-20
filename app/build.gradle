@@ -16,6 +16,19 @@ android {
     versionName = "5.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Room writes the schema of every database version to app/schemas (committed), so
+    // migrations can be reviewed as diffs and tested with MigrationTestHelper (MigrationTest).
+    javaCompileOptions {
+      annotationProcessorOptions {
+        arguments += ["room.schemaLocation": "$projectDir/schemas".toString()]
+      }
+    }
+  }
+
+  sourceSets {
+    // MigrationTestHelper reads the exported schemas from the test APK's assets.
+    androidTest.assets.srcDirs += files("$projectDir/schemas")
   }
 
   buildTypes {

@@ -19,7 +19,7 @@ import androidx.room.TypeConverters;
  *
  * <p>{@link DiaryTypeConverters} lets Room store {@link java.util.UUID} fields as TEXT.
  */
-@Database(entities = {DiaryEntry.class}, version = 1, exportSchema = false)
+@Database(entities = {DiaryEntry.class}, version = 1, exportSchema = true)
 @TypeConverters(DiaryTypeConverters.class)
 public abstract class DiaryRoomDatabase extends RoomDatabase {
     /** @return the DAO for {@code diary_table}. */
