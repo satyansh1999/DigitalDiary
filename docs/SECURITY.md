@@ -2,8 +2,9 @@
 
 This document covers the PIN lock, the "forgot PIN" security question, screen protection and the
 encrypted backup format introduced in v3.0, plus the v5.0 protect features (Lock now, privacy
-cover, disguised launcher icon, keyboard learning, backup reminder; section 8) and how v5.0 handles
-diary data on the device (drafts, deletion, logs, imports; section 9). Class names refer to
+cover, disguised launcher icon, keyboard learning, backup reminder; section 8), how v5.0 handles
+diary data on the device (drafts, deletion, logs, imports; section 9) and the v5.1 daily writing
+reminder notification (section 10). Class names refer to
 `app/src/main/java/io/github/satyanshs/digitaldiary/`.
 
 ## 1. Threat model
@@ -22,11 +23,12 @@ Digital Diary is an offline, single-user app. The aim is to keep diary entries p
 | A backup file leaks (cloud drive, shared Downloads folder, email) | Backups are encrypted with a separate backup password: AES-256-GCM, PBKDF2 at 600,000 iterations (section 5). | Security depends on the password. Only 8 characters are required; the UI recommends 12 or more. |
 | Android cloud backup, device-to-device transfer, `adb backup` | `allowBackup="false"`; `data_extraction_rules.xml` and `backup_descriptor.xml` exclude every domain. | — |
 | Another app reads the diary | App-private storage only. No storage permissions; files are exchanged only through the Storage Access Framework picker the user drives. | — |
-| Diary data leaves the device | No `INTERNET` permission, no analytics, accounts, cloud APIs or third-party services. Search, the calendar, On this day, statistics, word counts and hashtags are computed on the device from the local database. No notifications or widgets show diary content; the backup reminder is an in-app Snackbar. | The user's own exports leave the device by design (encrypted). |
+| Diary data leaves the device | No `INTERNET` permission, no analytics, accounts, cloud APIs or third-party services. Search, the calendar, On this day, statistics, word counts and hashtags are computed on the device from the local database. No notification or widget shows diary content: the only notification is the optional daily writing reminder, whose text is fixed (section 10), and the backup reminder is an in-app Snackbar. | The user's own exports leave the device by design (encrypted). |
 | Unsaved text is lost, or lingers | The editor's draft (`entry_draft` table) is stored in the same app-private database as the entries, never in `SharedPreferences` or logs. Drafts are never backed up and are deleted on save, discard, entry or month delete, and Delete all data (section 9). | Same as the database: not encrypted at rest. |
 | Deleted text can be recovered from the database files | `PRAGMA secure_delete = ON` zeroes deleted content; Delete all data also checkpoints the WAL, runs `VACUUM` and checkpoints again (section 9). | Single deletes rely on `secure_delete`; older page images can stay in the `-wal` file until SQLite checkpoints it. Flash wear levelling below the file system is out of the app's reach. |
 | Diary text ends up in logs | No diary text, titles, tags or recognised speech is ever logged. Release builds run R8, which strips `Log.v/d/i`; the only remaining log is a warning with an exception's class name (`ResultCallback.ignore()`). | `adb logcat` on a debug build shows what debug builds log (still no diary text). |
 | A crafted or corrupt backup is imported | Size caps (64 MiB file, 256 MiB decompressed), strict UTF-8 and CSV parsing, length limits (500 / 200,000 chars) and real dates checked before anything is written; the whole file is refused on any bad row; existing rows are never overwritten (section 5). | A valid backup made from someone else's diary still imports (it only adds). |
+| A notification gives the diary away | The daily writing reminder is off by default. Its text is fixed ("Time to write") and never comes from the diary; tapping it opens the lock screen through the launcher entry; the receiver that shows it is not exported (section 10). | When it is on, its presence and Android's header ("Digital Diary") show on the status bar and lock screen, even with a disguised icon; Settings says so. |
 | Dictation leaks what is said | On-device recogniser only (`createOnDeviceSpeechRecognizer`), no cloud fallback and no `INTERNET` permission; no audio stored; recognised text never logged. `RECORD_AUDIO` is asked for only when the mic is first tapped. | The speech recogniser is a system component; the app trusts it like the keyboard. |
 
 **Out of scope (not protected):**
@@ -392,3 +394,31 @@ Imports are all-or-nothing and add-only: size caps and strict parsing (section 5
 and real dates (`checkImportable`), then one transaction that never changes or replaces an
 existing row. An empty month id in a backup row is repaired with a fresh, unmatched id rather than
 crashing the import.
+
+## 10. Daily writing reminder (v5.1)
+
+An optional notification, once a day at a time the user picks (Settings > Reminders), asking them
+to write. Off by default.
+
+- **No diary content.** The title and text are fixed strings ("Time to write", "Take a few minutes
+  for today's entry"). The notification is `VISIBILITY_PUBLIC` because there is nothing private in
+  it. "Skip days I wrote" only counts the entries dated today (`countEntriesOnDay`, a `COUNT(*)`);
+  no entry text is read.
+- **Opening it goes through the lock.** The content intent is the package's launch intent, that is
+  the enabled launcher alias, so the stealth lock screen comes first, exactly like tapping the app
+  icon. `MainActivity` stays unexported.
+- **Receivers.** `WritingReminderReceiver` (shows the reminder, arms the next one) is not exported;
+  only the app's own immutable `PendingIntent` reaches it. `WritingReminderRescheduler` is exported
+  for the system's boot, package-replaced, time, time-zone and exact-alarm-permission broadcasts,
+  and only re-arms the alarm, so a spoofed broadcast can at most reschedule it.
+- **Permissions.** `POST_NOTIFICATIONS` (Android 13+) is asked for only when the user switches the
+  reminder on, under `AppLock.launchExternal` so the system dialog does not trigger the re-lock;
+  the system notification settings are opened the same way. `USE_EXACT_ALARM` (Android 13+, granted
+  at install) and `SCHEDULE_EXACT_ALARM` (Android 12 only, `maxSdkVersion="32"`) give an exact
+  alarm; without them the app falls back to an inexact one. `RECEIVE_BOOT_COMPLETED` re-arms it
+  after a restart.
+- **Disguise.** Android labels every notification with the application's name, not the launcher
+  alias, so the header reads "Digital Diary" even with the Notes, Calculator or Weather icon. The
+  reminder's summary in Settings says so when both are on. Users who rely on the disguise should
+  leave the reminder off.
+

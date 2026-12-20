@@ -2,6 +2,14 @@
 
 Versions of Digital Diary, newest first. `versionCode` is the number Android uses to order installs.
 
+## v5.1 (versionCode 6): daily writing reminder
+
+- **Daily writing reminder.** Settings > Reminders can send a notification every day at a time you choose (9:00 PM by default), skipping days that already have an entry dated today unless you turn that off. Off by default. The notification's text is fixed and never contains diary text; tapping it opens the lock screen. It uses an exact alarm, comes back after a restart, an app update or a clock or time-zone change, and asks for the notification permission on Android 13+ only when you switch it on.
+- New permissions for the reminder: `POST_NOTIFICATIONS` (asked for when you switch it on), `USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM` (Android 12) and `RECEIVE_BOOT_COMPLETED`.
+- Docs: the README is split into FEATURES, BUILDING, LIMITATIONS, MIGRATING and this changelog; the design notes in `docs/plans/` are removed.
+
+Tests: 278 JVM tests in 25 classes (new `WritingReminderTest`), all passing, and 46 instrumented tests in 10 classes (a new DAO test); for v5.1 only the DAO and repository tests (26) were re-run, all passing. Lint: 0 errors.
+
 ## v5.0 (versionCode 5): writing, discover, protect, safer data
 
 Writing:

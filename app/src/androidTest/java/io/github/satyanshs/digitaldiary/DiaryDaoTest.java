@@ -358,4 +358,21 @@ public class DiaryDaoTest {
     assertEquals(5, mDao.getAllIdsNow().size());
     assertEquals(2, mDao.getAllFoldersNow(DiaryEntry.FOLDER_GROUP).size());
   }
+
+  @Test
+  public void countEntriesOnDay_countsEntriesOfThatDateOnly() {
+    DiaryEntry march = folder(2, 2024); // folders are stored with day 1: never counted
+    DiaryEntry april = folder(3, 2024);
+    entry(march, 1, "a", "x");
+    entry(march, 2, "b", "y");
+    // Dated 1 March but kept in April's folder: still an entry of that day.
+    DiaryEntry moved = entry(april, 5, "c", "z");
+    moved.setMonth(2);
+    moved.setDay(1);
+    mDao.update(moved);
+    assertEquals(2, mDao.countEntriesOnDayNow(2024, 2, 1, DiaryEntry.FOLDER_GROUP));
+    assertEquals(1, mDao.countEntriesOnDayNow(2024, 2, 2, DiaryEntry.FOLDER_GROUP));
+    assertEquals(0, mDao.countEntriesOnDayNow(2024, 3, 1, DiaryEntry.FOLDER_GROUP));
+    assertEquals(0, mDao.countEntriesOnDayNow(2023, 2, 1, DiaryEntry.FOLDER_GROUP));
+  }
 }

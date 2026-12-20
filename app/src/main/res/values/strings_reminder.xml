@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Daily writing reminder (v5.1): WritingReminder, its receivers and Settings > Reminders. -->
+<resources>
+  <!-- Preference keys; keep in sync with WritingReminder.KEY_* -->
+  <string name="pref_key_writing_reminder" translatable="false">writing_reminder_enabled</string>
+  <string name="pref_key_writing_reminder_time" translatable="false">writing_reminder_minute_of_day</string>
+  <string name="pref_key_writing_reminder_skip" translatable="false">writing_reminder_skip_if_written</string>
+
+  <!-- Settings > Reminders -->
+  <string name="pref_category_reminders">Reminders</string>
+  <string name="pref_writing_reminder">Daily writing reminder</string>
+  <string name="pref_writing_reminder_off">A notification each day reminding you to write</string>
+  <!-- %1$s = time of day, e.g. "9:00 PM" or "21:00" -->
+  <string name="pref_writing_reminder_on">Every day at %1$s</string>
+  <string name="pref_writing_reminder_blocked">On, but notifications for this app are turned off in system settings</string>
+  <!-- %1$s = the summary above; shown when a disguised app icon is chosen -->
+  <string name="pref_writing_reminder_disguised">%1$s. Notifications show the app\'s real name, Digital Diary</string>
+  <string name="pref_writing_reminder_time">Reminder time</string>
+  <string name="pref_writing_reminder_skip">Skip days I wrote</string>
+  <string name="pref_writing_reminder_skip_summary">No reminder on a day that already has an entry dated today</string>
+  <string name="writing_reminder_time_picker_title">Remind me at</string>
+  <string name="writing_reminder_permission_denied">Notifications are off, so the reminder can\'t be shown</string>
+  <string name="writing_reminder_action_settings">Settings</string>
+
+  <!-- The notification itself: never any diary text -->
+  <string name="reminder_channel_name">Writing reminder</string>
+  <string name="reminder_channel_description">Your daily reminder to write, at the time you chose in Settings</string>
+  <string name="reminder_notification_title">Time to write</string>
+  <string name="reminder_notification_text">Take a few minutes for today\'s entry</string>
+</resources>

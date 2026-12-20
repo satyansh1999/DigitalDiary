@@ -1,6 +1,6 @@
 # Digital Diary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. It describes version 5.0 of the app. Build instructions are in [BUILDING.md](BUILDING.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
+This guide describes how the app is built so that it can be changed safely. It describes version 5.1 of the app. Build instructions are in [BUILDING.md](BUILDING.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
 
 All Java sources are in one package, `io.github.satyanshs.digitaldiary`, under [app/src/main/java/io/github/satyanshs/digitaldiary/](../app/src/main/java/io/github/satyanshs/digitaldiary/). Class names below refer to files in that folder.
 
@@ -19,6 +19,7 @@ Words: the database and the code say **folder** (a month row) and **entry** (a d
 - [Writing: editor, drafts and entry view](#writing-editor-drafts-and-entry-view)
 - [Discover: search, calendar, On this day and statistics](#discover-search-calendar-on-this-day-and-statistics)
 - [Protection hooks: launcher aliases, Lock now, privacy cover, backup reminder](#protection-hooks-launcher-aliases-lock-now-privacy-cover-backup-reminder)
+- [Daily writing reminder](#daily-writing-reminder)
 - [Dictation](#dictation)
 - [Theming](#theming)
 - [Resource naming conventions](#resource-naming-conventions)
@@ -50,7 +51,7 @@ DigitalDiary/
     ├── schemas/                Room schema JSON for each database version (1, 2)
     └── src/
         ├── main/
-        │   ├── AndroidManifest.xml     3 activities, 4 launcher aliases, RECORD_AUDIO only, Android backup off
+        │   ├── AndroidManifest.xml     3 activities, 4 launcher aliases, 2 receivers, permissions, Android backup off
         │   ├── java/io/github/satyanshs/digitaldiary/
         │   │   ├── DiaryApplication, MainActivity          App start-up; single host Activity
         │   │   ├── MonthFragment, MonthPickerSheet         Home (months, On this day) and the month bottom sheet
@@ -63,6 +64,8 @@ DigitalDiary/
         │   │   │   StreakCalculator, DiaryStats
         │   │   ├── SettingsFragment, ThemePrefs,           Settings screen and its stored values
         │   │   │   PrivacyPrefs, LauncherAliases
+        │   │   ├── WritingReminder, WritingReminder-     Daily writing reminder (alarm, notification)
+        │   │   │   Receiver, WritingReminderRescheduler
         │   │   ├── ColourTheme, ColourThemeSheet, ...      Colour palettes and their picker
         │   │   ├── DictationController, DictationText      On-device dictation in the editor
         │   │   ├── NavHelper, Dialogs, DateLabels,         UI helpers
@@ -84,8 +87,8 @@ DigitalDiary/
         │                               values-v23, values-v27, values-v31), strings per area
         │                               (strings_writing, strings_discover, strings_protect, ...),
         │                               settings.xml, launcher icons for the disguises
-        ├── test/                       JVM unit tests (268 tests in 24 classes, plus FakeClock and InMemoryKeyValueStore)
-        └── androidTest/                Instrumented tests (45 tests in 10 classes: DAO, repository, migration,
+        ├── test/                       JVM unit tests (278 tests in 25 classes, plus FakeClock and InMemoryKeyValueStore)
+        └── androidTest/                Instrumented tests (46 tests in 10 classes: DAO, repository, migration,
                                         screens, dialogs, launcher aliases, crypto)
 ```
 
@@ -171,7 +174,7 @@ Every class, by area:
 
 | Area | Class | Role |
 |---|---|---|
-| Start-up | `DiaryApplication` | `Application` subclass (manifest `android:name`). `onCreate` calls `DiaryRepository.init`, `AppLock.init` and `ThemePrefs.applySaved`. |
+| Start-up | `DiaryApplication` | `Application` subclass (manifest `android:name`). `onCreate` calls `DiaryRepository.init`, `AppLock.init` and `ThemePrefs.applySaved`, and re-arms the daily writing reminder if it is on (a force stop drops alarms). |
 | Activities | `LockScreenActivity` | Stealth PIN pad, started through the launcher aliases (not exported itself); first run hands over to `PinSetupActivity`. See [Lock screen](#lock-screen-and-first-run-setup). |
 | | `PinSetupActivity` | First-run setup (welcome, choose and confirm PIN, practice, security question, done). Not exported. |
 | | `MainActivity` | Hosts the toolbar and the `NavHostFragment`; re-shows the lock screen in `onStart` when locked; implements `BackupHost`; owns Lock now, the privacy cover and the backup reminder. Not exported. |
@@ -196,6 +199,9 @@ Every class, by area:
 | | `ThemePrefs` | Theme setting (System default / Light / Dark) mapped to `AppCompatDelegate` night modes. |
 | | `PrivacyPrefs` | Private keyboard, last backup time, backup reminder period and state, chosen launcher alias (default `SharedPreferences`); pure reminder rule. |
 | | `LauncherAliases` | Enables one launcher alias and disables the others; sets the Recents task description. `Option` enum mirrors the manifest. |
+| Reminder | `WritingReminder` | Daily writing reminder: settings, next trigger time (pure, `nextTriggerAt`), exact alarm with an inexact fallback, notification channel and notification. |
+| | `WritingReminderReceiver` | Not exported. The alarm's receiver: arms the next day, then shows the reminder unless an entry is dated today (`countEntriesOnDay`, with `goAsync`). |
+| | `WritingReminderRescheduler` | Exported for system broadcasts (boot, package replaced, time, time zone, exact-alarm permission); only calls `WritingReminder.reschedule`. |
 | | `ColourTheme` | Enum of colour palettes: stored value, label, overlay style; `fromValue` falls back to Indigo. |
 | | `ColourThemeSheet`, `ThemeSwatchView` | Bottom sheet that picks a colour theme; each row draws a preview of the palette. |
 | | `DictationController` | `@RequiresApi(33)` wrapper around the on-device `SpeechRecognizer` in a segmented session. |
@@ -334,6 +340,7 @@ Procedure for a schema change:
 | `restore(rows, cb<Integer>)` | `insertAllIgnoringConflicts` (one transaction, never overwrites) | `MonthFragment`, `DayFragment` (month Undo) |
 | `deleteAll(cb<Void>)` (package-private in `AppViewModel`) | `deleteEverything` (both tables, one transaction), then WAL checkpoint, `VACUUM`, checkpoint | `SettingsFragment` |
 | `countFolders(cb<Integer>)`, `countEntries(cb<Integer>)` | plain `COUNT(*)`; entries = every row that is not a folder (orphans and null groups included) | `SettingsFragment` (Delete all data) |
+| `countEntriesOnDay(year, month, day, cb<Integer>)` | `COUNT(*)` of day entries with that date (month 0-based), in any folder | `WritingReminderReceiver` (Skip days I wrote) |
 | `saveDraft(draft)` | `upsertDraft` (`REPLACE`) | `DayEditFragment` |
 | `getDraft(folderId, entryId, cb<EntryDraft>)`, `getLatestDraft(cb)` | by key; newest by `updated_at` (null if none) | `DayEditFragment`, `DayFragment` |
 | `clearDraft(folderId, entryId)` | `deleteDraft(key)` | `DayEditFragment`, `DayFragment` |
@@ -359,7 +366,7 @@ Procedure for a schema change:
 
 ### Activities
 
-[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) declares three activities, four activity-aliases and one permission, `RECORD_AUDIO` (dictation), plus a `<queries>` entry for `android.speech.RecognitionService`. There is no `INTERNET` permission. `allowBackup="false"`; [data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml) and [backup_descriptor.xml](../app/src/main/res/xml/backup_descriptor.xml) exclude every domain.
+[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) declares three activities, four activity-aliases and two receivers (`WritingReminderReceiver`, not exported; `WritingReminderRescheduler`, exported for system broadcasts). Permissions: `RECORD_AUDIO` (dictation), and for the daily writing reminder `POST_NOTIFICATIONS`, `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (`maxSdkVersion="32"`) and `RECEIVE_BOOT_COMPLETED`. There is also a `<queries>` entry for `android.speech.RecognitionService`. There is no `INTERNET` permission. `allowBackup="false"`; [data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml) and [backup_descriptor.xml](../app/src/main/res/xml/backup_descriptor.xml) exclude every domain.
 
 | Activity | Exported | Theme | Role |
 |---|---|---|---|
@@ -458,7 +465,7 @@ Toolbar menus are added with `MenuProvider` tied to the view lifecycle: `menu_mo
 - **`DayViewFragment`**: full date (`DateLabels.fullDate`), selectable Title and text, a meta line ("Good · 312 words · 2 min read"), `#tag` chips (`chips_tags`; tap → `searchTagAction`). Favourite → `setFavorite`; Edit → `editEntryAction(entry.getGroup())` with `entryId`; Delete → confirm, delete, post "Entry deleted", pop.
 - **`DayEditFragment`**: see [Writing](#writing-editor-drafts-and-entry-view).
 - **`SearchFragment`, `CalendarFragment`, `StatsFragment`**: see [Discover](#discover-search-calendar-on-this-day-and-statistics).
-- **`SettingsFragment`**: Security (Change PIN / security question → `PinFlows`; Lock now → `MainActivity.lockNow`; Private keyboard switch), Privacy (App icon → confirmation, then `LauncherAliases.apply`), Backup (Export / Import → `BackupFlows`, Export's summary shows the last backup; Backup reminder list), Appearance (Theme → `ThemePrefs.apply`, AppCompat recreates the activities; Colour theme → `ColourThemeSheet`), Data (Delete all data), About (`BuildConfig.VERSION_NAME`). **Delete all data** counts with `countFolders` / `countEntries` (a plain `COUNT(*)`, so entries whose month is missing are included): if both are 0 it says the diary is already empty; otherwise `PinFlows.requirePin(..., REQUEST_DELETE_ALL, ...)`, then it counts again and shows `DeleteAllDialogFragment` with the numbers and an "Export first" button. A failed count shows `delete_all_count_failed`. The Delete-all title is set in code (red), which is why it has no `android:title` in [settings.xml](../app/src/main/res/xml/settings.xml).
+- **`SettingsFragment`**: Security (Change PIN / security question → `PinFlows`; Lock now → `MainActivity.lockNow`; Private keyboard switch), Privacy (App icon → confirmation, then `LauncherAliases.apply`), Reminders (daily writing reminder, see [Daily writing reminder](#daily-writing-reminder)), Backup (Export / Import → `BackupFlows`, Export's summary shows the last backup; Backup reminder list), Appearance (Theme → `ThemePrefs.apply`, AppCompat recreates the activities; Colour theme → `ColourThemeSheet`), Data (Delete all data), About (`BuildConfig.VERSION_NAME`). **Delete all data** counts with `countFolders` / `countEntries` (a plain `COUNT(*)`, so entries whose month is missing are included): if both are 0 it says the diary is already empty; otherwise `PinFlows.requirePin(..., REQUEST_DELETE_ALL, ...)`, then it counts again and shows `DeleteAllDialogFragment` with the numbers and an "Export first" button. A failed count shows `delete_all_count_failed`. The Delete-all title is set in code (red), which is why it has no `android:title` in [settings.xml](../app/src/main/res/xml/settings.xml).
 
 ## Lock screen and first-run setup
 
@@ -575,6 +582,17 @@ The security side is specified in [SECURITY.md section 8](SECURITY.md#8-protect-
 - **Backup reminder.** On the home destination `MainActivity` shows a Snackbar with an Export action (through `NavHelper.snackbar` on the home fragment's view) when the diary has entries (counted from `getFolderSummaries()`) and `PrivacyPrefs.shouldShowBackupReminder` says so. The rule is pure and JVM-tested: never when the reminder is off, at most once a day (`backup_reminder_shown_at`), and a diary that was never backed up is measured from the first check (`backup_reminder_anchor_at`). `BackupViewModel` sets `last_backup_at` after a verified export; Settings shows it in the Export summary.
 - **`PrivacyPrefs`** (default `SharedPreferences`, `PrivacyPrefs.get(context)`): `keyboard_learning_off` (boolean, default true), `last_backup_at` (long, 0 = never), `backup_reminder_days` (int stored as String, default 30, 0 = off), `launcher_alias` (String, default `"default"`), plus the two reminder bookkeeping keys above.
 
+## Daily writing reminder
+
+The privacy side is in [SECURITY.md section 10](SECURITY.md#10-daily-writing-reminder-v51).
+
+- **Settings.** Settings > Reminders: a `SwitchPreferenceCompat` for `writing_reminder_enabled` (default off), "Reminder time" (`writing_reminder_minute_of_day`, an `int` of minutes after midnight, default 21:00, stored by `SettingsFragment` because no preference edits it) and "Skip days I wrote" (`writing_reminder_skip_if_written`, default on); the other two depend on the switch. The keys live in `WritingReminder` and `strings_reminder.xml`.
+- **Switching on.** On Android 13+ without `POST_NOTIFICATIONS`, the change listener returns `false` and asks for the permission under `AppLock.launchExternal`; a grant turns the switch on. A denial, or notifications blocked by the user, shows a Snackbar whose Settings button opens the app's notification settings (also under `launchExternal`); if notifications are allowed when the user comes back, the switch turns on by itself. The summary says "Every day at …", or that notifications are off, plus the real-name caveat when a disguised icon is chosen. It is refreshed in `onResume`.
+- **Time picker.** A `MaterialTimePicker` (12- or 24-hour from `DateFormat.is24HourFormat`), tag `reminderTimePicker`. It keeps no listener across rotation, so `onViewCreated` re-attaches the OK listener and the `FLAG_SECURE` observer to a restored picker.
+- **Alarm.** `WritingReminder.schedule` computes `nextTriggerAt(now, minuteOfDay, zone)`: today's wall-clock time if still ahead, else tomorrow's, the time re-set after adding a day so a DST change keeps the wall-clock time (a time skipped by clocks going forward falls just after the jump). It uses `setExactAndAllowWhileIdle` when `canScheduleExactAlarms()` (always true before Android 12), else `setAndAllowWhileIdle`, whose window for an alarm a day away can be an hour. One `PendingIntent` (request code 1, `FLAG_IMMUTABLE`), so scheduling replaces the previous alarm.
+- **Firing.** `WritingReminderReceiver` checks the switch, re-arms the next day first, then counts today's entries on the repository executor (`goAsync`) and calls `WritingReminder.show` when there are none (or on a query error). `show` checks `canNotify` (permission, app notifications, channel not blocked), creates the `writing_reminder` channel (default importance) and posts notification 1001: fixed title and text, `ic_notification_write`, `CATEGORY_REMINDER`, `VISIBILITY_PUBLIC`, auto-cancel, content intent = the package's launch intent (the enabled alias → lock screen).
+- **Re-arming.** Alarms are lost on reboot and force stop, and an exact alarm is cancelled when the exact-alarm permission is revoked. `WritingReminderRescheduler` re-arms on `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED` and `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`; `DiaryApplication` re-arms on every process start.
+
 ## Dictation
 
 `DictationController` (`@RequiresApi(33)`) wraps `SpeechRecognizer.createOnDeviceSpeechRecognizer` in a segmented session: `EXTRA_SEGMENTED_SESSION` is set to `EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS` (5 min), passed as an `int` because Google's on-device service reads it with `getInt()` (a `long` reads as 0 and the service silently drops the segmented session). The complete-silence variant is not used because that service caps it at 10 s. The controller reports `onListening` / `onPartial` / `onFinalSegment` / `onStopped(StopReason, errorCode)`, stops itself after 5 minutes without speech, treats `onResults` as a final segment for recognisers without segmented sessions, and gives up 3 s after a stop if the recogniser never reports the end. `isAvailable(Context)` (API 33+ and `isOnDeviceRecognitionAvailable`) decides whether `DayEditFragment` shows the mic button.
@@ -639,7 +657,7 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 5.0: **268 JVM tests in 24 classes**, and **45 instrumented tests in 10 classes**, all passing. `./gradlew lintDebug` reports 0 errors.
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 5.1: **278 JVM tests in 25 classes**, all passing, and **46 instrumented tests in 10 classes** (all 45 passed for v5.0; for v5.1 the DAO and repository tests were re-run and pass). `./gradlew lintDebug` reports 0 errors.
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
@@ -667,11 +685,12 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `StreakCalculatorTest` | JVM | 11 | Empty, today only, runs ending today or yesterday (current) or earlier (broken), gaps, same-day duplicates, leap day, year boundary, future entries, input not modified. |
 | `ThemePrefsTest` | JVM | 3 | `nightModeFor`: explicit Light/Dark, System default by API level, unknown values. |
 | `WordCountTest` | JVM | 11 | Spaces, punctuation, apostrophes and hyphens, numbers, accents and combining marks, Devanagari, CJK per character, reading time. |
+| `WritingReminderTest` | JVM | 10 | Next trigger later today, tomorrow, exactly now, year end, midnight, both DST changes, a time skipped by DST, invalid minutes, tolerant reading of stored values. |
 | `ConfirmDialogFragmentTest` | Instrumented | 2 | A positive answer survives recreation; a negative answer is delivered. |
 | `DateLabelsDeviceTest` | Instrumented | 2 | Locale-dependent full, short and month-year labels from `AndroidDatePatterns`. |
 | `DayEditFragmentTest` | Instrumented | 2 | A newer draft is offered and restored; saving an entry deleted meanwhile offers Save as new. |
 | `DayFragmentTest` | Instrumented | 2 | `FragmentScenario` with a `TestNavHostController`: the "New entry" FAB navigates to `dayEditFragment`; a new-entry draft shows the draft card. |
-| `DiaryDaoTest` | Instrumented | 14 | In-memory Room: search (case, wildcards, filters, no folders), previews (truncation, tie-break), On this day, entry days, stats rows, `setFavorite`, delete-for-undo and restore, drafts, `deleteEverything`, null group, pre-v5 same-day order, counts with orphans. |
+| `DiaryDaoTest` | Instrumented | 15 | In-memory Room: search (case, wildcards, filters, no folders), previews (truncation, tie-break), On this day, entry days, stats rows, `setFavorite`, delete-for-undo and restore, drafts, `deleteEverything`, null group, pre-v5 same-day order, counts with orphans, entries on one day. |
 | `DiaryRepositoryTest` | Instrumented | 11 | Timestamps on insert/update, update of a deleted row, a failed write reported instead of crashing, undo, drafts, `setFavorite`, import merging months and re-homing an empty-group row, export count, counts and `deleteAll`. |
 | `DiscoverScreensTest` | Instrumented | 5 | Calendar month from the arguments, default month, month across recreation; search pre-fills its query; statistics opens. |
 | `LauncherAliasesDeviceTest` | Instrumented | 2 | Every alias targets the lock screen, which is not exported; switching leaves one launcher entry. |

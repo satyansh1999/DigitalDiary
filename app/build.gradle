@@ -12,8 +12,8 @@ android {
     minSdk = 21
     // Kept at 34 (not 35) to avoid the forced edge-to-edge layout behaviour of API 35.
     targetSdk = 34
-    versionCode = 5
-    versionName = "5.0"
+    versionCode = 6
+    versionName = "5.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

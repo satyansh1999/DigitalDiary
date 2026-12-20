@@ -359,6 +359,19 @@ public class DiaryRepository {
         submit(() -> mDiaryEntryDao.countEntriesNow(DiaryEntry.FOLDER_GROUP), callback);
     }
 
+    /**
+     * Counts the day entries dated on one day, in any month folder (the daily writing reminder
+     * skips days that already have one).
+     *
+     * @param month 0-based, like {@link java.util.Calendar#MONTH}
+     * @param callback receives the number of entries dated that day
+     */
+    public void countEntriesOnDay(int year, int month, int day,
+                                  @NonNull ResultCallback<Integer> callback) {
+        submit(() -> mDiaryEntryDao.countEntriesOnDayNow(year, month, day, DiaryEntry.FOLDER_GROUP),
+            callback);
+    }
+
     // --- Drafts --------------------------------------------------------------------------------
 
     /** Fire-and-forget {@link #saveDraft(EntryDraft, ResultCallback)}. */
