@@ -155,7 +155,7 @@ public class MonthFragment extends Fragment {
           mViewModel.deleteFolder(summary.folder.getId());
           View view = getView();
           if (view != null) {
-            Snackbar.make(view, getString(R.string.month_deleted, title), Snackbar.LENGTH_SHORT).show();
+            NavHelper.snackbar(this, view, getString(R.string.month_deleted, title), Snackbar.LENGTH_SHORT).show();
           }
         }));
   }

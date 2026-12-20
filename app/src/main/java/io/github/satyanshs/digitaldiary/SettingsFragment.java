@@ -163,6 +163,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
   private void showSnackbar(@NonNull String message) {
     View view = getView();
-    if (view != null) Snackbar.make(view, message, Snackbar.LENGTH_SHORT).show();
+    if (view != null) NavHelper.snackbar(this, view, message, Snackbar.LENGTH_SHORT).show();
   }
 }

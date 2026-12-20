@@ -6,7 +6,7 @@
       android:id="@+id/action_save_entry"
       android:icon="@drawable/ic_check"
       android:title="@string/action_save"
-      app:showAsAction="always" />
+      app:showAsAction="ifRoom" />
   <item
       android:id="@+id/action_delete_entry"
       android:title="@string/action_delete"

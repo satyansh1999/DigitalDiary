@@ -9,6 +9,8 @@ import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.NavController;
@@ -27,6 +29,9 @@ import com.google.android.material.snackbar.Snackbar;
  *   <li>{@link #postMessage} / {@link #showMessages}: a screen that closes itself (e.g. the
  *       editor after Save) leaves a short message ("Entry added") in the {@link SavedStateHandle}
  *       of the screen underneath, which shows it as a Snackbar once it is visible again.</li>
+ *   <li>{@link #snackbar}: a Snackbar that is dismissed when the screen's view is destroyed, so
+ *       one shown on the Activity's root (screens without their own CoordinatorLayout) does not
+ *       linger over the next screen and its FAB.</li>
  *   <li>{@link #setTitle}: sets a toolbar title that depends on data (NavigationUI sets the static
  *       labels from nav_graph.xml).</li>
  * </ul>
@@ -84,9 +89,26 @@ public final class NavHelper {
     handle.<String>getLiveData(KEY_MESSAGE).observe(fragment.getViewLifecycleOwner(), message -> {
       if (message != null) {
         handle.remove(KEY_MESSAGE);
-        Snackbar.make(snackbarParent, message, Snackbar.LENGTH_SHORT).show();
+        snackbar(fragment, snackbarParent, message, Snackbar.LENGTH_SHORT).show();
       }
     });
+  }
+
+  /**
+   * @return a Snackbar on {@code parent} (see {@link Snackbar#make}) that is dismissed when
+   *         {@code fragment}'s view is destroyed. Call {@code show()} on it.
+   */
+  @NonNull
+  public static Snackbar snackbar(@NonNull Fragment fragment, @NonNull View parent,
+                                  @NonNull CharSequence text, int duration) {
+    Snackbar snackbar = Snackbar.make(parent, text, duration);
+    fragment.getViewLifecycleOwner().getLifecycle().addObserver(new DefaultLifecycleObserver() {
+      @Override
+      public void onDestroy(@NonNull LifecycleOwner owner) {
+        snackbar.dismiss();
+      }
+    });
+    return snackbar;
   }
 
   /** Sets the toolbar title of the host Activity (no-op in hosts without a support action bar). */

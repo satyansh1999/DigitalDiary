@@ -160,7 +160,7 @@ public class DayFragment extends Fragment {
     mViewModel.delete(entry);
     View view = getView();
     if (view == null) return;
-    Snackbar.make(view, R.string.entry_deleted, Snackbar.LENGTH_LONG)
+    NavHelper.snackbar(this, view, getString(R.string.entry_deleted), Snackbar.LENGTH_LONG)
         .setAction(R.string.action_undo, v -> mViewModel.insert(entry))
         .show();
   }

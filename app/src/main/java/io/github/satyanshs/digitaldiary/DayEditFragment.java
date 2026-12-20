@@ -56,7 +56,7 @@ import java.util.UUID;
  *       changes?".</li>
  *   <li><b>Loading:</b> the form is filled once, when the entry (edit) or the month (new, for the
  *       default date) has loaded; later DB emissions never overwrite what the user is typing.
- *       Save and the date button stay disabled until then.</li>
+ *       Until then Save is ignored and the date button is disabled.</li>
  * </ul>
  */
 public class DayEditFragment extends Fragment {
