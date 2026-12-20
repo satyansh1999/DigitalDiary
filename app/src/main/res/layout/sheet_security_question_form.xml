@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Security question dropdown (+ optional custom question) and answer field. Bound by
+     QuestionForm; used by PIN setup and the "Change security question" sheet.
+     The answer field has saveEnabled="false" so the answer never goes into saved state. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/question_menu_layout"
+      style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="@string/security_question_label">
+
+    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+        android:id="@+id/question_menu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:inputType="none" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/question_custom_layout"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:hint="@string/security_question_custom_label"
+      android:visibility="gone"
+      app:counterEnabled="true"
+      app:counterMaxLength="200">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/question_custom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:importantForAutofill="no"
+        android:inputType="textCapSentences"
+        android:maxLength="200" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/question_answer_layout"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:hint="@string/security_question_answer_label"
+      app:helperText="@string/security_question_answer_helper"
+      app:helperTextEnabled="true">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/question_answer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:importantForAutofill="no"
+        android:inputType="textVisiblePassword|textNoSuggestions"
+        android:maxLength="200"
+        android:saveEnabled="false" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <TextView
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:text="@string/security_question_warning"
+      android:textAppearance="?attr/textAppearanceBodySmall"
+      android:textColor="?attr/colorOnSurfaceVariant" />
+
+</LinearLayout>

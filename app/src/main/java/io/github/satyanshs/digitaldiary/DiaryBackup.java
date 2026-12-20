@@ -15,13 +15,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Encodes and decodes the backup file ({@code DigitalDiary/diary.csv}) used by Export / Import
- * in {@link MonthFragment}. Plain Java with no Android dependencies, so it is covered by local
- * unit tests ({@code DiaryBackupTest}).
+ * Encodes and decodes the diary as CSV: the plain-text payload of a backup. Plain Java with no
+ * Android dependencies, so it is covered by local unit tests ({@code DiaryBackupTest}).
+ *
+ * <p>Since v3.0 backups are not written as plain CSV any more: {@link BackupFiles} gzips this
+ * CSV and {@link BackupCrypto} encrypts it with the user's backup password into a
+ * {@code .ddbackup} file (layout in {@code docs/SECURITY.md}). On import, {@link BackupFiles}
+ * decrypts {@code .ddbackup} files and still accepts unencrypted CSV and legacy {@code ==>>}
+ * files from older versions (after the user confirms), passing their text to {@link #read}.
  *
  * <h2>Current format (written by {@link #write})</h2>
  * Standard CSV (RFC 4180 quoting, written with opencsv's {@link CSVWriter}), UTF-8 when used by
- * {@link MonthFragment}. The first row is the header, then one row per {@code diary_table} row
+ * {@link BackupFiles}. The first row is the header, then one row per {@code diary_table} row
  * (month folders and day entries alike):
  * <pre>
  *   "day","month","year","id","group","desc","text"

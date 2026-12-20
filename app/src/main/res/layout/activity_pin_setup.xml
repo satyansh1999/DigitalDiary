@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First-run setup (PinSetupActivity). One step is visible at a time; the bottom bar has
+     Back and the step's main action. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    tools:context=".PinSetupActivity">
+
+  <com.google.android.material.progressindicator.LinearProgressIndicator
+      android:id="@+id/setup_step_progress"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:max="5" />
+
+  <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1">
+
+    <include
+        android:id="@+id/setup_step_welcome"
+        layout="@layout/activity_pin_setup_welcome" />
+
+    <include
+        android:id="@+id/setup_step_pin"
+        layout="@layout/activity_pin_setup_pin"
+        android:visibility="gone" />
+
+    <include
+        android:id="@+id/setup_step_practice"
+        layout="@layout/activity_pin_setup_practice"
+        android:visibility="gone" />
+
+    <include
+        android:id="@+id/setup_step_question"
+        layout="@layout/activity_pin_setup_question"
+        android:visibility="gone" />
+
+    <include
+        android:id="@+id/setup_step_done"
+        layout="@layout/activity_pin_setup_done"
+        android:visibility="gone" />
+  </FrameLayout>
+
+  <com.google.android.material.progressindicator.LinearProgressIndicator
+      android:id="@+id/setup_busy"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:indeterminate="true"
+      android:visibility="invisible" />
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingHorizontal="16dp"
+      android:paddingVertical="12dp">
+
+    <Button
+        android:id="@+id/setup_back"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/security_action_back" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <Button
+        android:id="@+id/setup_next"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/security_action_next" />
+  </LinearLayout>
+</LinearLayout>
