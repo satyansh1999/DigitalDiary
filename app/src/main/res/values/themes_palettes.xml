@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Colour themes (Settings > Colour theme): LIGHT variants. values-night/themes_palettes.xml
+  defines the same style names with the dark variants; keep the two files in step.
+
+  Each overlay sets every Material 3 colour role and is applied on top of Theme.DigitalDiary by
+  ThemePrefs.applyColourTheme (see ColourTheme). The default "Indigo" theme has no overlay: it is
+  Theme.DigitalDiary itself (values/colors.xml); "Wallpaper" uses Material's DynamicColors.
+
+  Values come from each palette's published hex colours. Where a published colour is used as
+  text or as a filled background, its lightness was nudged (same hue and saturation) until text
+  on surfaces and on filled colours reaches WCAG AA (4.5:1; on-surface text 7:1 where possible).
+  Surface containers the palette does not define are mixes of its background and foreground.
+  All palettes are MIT licensed; the source is noted on each style.
+-->
+<resources>
+  <!-- Nord by Arctic Ice Studio, nordtheme.com, MIT. Light = Snow Storm surfaces, dark = Polar Night. -->
+  <style name="ThemeOverlay.DigitalDiary.Palette.Nord" parent="">
+    <item name="colorPrimary">#47668A</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorPrimaryContainer">#CDD7E4</item>
+    <item name="colorOnPrimaryContainer">#304258</item>
+    <item name="colorPrimaryInverse">#88C0D0</item>
+    <item name="colorSecondary">#B95B3D</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <item name="colorSecondaryContainer">#E6D8D7</item>
+    <item name="colorOnSecondaryContainer">#5D3C32</item>
+    <item name="colorTertiary">#98658F</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#E0DAE4</item>
+    <item name="colorOnTertiaryContainer">#503F4D</item>
+    <item name="colorError">#A5434C</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#E2D0D6</item>
+    <item name="colorOnErrorContainer">#623236</item>
+    <item name="android:colorBackground">#ECEFF4</item>
+    <item name="colorOnBackground">#2E3440</item>
+    <item name="colorSurface">#ECEFF4</item>
+    <item name="colorOnSurface">#2E3440</item>
+    <item name="colorSurfaceVariant">#D9DCE2</item>
+    <item name="colorOnSurfaceVariant">#4C566A</item>
+    <item name="colorOutline">#79808A</item>
+    <item name="colorOutlineVariant">#C2C6CC</item>
+    <item name="colorSurfaceContainerLowest">#F9FAFC</item>
+    <item name="colorSurfaceContainerLow">#E7EAF0</item>
+    <item name="colorSurfaceContainer">#E3E6EB</item>
+    <item name="colorSurfaceContainerHigh">#DEE1E6</item>
+    <item name="colorSurfaceContainerHighest">#D9DCE2</item>
+    <item name="colorSurfaceDim">#D5D9DE</item>
+    <item name="colorSurfaceBright">#F6F7FA</item>
+    <item name="colorSurfaceInverse">#2E3440</item>
+    <item name="colorOnSurfaceInverse">#E7EAF0</item>
+  </style>
+
+  <!-- Solarized by Ethan Schoonover, ethanschoonover.com/solarized, MIT. Light = base3 background, dark = base03. -->
+  <style name="ThemeOverlay.DigitalDiary.Palette.Solarized" parent="">
+    <item name="colorPrimary">#1E6DA5</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorPrimaryContainer">#CEDEDF</item>
+    <item name="colorOnPrimaryContainer">#13466A</item>
+    <item name="colorPrimaryInverse">#48A0DE</item>
+    <item name="colorSecondary">#CB4B16</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <item name="colorSecondaryContainer">#F2D0B6</item>
+    <item name="colorOnSecondaryContainer">#70290C</item>
+    <item name="colorTertiary">#22837B</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#CFE3D2</item>
+    <item name="colorOnTertiaryContainer">#144D49</item>
+    <item name="colorError">#C82522</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#F6CBBB</item>
+    <item name="colorOnErrorContainer">#791B1A</item>
+    <item name="android:colorBackground">#FDF6E3</item>
+    <item name="colorOnBackground">#073642</item>
+    <item name="colorSurface">#FDF6E3</item>
+    <item name="colorOnSurface">#073642</item>
+    <item name="colorSurfaceVariant">#E4E3D3</item>
+    <item name="colorOnSurfaceVariant">#53676E</item>
+    <item name="colorOutline">#738882</item>
+    <item name="colorOutlineVariant">#C7CCC0</item>
+    <item name="colorSurfaceContainerLowest">#FEFCF7</item>
+    <item name="colorSurfaceContainerLow">#F7F1DF</item>
+    <item name="colorSurfaceContainer">#EEE8D5</item>
+    <item name="colorSurfaceContainerHigh">#EBE8D7</item>
+    <item name="colorSurfaceContainerHighest">#E4E3D3</item>
+    <item name="colorSurfaceDim">#DFDFD0</item>
+    <item name="colorSurfaceBright">#FEFBF1</item>
+    <item name="colorSurfaceInverse">#073642</item>
+    <item name="colorOnSurfaceInverse">#F7F1DF</item>
+  </style>
+
+  <!-- Gruvbox by Pavel Pertsev (morhetz), github.com/morhetz/gruvbox, MIT. Light = bg0 #FBF1C7 with faded accents, dark = bg0 #282828 with bright accents. -->
+  <style name="ThemeOverlay.DigitalDiary.Palette.Gruvbox" parent="">
+    <item name="colorPrimary">#8C5B0F</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorPrimaryContainer">#ECD6A0</item>
+    <item name="colorOnPrimaryContainer">#5B3B0A</item>
+    <item name="colorPrimaryInverse">#FABD2F</item>
+    <item name="colorSecondary">#AF3A03</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <item name="colorSecondaryContainer">#EAC99C</item>
+    <item name="colorOnSecondaryContainer">#602002</item>
+    <item name="colorTertiary">#427B58</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#D2D7AF</item>
+    <item name="colorOnTertiaryContainer">#244430</item>
+    <item name="colorError">#9D0006</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#E6BC9D</item>
+    <item name="colorOnErrorContainer">#560003</item>
+    <item name="android:colorBackground">#FBF1C7</item>
+    <item name="colorOnBackground">#3C3836</item>
+    <item name="colorSurface">#FBF1C7</item>
+    <item name="colorOnSurface">#3C3836</item>
+    <item name="colorSurfaceVariant">#E8DEB8</item>
+    <item name="colorOnSurfaceVariant">#504945</item>
+    <item name="colorOutline">#888065</item>
+    <item name="colorOutlineVariant">#D1C8A7</item>
+    <item name="colorSurfaceContainerLowest">#FEFBEE</item>
+    <item name="colorSurfaceContainerLow">#F6ECC3</item>
+    <item name="colorSurfaceContainer">#F1E8C0</item>
+    <item name="colorSurfaceContainerHigh">#EDE3BC</item>
+    <item name="colorSurfaceContainerHighest">#E8DEB8</item>
+    <item name="colorSurfaceDim">#E4DBB6</item>
+    <item name="colorSurfaceBright">#FDF8E3</item>
+    <item name="colorSurfaceInverse">#3C3836</item>
+    <item name="colorOnSurfaceInverse">#F6ECC3</item>
+  </style>
+
+  <!-- Catppuccin, catppuccin.com, MIT. Light = Latte, dark = Mocha. -->
+  <style name="ThemeOverlay.DigitalDiary.Palette.Catppuccin" parent="">
+    <item name="colorPrimary">#7F2BEE</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorPrimaryContainer">#D8C9F4</item>
+    <item name="colorOnPrimaryContainer">#4B1F83</item>
+    <item name="colorPrimaryInverse">#CBA6F7</item>
+    <item name="colorSecondary">#CD4C01</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <item name="colorSecondaryContainer">#F2D2C2</item>
+    <item name="colorOnSecondaryContainer">#712C05</item>
+    <item name="colorTertiary">#158389</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#BFDCE1</item>
+    <item name="colorOnTertiaryContainer">#0C484B</item>
+    <item name="colorError">#C60E36</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#E9BFCC</item>
+    <item name="colorOnErrorContainer">#73081F</item>
+    <item name="android:colorBackground">#EFF1F5</item>
+    <item name="colorOnBackground">#3A3C50</item>
+    <item name="colorSurface">#EFF1F5</item>
+    <item name="colorOnSurface">#3A3C50</item>
+    <item name="colorSurfaceVariant">#CCD0DA</item>
+    <item name="colorOnSurfaceVariant">#55586E</item>
+    <item name="colorOutline">#7B7E92</item>
+    <item name="colorOutlineVariant">#CBCDD6</item>
+    <item name="colorSurfaceContainerLowest">#FAFBFC</item>
+    <item name="colorSurfaceContainerLow">#E6E9EF</item>
+    <item name="colorSurfaceContainer">#E6E9EF</item>
+    <item name="colorSurfaceContainerHigh">#DCE0E8</item>
+    <item name="colorSurfaceContainerHighest">#CCD0DA</item>
+    <item name="colorSurfaceDim">#DBDEE4</item>
+    <item name="colorSurfaceBright">#F7F8FA</item>
+    <item name="colorSurfaceInverse">#3A3C50</item>
+    <item name="colorOnSurfaceInverse">#E6E9EF</item>
+  </style>
+
+  <!-- Rose Pine, rosepinetheme.com, MIT. Light = Dawn, dark = main. -->
+  <style name="ThemeOverlay.DigitalDiary.Palette.RosePine" parent="">
+    <item name="colorPrimary">#735B8D</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorPrimaryContainer">#E3D9DE</item>
+    <item name="colorOnPrimaryContainer">#4B4059</item>
+    <item name="colorPrimaryInverse">#C4A7E7</item>
+    <item name="colorSecondary">#C74F49</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <item name="colorSecondaryContainer">#F2DBD5</item>
+    <item name="colorOnSecondaryContainer">#633C3A</item>
+    <item name="colorTertiary">#286983</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#CCD5D6</item>
+    <item name="colorOnTertiaryContainer">#163A48</item>
+    <item name="colorError">#9D4C63</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#EBD4D4</item>
+    <item name="colorOnErrorContainer">#613542</item>
+    <item name="android:colorBackground">#FAF4ED</item>
+    <item name="colorOnBackground">#44405F</item>
+    <item name="colorSurface">#FAF4ED</item>
+    <item name="colorOnSurface">#44405F</item>
+    <item name="colorSurfaceVariant">#DFDAD9</item>
+    <item name="colorOnSurfaceVariant">#605C76</item>
+    <item name="colorOutline">#887E94</item>
+    <item name="colorOutlineVariant">#D6D0D3</item>
+    <item name="colorSurfaceContainerLowest">#FFFAF3</item>
+    <item name="colorSurfaceContainerLow">#F4EDE8</item>
+    <item name="colorSurfaceContainer">#F2E9E1</item>
+    <item name="colorSurfaceContainerHigh">#EBE2DA</item>
+    <item name="colorSurfaceContainerHighest">#DFDAD9</item>
+    <item name="colorSurfaceDim">#E6E1DF</item>
+    <item name="colorSurfaceBright">#FCFAF6</item>
+    <item name="colorSurfaceInverse">#44405F</item>
+    <item name="colorOnSurfaceInverse">#F4EDE8</item>
+  </style>
+
+  <!-- Dracula by Zeno Rocha, draculatheme.com, MIT. Dark = Dracula, light = Alucard (the official light variant). -->
+  <style name="ThemeOverlay.DigitalDiary.Palette.Dracula" parent="">
+    <item name="colorPrimary">#644AC9</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorPrimaryContainer">#DDD4E4</item>
+    <item name="colorOnPrimaryContainer">#37296F</item>
+    <item name="colorPrimaryInverse">#BD93F9</item>
+    <item name="colorSecondary">#A3144D</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <item name="colorSecondaryContainer">#EBC8C8</item>
+    <item name="colorOnSecondaryContainer">#5A0B2A</item>
+    <item name="colorTertiary">#036A96</item>
+    <item name="colorOnTertiary">#FFFFFF</item>
+    <item name="colorTertiaryContainer">#C8DBD8</item>
+    <item name="colorOnTertiaryContainer">#023A52</item>
+    <item name="colorError">#C03728</item>
+    <item name="colorOnError">#FFFFFF</item>
+    <item name="colorErrorContainer">#F4D1C1</item>
+    <item name="colorOnErrorContainer">#702017</item>
+    <item name="android:colorBackground">#FFFBEB</item>
+    <item name="colorOnBackground">#1F1F1F</item>
+    <item name="colorSurface">#FFFBEB</item>
+    <item name="colorOnSurface">#1F1F1F</item>
+    <item name="colorSurfaceVariant">#E9E5D7</item>
+    <item name="colorOnSurfaceVariant">#6C664B</item>
+    <item name="colorOutline">#88867B</item>
+    <item name="colorOutlineVariant">#CECBBE</item>
+    <item name="colorSurfaceContainerLowest">#FFFEF9</item>
+    <item name="colorSurfaceContainerLow">#F9F5E6</item>
+    <item name="colorSurfaceContainer">#F4F0E1</item>
+    <item name="colorSurfaceContainerHigh">#EEEADC</item>
+    <item name="colorSurfaceContainerHighest">#E9E5D7</item>
+    <item name="colorSurfaceDim">#E4E1D3</item>
+    <item name="colorSurfaceBright">#FFFDF5</item>
+    <item name="colorSurfaceInverse">#1F1F1F</item>
+    <item name="colorOnSurfaceInverse">#F9F5E6</item>
+  </style>
+</resources>

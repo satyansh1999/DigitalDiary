@@ -5,6 +5,11 @@
   values-night/colors.xml. The night mode (System / Light / Dark) is chosen in Settings and
   applied by ThemePrefs (called from DiaryApplication).
 
+  Colour themes (Settings > Colour theme, see ColourTheme) are overlays applied on top of
+  Theme.DigitalDiary by ThemePrefs.applyColourTheme in each Activity's onCreate. They replace the
+  colour roles only (values/themes_palettes.xml and values-night/themes_palettes.xml), so
+  everything below must use theme attributes (?attr/colorPrimary), not @color/md_theme_*.
+
   Inheritance:
     Base.Theme.DigitalDiary      colours, shapes, widget styles (this file)
       Platform.Theme.DigitalDiary  system-bar colours; overridden in values-v23 / values-v27
@@ -54,10 +59,12 @@
     <item name="colorSurfaceInverse">@color/md_theme_inverse_surface</item>
     <item name="colorOnSurfaceInverse">@color/md_theme_inverse_on_surface</item>
 
-    <item name="android:windowBackground">@color/md_theme_surface</item>
+    <!-- Theme attributes rather than @color, so the colour-theme overlays
+         (values/themes_palettes.xml, DynamicColors) recolour them too. -->
+    <item name="android:windowBackground">?attr/colorSurface</item>
     <!-- AppCompat accent (Settings category titles, radio buttons, switches): primary, so the
          red-ish secondary stays reserved for the FABs and destructive actions stay distinct. -->
-    <item name="colorAccent">@color/md_theme_primary</item>
+    <item name="colorAccent">?attr/colorPrimary</item>
 
     <!-- Progress indicators: indigo track (Material 3's default track is colorSecondaryContainer,
          the brick palette, which looks like an error bar, especially in dark mode). -->
