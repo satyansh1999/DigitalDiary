@@ -49,6 +49,10 @@ import java.util.UUID;
  * "Create" inserts the folder and opens it ({@code openMonthAction}, which also closes the
  * sheet); "Save" updates the folder (its entries keep their own dates) and closes the sheet.
  *
+ * <p>Create and Save are disabled from the first tap until the write has finished, so a double
+ * tap can't create two folders (B8); if the write fails they are enabled again and an error is
+ * shown.
+ *
  * <p>The selection survives rotation (instance state). The sheet window is marked secure in
  * {@link #onCreateDialog}, before it is first shown.
  */
@@ -79,6 +83,8 @@ public class MonthPickerSheet extends BottomSheetDialogFragment {
   private final MaterialButton[] mMonthButtons = new MaterialButton[12];
   private TextView mError;
   private MaterialButton mConfirm;
+  /** True while Create/Save is being written; keeps the confirm button disabled. */
+  private boolean mSaving;
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -250,7 +256,7 @@ public class MonthPickerSheet extends BottomSheetDialogFragment {
    * month that already exists (create: offer "Open"; change: disabled), or OK.
    */
   private void validate() {
-    if (mConfirm == null) return;
+    if (mConfirm == null || mSaving) return;
     boolean create = mFolderId == null;
     mExisting = null;
     String error = null;
@@ -288,26 +294,65 @@ public class MonthPickerSheet extends BottomSheetDialogFragment {
 
   /** Create / Open / Save. */
   private void confirm() {
-    if (mYear == 0) return;
+    if (mYear == 0 || mSaving) return;
     if (mFolderId == null) {
-      UUID toOpen;
       if (mExisting != null) {
-        toOpen = mExisting.getId();
-      } else {
-        // A new DiaryEntry defaults to the month-folder sentinel group, which makes it a folder.
-        DiaryEntry folder = new DiaryEntry();
-        folder.setYear(mYear);
-        folder.setMonth(mMonth);
-        mViewModel.insert(folder);
-        toOpen = folder.getId();
+        // Closes this sheet (popUpTo inclusive) and opens the month.
+        NavHelper.navigate(this, MonthPickerSheetDirections.openMonthAction(mExisting.getId()));
+        return;
       }
-      // Closes this sheet (popUpTo inclusive) and opens the month.
-      NavHelper.navigate(this, MonthPickerSheetDirections.openMonthAction(toOpen));
+      // A new DiaryEntry defaults to the month-folder sentinel group, which makes it a folder.
+      DiaryEntry folder = new DiaryEntry();
+      folder.setYear(mYear);
+      folder.setMonth(mMonth);
+      setSaving(true);
+      mViewModel.insert(folder, new DiaryRepository.ResultCallback<DiaryEntry>() {
+        @Override
+        public void onSuccess(DiaryEntry inserted) {
+          if (!isAdded()) return;
+          NavHelper.navigate(MonthPickerSheet.this,
+              MonthPickerSheetDirections.openMonthAction(inserted.getId()));
+        }
+
+        @Override
+        public void onError(Exception e) {
+          saveFailed();
+        }
+      });
     } else if (mFolder != null) {
       mFolder.setYear(mYear);
       mFolder.setMonth(mMonth);
-      mViewModel.update(mFolder);
-      dismiss();
+      setSaving(true);
+      mViewModel.update(mFolder, new DiaryRepository.ResultCallback<Boolean>() {
+        @Override
+        public void onSuccess(Boolean updated) {
+          if (isAdded()) dismiss();
+        }
+
+        @Override
+        public void onError(Exception e) {
+          saveFailed();
+        }
+      });
     }
+  }
+
+  /** Disables (or re-enables) the confirm button while a write is in progress. */
+  private void setSaving(boolean saving) {
+    mSaving = saving;
+    if (saving) {
+      mConfirm.setEnabled(false);
+    } else {
+      validate();
+    }
+  }
+
+  /** The write failed: shows an error and lets the user try again. */
+  private void saveFailed() {
+    if (!isAdded() || mConfirm == null) return;
+    setSaving(false);
+    mError.setText(R.string.month_save_failed);
+    mError.setTextColor(MaterialColors.getColor(mError, androidx.appcompat.R.attr.colorError));
+    mError.setVisibility(View.VISIBLE);
   }
 }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One day cell of the calendar grid (CalendarFragment): day number in a circle, entry dot. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="0dp"
+    android:layout_height="@dimen/calendar_cell_height"
+    android:layout_weight="1"
+    android:foreground="?attr/selectableItemBackgroundBorderless">
+
+  <TextView
+      android:id="@+id/text_calendar_day"
+      android:layout_width="@dimen/calendar_day_circle"
+      android:layout_height="@dimen/calendar_day_circle"
+      android:layout_gravity="center"
+      android:gravity="center"
+      android:importantForAccessibility="no"
+      android:maxLines="1"
+      android:textAppearance="@style/TextAppearance.DigitalDiary.Discover.CalendarDay"
+      tools:background="@drawable/bg_calendar_entry_day"
+      tools:text="20" />
+
+  <View
+      android:id="@+id/dot_calendar_day"
+      android:layout_width="5dp"
+      android:layout_height="5dp"
+      android:layout_gravity="bottom|center_horizontal"
+      android:layout_marginBottom="1dp"
+      android:background="@drawable/bg_calendar_dot"
+      android:importantForAccessibility="no"
+      android:visibility="invisible"
+      tools:visibility="visible" />
+</FrameLayout>

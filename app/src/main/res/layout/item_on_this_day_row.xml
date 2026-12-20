@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One entry of the "On this day" card: "2 years ago" and the title. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:orientation="horizontal"
+    android:paddingVertical="4dp">
+
+  <TextView
+      android:id="@+id/text_on_this_day_when"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:textAppearance="?attr/textAppearanceLabelLarge"
+      android:textColor="?attr/colorOnTertiaryContainer"
+      android:textStyle="bold"
+      tools:text="1 year ago" />
+
+  <TextView
+      android:id="@+id/text_on_this_day_entry"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="12dp"
+      android:layout_weight="1"
+      android:ellipsize="end"
+      android:maxLines="2"
+      android:textAppearance="?attr/textAppearanceBodyLarge"
+      android:textColor="?attr/colorOnTertiaryContainer"
+      tools:text="Trip to the hills" />
+</LinearLayout>

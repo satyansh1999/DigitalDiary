@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One mood row of the statistics screen: label, proportion bar, count. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="40dp"
+    android:orientation="horizontal">
+
+  <TextView
+      android:id="@+id/text_mood_label"
+      android:layout_width="72dp"
+      android:layout_height="wrap_content"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      tools:text="Great" />
+
+  <com.google.android.material.progressindicator.LinearProgressIndicator
+      android:id="@+id/progress_mood"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginHorizontal="12dp"
+      android:layout_weight="1"
+      android:importantForAccessibility="no"
+      android:max="100"
+      app:trackCornerRadius="4dp"
+      app:trackThickness="8dp"
+      tools:progress="40" />
+
+  <TextView
+      android:id="@+id/text_mood_count"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:minWidth="32dp"
+      android:gravity="end"
+      android:textAppearance="?attr/textAppearanceLabelLarge"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      tools:text="12" />
+</LinearLayout>

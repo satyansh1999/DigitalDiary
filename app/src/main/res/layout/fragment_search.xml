@@ -1,14 +1,142 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder for SearchFragment; replaced by WP-C (Discover). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Search screen (SearchFragment): search field, filter chips, result count, results
+  (item_search_result.xml) and the idle / no-match states.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/layout_search"
+      style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginHorizontal="@dimen/screen_padding"
+      android:layout_marginTop="8dp"
+      android:hint="@string/search_hint"
+      app:endIconMode="clear_text"
+      app:hintEnabled="false"
+      app:startIconDrawable="@drawable/ic_search"
+      app:startIconContentDescription="@null">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/edit_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/search_hint"
+        android:imeOptions="actionSearch|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLength="200"
+        android:maxLines="1" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <HorizontalScrollView
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:clipToPadding="false"
+      android:paddingHorizontal="@dimen/screen_padding"
+      android:scrollbars="none">
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chips_search_filters"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:singleLine="true">
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_favourites"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/search_filter_favourites" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_mood"
+          style="@style/Widget.DigitalDiary.Discover.MenuChip"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/search_filter_mood" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_year"
+          style="@style/Widget.DigitalDiary.Discover.MenuChip"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/search_filter_year" />
+    </com.google.android.material.chip.ChipGroup>
+  </HorizontalScrollView>
 
   <TextView
-      android:id="@+id/text_search_placeholder"
-      android:layout_width="wrap_content"
+      android:id="@+id/text_result_count"
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_gravity="center"
-      android:text="@string/title_search"
-      android:textAppearance="?attr/textAppearanceBodyLarge" />
-</FrameLayout>
+      android:layout_marginHorizontal="@dimen/screen_padding"
+      android:layout_marginTop="4dp"
+      android:accessibilityLiveRegion="polite"
+      android:textAppearance="?attr/textAppearanceLabelLarge"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      android:visibility="gone"
+      tools:text="12 results"
+      tools:visibility="visible" />
+
+  <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/list_results"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/screen_padding"
+        android:paddingTop="4dp"
+        android:paddingEnd="@dimen/screen_padding"
+        android:paddingBottom="@dimen/screen_padding"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        tools:listitem="@layout/item_search_result" />
+
+    <LinearLayout
+        android:id="@+id/empty_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="32dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+      <ImageView
+          android:layout_width="@dimen/empty_state_icon_size"
+          android:layout_height="@dimen/empty_state_icon_size"
+          android:importantForAccessibility="no"
+          app:srcCompat="@drawable/ic_search"
+          app:tint="?attr/colorPrimary" />
+
+      <TextView
+          android:id="@+id/text_empty_search_title"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="16dp"
+          android:gravity="center"
+          android:textAppearance="?attr/textAppearanceTitleLarge"
+          tools:text="@string/search_prompt_title" />
+
+      <TextView
+          android:id="@+id/text_empty_search_hint"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="8dp"
+          android:gravity="center"
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="@string/search_prompt_hint" />
+    </LinearLayout>
+  </FrameLayout>
+</LinearLayout>
