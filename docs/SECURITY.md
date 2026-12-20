@@ -18,6 +18,7 @@ Digital Diary is an offline, single-user app. The aim is to keep diary entries p
 | A backup file leaks (cloud drive, shared Downloads folder, email) | Backups are encrypted with a separate backup password: AES-256-GCM, PBKDF2 at 600,000 iterations (section 5). | Security depends on the password. Only 8 characters are required; the UI recommends 12 or more. |
 | Android cloud backup, device-to-device transfer, `adb backup` | `allowBackup="false"`; `data_extraction_rules.xml` and `backup_descriptor.xml` exclude every domain. | — |
 | Another app reads the diary | App-private storage only. No storage permissions; files are exchanged only through the Storage Access Framework picker the user drives. | — |
+| Dictation leaks what is said | On-device recogniser only (`createOnDeviceSpeechRecognizer`), no cloud fallback and no `INTERNET` permission; no audio stored; recognised text never logged. `RECORD_AUDIO` is asked for only when the mic is first tapped. | The speech recogniser is a system component; the app trusts it like the keyboard. |
 
 **Out of scope (not protected):**
 

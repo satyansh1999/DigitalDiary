@@ -21,11 +21,12 @@ A private diary app for Android, written in Java. Entries are grouped by month a
 - **Month screen.** The month's entries, oldest first. Each card shows the day and weekday, the Title ("Untitled" if empty) and the first lines of the text. An entry dated outside the month shows its full date. **New entry** (or **Write first entry** on an empty month) opens the editor. Swipe an entry left or right, or long-press it and pick Delete, to delete it with **Undo**. The toolbar menu has Change month and Delete month.
 - **Reading an entry.** Tap an entry to see its full date, Title and text (both can be selected and copied). The toolbar has Edit and, in the overflow menu, Delete.
 - **Writing an entry.** The editor has a date button (opens a calendar), a Title field and the text, with Save (✓) in the toolbar. A new entry starts on today's date if today is in that month, otherwise on the 1st. Leaving with unsaved changes asks "Discard changes?". A new entry with no Title and no text is not saved.
+- **Dictation (Android 13+).** Tap the microphone button next to the date to dictate instead of typing, and tap it again to stop. Your phone's own on-device speech recogniser does the work, so it works offline and audio never leaves the phone and is never stored. Live text appears above the entry, and each finished phrase goes in at the cursor of the Title or text, with spacing and capitals handled for you. Nothing is saved until you tap Save. The first time, the app asks for the **microphone permission**; if you have turned it off for good, it offers to open the app's settings page. If the offline speech pack for your phone's language isn't installed, the app says so and offers to download it. The button is hidden on Android 12 and older and on phones without an on-device recogniser.
 
 **Settings** (gear icon on the home screen)
 - **Security:** Change PIN, Change security question.
 - **Backup:** Export backup, Import backup (see below).
-- **Appearance:** Theme: System default, Light or Dark.
+- **Appearance:** Theme: System default, Light or Dark. **Colour theme:** a sheet with a preview of each palette: Indigo (default), Wallpaper (your wallpaper's colours, Android 12+), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine and Dracula. Every palette has a light and a dark version and works with any Theme setting. The lock screen stays black whatever you choose.
 - **Data:** Delete all data. Asks for your PIN, then shows how many months and entries will be deleted, with an **Export first** button.
 - **About:** app name and version.
 
@@ -34,7 +35,7 @@ A private diary app for Android, written in Java. Entries are grouped by month a
 - **Import backup** opens the system file picker. An encrypted backup asks for its password ("Wrong password." keeps the prompt open). Import only adds months and entries you do not have yet and never changes existing ones; the result reads "Imported: N added, M already present".
 - Unencrypted backups made by older versions of the app (`diary.csv`) can still be imported, after a confirmation that they are not encrypted.
 
-The app's manifest requests no permissions: no internet access, no storage access, no accounts or sync. Android cloud backup and device-to-device transfer are turned off, so use **Export backup** to move your diary to another phone.
+The app's only permission is the microphone (`RECORD_AUDIO`), used for dictation and asked for the first time you tap the mic. It has no internet access, no storage access, and no accounts or sync. Android cloud backup and device-to-device transfer are turned off, so use **Export backup** to move your diary to another phone.
 
 ## Requirements
 
@@ -116,13 +117,15 @@ DigitalDiary/
     ├── build.gradle            SDK levels, version, dependencies, SECURE_WINDOWS / -PallowScreenshots
     └── src/
         ├── main/
-        │   ├── AndroidManifest.xml     3 activities, no permissions, Android backup off
+        │   ├── AndroidManifest.xml     3 activities, RECORD_AUDIO only, Android backup off
         │   ├── java/io/github/satyanshs/digitaldiary/
         │   │   ├── DiaryApplication, MainActivity          App start-up; single host Activity
         │   │   ├── MonthFragment, MonthPickerSheet         Home (months) and the month bottom sheet
         │   │   ├── DayFragment, DayViewFragment,           Entries of a month, entry view, editor
         │   │   │   DayEditFragment
-        │   │   ├── SettingsFragment, ThemePrefs            Settings screen and the Theme setting
+        │   │   ├── SettingsFragment, ThemePrefs            Settings screen, Theme and Colour theme settings
+│   │   ├── ColourTheme, ColourThemeSheet, ...      Colour palettes and their picker
+│   │   ├── DictationController, DictationText      On-device dictation in the editor
         │   │   ├── NavHelper, Dialogs, DateLabels          UI helpers
         │   │   ├── AppViewModel, DiaryRepository,          Data layer (Room)
         │   │   │   DiaryRoomDatabase, DiaryEntryDAO,
@@ -137,7 +140,7 @@ DigitalDiary/
         │   │   └── SecureWindows, SecureBottomSheet, ...   FLAG_SECURE helpers
         │   └── res/                    Layouts, menus, nav graph, themes (values, values-night,
         │                               values-v23, values-v27), strings, settings.xml
-        ├── test/                       JVM unit tests (11 test classes, plus FakeClock and InMemoryKeyValueStore)
+        ├── test/                       JVM unit tests (13 test classes, plus FakeClock and InMemoryKeyValueStore)
         └── androidTest/                Instrumented tests (DayFragmentTest, SecurityCryptoDeviceTest)
 ```
 
@@ -159,6 +162,12 @@ Every class is listed with its role in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.
 - **Release builds are not signed** (no signing configuration) and not minified.
 
 ## Changelog
+
+### v4.0 (versionCode 4): colour themes and dictation
+
+- **Colour themes.** Settings > Colour theme picks one of eight palettes: Indigo (the v3.0 look), Wallpaper (Material dynamic colour, Android 12+), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine and Dracula, each in light and dark, with text contrast checked against WCAG AA. The picker is a bottom sheet with a preview of each palette, and a choice applies at once. The stealth lock screen is unaffected.
+- **Dictation.** A microphone button in the entry editor dictates into the Title or text with Android's on-device speech recogniser in a continuous session (Android 13+). No cloud recognition, no stored audio, and recognised text is never logged. Adds the `RECORD_AUDIO` permission, the app's first. Design and deviations: [docs/plans/speech-to-text.md](docs/plans/speech-to-text.md).
+- The forgot-PIN gesture is hinted after the second wrong PIN in a row and on lockout.
 
 ### v3.0 (versionCode 3): new app ID, redesign, user PIN and encrypted backups
 
