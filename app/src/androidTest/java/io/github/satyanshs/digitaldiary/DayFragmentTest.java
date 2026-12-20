@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentFactory;
 import androidx.fragment.app.testing.FragmentScenario;
+import androidx.lifecycle.ViewModelStore;
 import androidx.navigation.NavDestination;
 import androidx.navigation.Navigation;
 import androidx.navigation.testing.TestNavHostController;
@@ -30,7 +31,8 @@ import java.util.UUID;
  * Run with {@code ./gradlew connectedDebugAndroidTest}.
  *
  * <p>The fragment gets a {@link TestNavHostController} as soon as its view exists (before
- * {@code onViewCreated}, which already uses the NavController), positioned on
+ * {@code onViewCreated}, which already uses the NavController and its back-stack
+ * SavedStateHandle, hence the ViewModelStore), positioned on
  * {@code dayFragment} so that {@link NavHelper#navigate} finds {@code addEntryAction}. The
  * folder id is random, so the month is simply empty; the test only reads the database.
  */
@@ -52,6 +54,8 @@ public class DayFragmentTest {
             if (fragment instanceof DayFragment) {
               fragment.getViewLifecycleOwnerLiveData().observeForever(owner -> {
                 if (owner != null) {
+                  // Back-stack SavedStateHandles (NavHelper.showMessages) need a ViewModelStore.
+                  navController.setViewModelStore(new ViewModelStore());
                   navController.setGraph(R.navigation.nav_graph);
                   navController.setCurrentDestination(R.id.dayFragment, args);
                   Navigation.setViewNavController(fragment.requireView(), navController);
