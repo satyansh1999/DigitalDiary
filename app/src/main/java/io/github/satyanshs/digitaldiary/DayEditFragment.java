@@ -121,14 +121,12 @@ import java.util.UUID;
  * </ul>
  */
 public class DayEditFragment extends Fragment {
-  // TODO(v5 WP-A): use DiaryEntry.MAX_TITLE_LENGTH / DiaryEntry.MAX_TEXT_LENGTH once WP-A adds
-  //  them (same values); import enforces the same limits.
-  /** Longest title, in chars (B5). */
+  /** Longest title, in chars (B5); the same limit import enforces. */
   @VisibleForTesting
-  static final int MAX_TITLE_LENGTH = 500;
-  /** Longest body, in chars (B5). */
+  static final int MAX_TITLE_LENGTH = DiaryEntry.MAX_TITLE_LENGTH;
+  /** Longest body, in chars (B5); the same limit import enforces. */
   @VisibleForTesting
-  static final int MAX_TEXT_LENGTH = 200_000;
+  static final int MAX_TEXT_LENGTH = DiaryEntry.MAX_TEXT_LENGTH;
   /** The word count shows the characters left once fewer than this many remain. */
   private static final int CHARS_LEFT_WARNING = 2_000;
 
