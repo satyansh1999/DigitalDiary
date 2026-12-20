@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Setup steps 2 and 3: choose / confirm the PIN on a visible keypad. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="24dp">
+
+  <include
+      android:id="@+id/setup_pin_entry"
+      layout="@layout/view_pin_pad_entry" />
+</FrameLayout>

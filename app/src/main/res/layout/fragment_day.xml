@@ -1,56 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Month screen (DayFragment): the month's entries, empty state and the "New entry" FAB. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/fragment_day_background">
+    android:layout_height="match_parent">
 
-  <TextView
-      android:id="@+id/txt_grp"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:text="@string/title_label"
-      android:paddingTop="10dp"
-      android:paddingHorizontal="10dp"
-      android:textStyle="bold"
-      android:textSize="25sp"
-      android:textColor="@color/fragment_day_text"
-      android:layout_marginHorizontal="10dp"
-      app:layout_constraintStart_toStartOf="parent"
-      app:layout_constraintTop_toTopOf="parent" />
-
+  <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/list_entries"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:clipToPadding="false"
+      android:paddingStart="@dimen/screen_padding"
+      android:paddingTop="@dimen/list_spacing"
+      android:paddingEnd="@dimen/screen_padding"
+      android:paddingBottom="@dimen/list_bottom_padding_for_fab"
+      app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+      tools:listitem="@layout/item_entry" />
 
   <LinearLayout
+      android:id="@+id/empty_entries"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      app:layout_constraintEnd_toEndOf="parent"
-      android:paddingTop="3dp"
-      android:paddingBottom="25dp"
-      app:layout_constraintStart_toStartOf="parent"
-      app:layout_constraintTop_toBottomOf="@+id/txt_grp">
+      android:layout_gravity="center"
+      android:gravity="center_horizontal"
+      android:orientation="vertical"
+      android:paddingHorizontal="32dp"
+      android:visibility="gone"
+      tools:visibility="visible">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerView"
-        android:layout_width="match_parent"
+    <ImageView
+        android:layout_width="@dimen/empty_state_icon_size"
+        android:layout_height="@dimen/empty_state_icon_size"
+        android:importantForAccessibility="no"
+        app:srcCompat="@drawable/ic_edit_note"
+        app:tint="?attr/colorPrimary" />
+
+    <TextView
+        android:id="@+id/text_empty_entries_title"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="2dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:layoutAnimation="@anim/layout_slide_in"/>
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
+        tools:text="No entries in March 2026" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/empty_entries_hint"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_write_first_entry"
+        style="@style/Widget.DigitalDiary.Button.Tonal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/empty_entries_action"
+        app:icon="@drawable/ic_edit" />
   </LinearLayout>
-  <com.google.android.material.floatingactionbutton.FloatingActionButton
-      android:id="@+id/btn_add_day"
+
+  <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+      android:id="@+id/fab_new_entry"
+      style="@style/Widget.DigitalDiary.ExtendedFab"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:layout_marginEnd="16dp"
-      android:layout_marginBottom="16dp"
-      android:clickable="true"
-      android:contentDescription="@string/add_entry"
-      android:focusable="true"
-      android:backgroundTint="@color/fragment_floating_action"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintEnd_toEndOf="parent"
-      app:srcCompat="@android:drawable/ic_input_add" />
-</androidx.constraintlayout.widget.ConstraintLayout>
+      android:layout_gravity="bottom|end"
+      android:layout_margin="@dimen/screen_padding"
+      android:text="@string/action_new_entry"
+      app:icon="@drawable/ic_add" />
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

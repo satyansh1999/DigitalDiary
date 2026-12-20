@@ -1,25 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  App themes. There is ONE main theme, Theme.DigitalDiary, for light and dark: the colour
+  resources it points at have light values in values/colors.xml and dark values in
+  values-night/colors.xml. The night mode (System / Light / Dark) is chosen in Settings and
+  applied by ThemePrefs (called from DiaryApplication).
+
+  Inheritance:
+    Base.Theme.DigitalDiary      colours, shapes, widget styles (this file)
+      Platform.Theme.DigitalDiary  system-bar colours; overridden in values-v23 / values-v27
+        Theme.DigitalDiary         the theme used by the manifest (MainActivity and new screens)
+
+  Theme.DigitalDiary has no action bar: MainActivity puts a MaterialToolbar in activity_main.xml
+  and wires it to the NavController (see MainActivity#onCreate).
+-->
 <resources xmlns:tools="http://schemas.android.com/tools">
-  <style name="Theme.DigitalDiary" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-    <item name="colorPrimary">@color/fragment_text</item>
-    <item name="colorPrimaryVariant">@color/fragment_text</item>
-    <item name="colorOnPrimary">@color/fragment_text</item>
 
-    <item name="colorSecondary">@color/fragment_text</item>
-    <item name="colorSecondaryVariant">@color/fragment_button</item>
-    <item name="colorOnSecondary">@color/fragment_text</item>
+  <style name="Base.Theme.DigitalDiary" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="colorPrimary">@color/md_theme_primary</item>
+    <item name="colorOnPrimary">@color/md_theme_on_primary</item>
+    <item name="colorPrimaryContainer">@color/md_theme_primary_container</item>
+    <item name="colorOnPrimaryContainer">@color/md_theme_on_primary_container</item>
+    <item name="colorPrimaryInverse">@color/md_theme_inverse_primary</item>
 
-    <item name="android:statusBarColor" tools:targetApi="l">?attr/colorPrimaryVariant</item>
+    <item name="colorSecondary">@color/md_theme_secondary</item>
+    <item name="colorOnSecondary">@color/md_theme_on_secondary</item>
+    <item name="colorSecondaryContainer">@color/md_theme_secondary_container</item>
+    <item name="colorOnSecondaryContainer">@color/md_theme_on_secondary_container</item>
 
-    <item name="android:headerBackground">@color/fragment_entry_text</item>
-    <item name="actionBarStyle">@style/MyActionBar</item>
+    <item name="colorTertiary">@color/md_theme_tertiary</item>
+    <item name="colorOnTertiary">@color/md_theme_on_tertiary</item>
+    <item name="colorTertiaryContainer">@color/md_theme_tertiary_container</item>
+    <item name="colorOnTertiaryContainer">@color/md_theme_on_tertiary_container</item>
+
+    <item name="colorError">@color/md_theme_error</item>
+    <item name="colorOnError">@color/md_theme_on_error</item>
+    <item name="colorErrorContainer">@color/md_theme_error_container</item>
+    <item name="colorOnErrorContainer">@color/md_theme_on_error_container</item>
+
+    <!-- Background and surface are the same colour. -->
+    <item name="android:colorBackground">@color/md_theme_surface</item>
+    <item name="colorOnBackground">@color/md_theme_on_surface</item>
+    <item name="colorSurface">@color/md_theme_surface</item>
+    <item name="colorOnSurface">@color/md_theme_on_surface</item>
+    <item name="colorSurfaceVariant">@color/md_theme_surface_variant</item>
+    <item name="colorOnSurfaceVariant">@color/md_theme_on_surface_variant</item>
+    <item name="colorOutline">@color/md_theme_outline</item>
+    <item name="colorOutlineVariant">@color/md_theme_outline_variant</item>
+    <item name="colorSurfaceContainerLowest">@color/md_theme_surface_container_lowest</item>
+    <item name="colorSurfaceContainerLow">@color/md_theme_surface_container_low</item>
+    <item name="colorSurfaceContainer">@color/md_theme_surface_container</item>
+    <item name="colorSurfaceContainerHigh">@color/md_theme_surface_container_high</item>
+    <item name="colorSurfaceContainerHighest">@color/md_theme_surface_container_highest</item>
+    <item name="colorSurfaceInverse">@color/md_theme_inverse_surface</item>
+    <item name="colorOnSurfaceInverse">@color/md_theme_inverse_on_surface</item>
+
+    <item name="android:windowBackground">@color/md_theme_surface</item>
+    <!-- AppCompat accent (Settings category titles, radio buttons, switches): primary, so the
+         red-ish secondary stays reserved for the FABs and destructive actions stay distinct. -->
+    <item name="colorAccent">@color/md_theme_primary</item>
+
+    <!-- Progress indicators: indigo track (Material 3's default track is colorSecondaryContainer,
+         the brick palette, which looks like an error bar, especially in dark mode). -->
+    <item name="linearProgressIndicatorStyle">@style/Widget.DigitalDiary.LinearProgressIndicator</item>
+    <item name="circularProgressIndicatorStyle">@style/Widget.DigitalDiary.CircularProgressIndicator</item>
+
+    <!-- Dialogs and bottom sheets. -->
+    <item name="materialAlertDialogTheme">@style/ThemeOverlay.DigitalDiary.MaterialAlertDialog</item>
+    <item name="bottomSheetDialogTheme">@style/ThemeOverlay.DigitalDiary.BottomSheetDialog</item>
   </style>
 
-  <style name="MyActionBar" parent="@style/Widget.AppCompat.Light.ActionBar.Solid.Inverse">
-    <item name="background">@color/fragment_text</item>
+  <!-- API 21-22: the status bar icons are always white, so keep the bars dark. -->
+  <style name="Platform.Theme.DigitalDiary" parent="Base.Theme.DigitalDiary">
+    <item name="android:statusBarColor">@color/black</item>
+    <item name="android:navigationBarColor">@color/black</item>
   </style>
 
-  <style name="Theme.DigitalDiary.NoActionBar">
-    <item name="windowActionBar">false</item>
-    <item name="windowNoTitle">true</item>
+  <!-- The theme referenced by AndroidManifest.xml. Add new attributes to Base.Theme.DigitalDiary. -->
+  <style name="Theme.DigitalDiary" parent="Platform.Theme.DigitalDiary" />
+
+  <!--
+    Lock screen only (LockScreenActivity). Must stay pure black with no toolbar and no
+    light-coloured flash while it starts, in light and dark mode alike.
+  -->
+  <style name="Theme.DigitalDiary.Stealth" parent="Theme.Material3.Dark.NoActionBar">
+    <item name="android:windowBackground">@color/black</item>
+    <item name="android:colorBackground">@color/black</item>
+    <item name="android:statusBarColor">@color/black</item>
+    <item name="android:navigationBarColor">@color/black</item>
+  </style>
+
+  <!-- ===== Widget styles ===== -->
+
+  <!-- "New month" / "New entry" extended FABs: solid brick (secondary) colour. -->
+  <style name="Widget.DigitalDiary.ExtendedFab" parent="Widget.Material3.ExtendedFloatingActionButton.Icon.Primary">
+    <item name="backgroundTint">?attr/colorSecondary</item>
+    <item name="android:textColor">?attr/colorOnSecondary</item>
+    <item name="iconTint">?attr/colorOnSecondary</item>
+    <item name="rippleColor">?attr/colorOnSecondary</item>
+  </style>
+
+  <!-- Tonal buttons (editor date, "Write first entry"): indigo primary container, so they are
+       not mistaken for the red-ish destructive colours in dark mode. -->
+  <style name="Widget.DigitalDiary.Button.Tonal" parent="Widget.Material3.Button.TonalButton.Icon">
+    <item name="backgroundTint">?attr/colorPrimaryContainer</item>
+    <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
+    <item name="iconTint">?attr/colorOnPrimaryContainer</item>
+    <item name="rippleColor">?attr/colorOnPrimaryContainer</item>
+  </style>
+
+  <!-- Progress indicators (setup steps, "working" bars in sheets, backup progress dialog). -->
+  <style name="Widget.DigitalDiary.LinearProgressIndicator" parent="Widget.Material3.LinearProgressIndicator">
+    <item name="trackColor">?attr/colorPrimaryContainer</item>
+  </style>
+
+  <style name="Widget.DigitalDiary.CircularProgressIndicator" parent="Widget.Material3.CircularProgressIndicator">
+    <item name="trackColor">?attr/colorPrimaryContainer</item>
+  </style>
+
+  <!-- Rows of the month and entry lists. -->
+  <style name="Widget.DigitalDiary.ListCard" parent="Widget.Material3.CardView.Filled">
+    <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+    <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Large</item>
+  </style>
+
+  <!-- One of the twelve checkable month buttons in the month sheet. -->
+  <style name="Widget.DigitalDiary.MonthButton" parent="Widget.Material3.Button.OutlinedButton">
+    <item name="backgroundTint">@color/month_button_background</item>
+    <item name="android:textColor">@color/month_button_text</item>
+    <item name="strokeColor">@color/month_button_stroke</item>
+    <item name="android:checkable">true</item>
+    <item name="android:paddingLeft">4dp</item>
+    <item name="android:paddingRight">4dp</item>
+    <item name="android:minHeight">48dp</item>
+  </style>
+
+  <!-- Borderless text fields of the entry editor. -->
+  <style name="Widget.DigitalDiary.EditorField" parent="Widget.AppCompat.EditText">
+    <item name="android:background">@null</item>
+    <item name="android:paddingLeft">@dimen/screen_padding</item>
+    <item name="android:paddingRight">@dimen/screen_padding</item>
+    <item name="android:textColor">?attr/colorOnSurface</item>
+    <item name="android:textColorHint">?attr/colorOnSurfaceVariant</item>
+  </style>
+
+  <!-- ===== Theme overlays ===== -->
+
+  <style name="ThemeOverlay.DigitalDiary.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog" />
+
+  <!-- Confirmation dialogs for irreversible actions: the positive button is red (colorError). -->
+  <style name="ThemeOverlay.DigitalDiary.MaterialAlertDialog.Destructive">
+    <item name="buttonBarPositiveButtonStyle">@style/Widget.DigitalDiary.DestructiveDialogButton</item>
+  </style>
+
+  <style name="Widget.DigitalDiary.DestructiveDialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+    <item name="android:textColor">?attr/colorError</item>
+    <item name="rippleColor">?attr/colorError</item>
+  </style>
+
+  <!--
+    Bottom sheets draw behind the navigation bar (no differently coloured strip below the sheet)
+    and resize above the keyboard (the month sheet's year field).
+  -->
+  <style name="ThemeOverlay.DigitalDiary.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+    <item name="enableEdgeToEdge">true</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowSoftInputMode">adjustResize</item>
   </style>
 </resources>

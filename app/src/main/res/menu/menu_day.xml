@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toolbar overflow of the month screen (DayFragment). -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+  <item
+      android:id="@+id/action_change_month"
+      android:title="@string/action_change_month"
+      app:showAsAction="never" />
+  <item
+      android:id="@+id/action_delete_month"
+      android:title="@string/action_delete_month"
+      app:showAsAction="never" />
+</menu>

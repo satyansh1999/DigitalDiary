@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SecurityQuestionSheet. EDIT: question form. RECOVER ("forgot PIN"): the stored question and
+     an answer field, then a new PIN twice on the keypad. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="24dp"
+      android:paddingTop="24dp"
+      android:paddingBottom="8dp">
+
+    <!-- Question part (hidden while the new PIN is entered). -->
+    <LinearLayout
+        android:id="@+id/sq_question_part"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/sq_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:textAppearance="?attr/textAppearanceHeadlineSmall"
+          android:textColor="?attr/colorOnSurface"
+          tools:text="Forgot your PIN?" />
+
+      <TextView
+          android:id="@+id/sq_body"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="8dp"
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="Answer your security question to set a new PIN." />
+
+      <!-- RECOVER -->
+      <TextView
+          android:id="@+id/sq_question_text"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="16dp"
+          android:textAppearance="?attr/textAppearanceTitleMedium"
+          android:textColor="?attr/colorOnSurface"
+          tools:text="What was the name of your first pet?" />
+
+      <com.google.android.material.textfield.TextInputLayout
+          android:id="@+id/sq_answer_layout"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="12dp"
+          android:hint="@string/security_question_answer_label">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/sq_answer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="textVisiblePassword|textNoSuggestions"
+            android:maxLength="200"
+            android:saveEnabled="false" />
+      </com.google.android.material.textfield.TextInputLayout>
+
+      <!-- EDIT -->
+      <include
+          android:id="@+id/sq_form"
+          layout="@layout/sheet_security_question_form"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="16dp" />
+    </LinearLayout>
+
+    <!-- New PIN part (RECOVER, after a correct answer). -->
+    <include
+        android:id="@+id/sq_pin_entry"
+        layout="@layout/view_pin_pad_entry"
+        android:visibility="gone" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/sq_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:indeterminate="true"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal">
+
+      <Button
+          android:id="@+id/sq_cancel"
+          style="@style/Widget.Material3.Button.TextButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/security_action_cancel" />
+
+      <Button
+          android:id="@+id/sq_primary"
+          style="@style/Widget.Material3.Button"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="8dp"
+          tools:text="@string/security_recover_check" />
+    </LinearLayout>
+  </LinearLayout>
+</androidx.core.widget.NestedScrollView>

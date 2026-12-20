@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Smaller keys in landscape so the PIN sheets fit the screen height without scrolling. -->
+  <dimen name="pin_pad_key_size">56dp</dimen>
+</resources>

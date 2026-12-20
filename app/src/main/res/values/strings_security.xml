@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the PIN lock, first-run setup, PIN/security-question sheets and encrypted
+     backups. Owned by the security/backup code; keep them here rather than in strings.xml. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- Lock screen -->
+  <string name="security_welcome_back">Welcome back</string>
+  <string name="security_incorrect_pin">Incorrect PIN</string>
+  <!-- Hints shown after repeated wrong PINs and on lockout: the hidden "forgot PIN" gesture.
+       Keep them short: Android 12+ cuts text toasts to two lines. -->
+  <string name="security_incorrect_pin_hint">Incorrect PIN. Forgot it? Hold the middle of the screen for 2 seconds.</string>
+  <!-- %1$s is a duration such as "5 min" -->
+  <string name="security_too_many_attempts_hint">Try again in %1$s. Forgot your PIN? Hold the middle for 2 seconds.</string>
+  <string name="security_lock_screen_description">PIN entry</string>
+  <plurals name="security_duration_seconds">
+    <item quantity="one">%d second</item>
+    <item quantity="other">%d seconds</item>
+  </plurals>
+  <plurals name="security_duration_minutes">
+    <item quantity="one">%d min</item>
+    <item quantity="other">%d min</item>
+  </plurals>
+  <plurals name="security_duration_hours">
+    <item quantity="one">%d hour</item>
+    <item quantity="other">%d hours</item>
+  </plurals>
+
+  <!-- PIN pad (accessibility labels) -->
+  <string name="security_pad_check">Enter</string>
+  <string name="security_pad_backspace">Delete last digit</string>
+
+  <!-- Common actions -->
+  <string name="security_action_next">Next</string>
+  <string name="security_action_back">Back</string>
+  <string name="security_action_skip">Skip</string>
+  <string name="security_action_continue">Continue</string>
+  <string name="security_action_cancel">Cancel</string>
+  <string name="security_action_save">Save</string>
+  <string name="security_action_open_diary">Open my diary</string>
+
+  <!-- First-run setup -->
+  <string name="security_setup_welcome_title">Welcome to Digital Diary</string>
+  <string name="security_setup_welcome_body">Your diary is protected by a PIN. To keep it private, the lock screen is completely black. There are no buttons to see: just six invisible tap zones and a strip down the middle.</string>
+  <string name="security_setup_welcome_caption">Tap the zones for your digits (1 to 6), then tap the middle strip to unlock.</string>
+  <string name="security_setup_diagram_description">Diagram of the lock screen: digits 1 and 2 at the top corners, 3 and 4 at the middle of the left and right edges, 5 and 6 at the bottom corners, and the enter strip down the middle.</string>
+  <string name="security_setup_choose_title">Choose a PIN</string>
+  <string name="security_setup_choose_rules">Use 5 to 12 digits from 1 to 6. Avoid simple patterns like 11111 or 12345.</string>
+  <string name="security_setup_confirm_title">Confirm your PIN</string>
+  <string name="security_setup_confirm_body">Enter the same PIN again.</string>
+  <string name="security_setup_practice_title">Practise on the black screen</string>
+  <string name="security_setup_practice_body">This is the lock screen with its zones outlined. Enter your PIN, then tap the middle strip.</string>
+  <string name="security_setup_practice_success">That\'s it! That would unlock your diary.</string>
+  <string name="security_setup_practice_wrong">That didn\'t match your PIN. Try again.</string>
+  <string name="security_setup_question_title">Set a security question</string>
+  <string name="security_setup_question_body">If you ever forget your PIN, answering this question lets you set a new one.</string>
+  <string name="security_setup_done_title">You\'re all set</string>
+  <string name="security_setup_done_body">Next time, enter your PIN on the black screen. Forgot it? Hold the middle strip for 2 seconds.</string>
+
+  <!-- PIN rules / errors -->
+  <string name="security_pin_too_short">Use at least 5 digits.</string>
+  <string name="security_pin_too_long">Use at most 12 digits.</string>
+  <string name="security_pin_invalid_digit">Use only the digits 1 to 6.</string>
+  <string name="security_pin_all_same">Don\'t use the same digit every time.</string>
+  <string name="security_pin_sequence">Avoid runs like 12345 or 65432.</string>
+  <string name="security_pin_mismatch">The PINs don\'t match. Start again.</string>
+  <string name="security_save_failed">Couldn\'t save. Please try again.</string>
+  <!-- %1$s is a duration such as "5 min" -->
+  <string name="security_pin_locked_inline">Too many attempts. Try again in %1$s.</string>
+
+  <!-- Security question form -->
+  <string name="security_question_label">Security question</string>
+  <string name="security_question_custom_option">Write my own question…</string>
+  <string name="security_question_custom_label">Your question</string>
+  <string name="security_question_answer_label">Answer</string>
+  <string name="security_question_answer_helper">Answers ignore case, spaces and punctuation.</string>
+  <string name="security_question_error_choose">Choose a question.</string>
+  <string name="security_question_error_custom">Write a question.</string>
+  <string name="security_question_error_answer">Use at least 3 letters or digits.</string>
+  <string name="security_question_warning">If you forget both your PIN and this answer, there is no way to open your diary.</string>
+
+  <!-- Change PIN / confirm PIN / change question sheets -->
+  <string name="security_enter_current_pin">Enter your current PIN</string>
+  <string name="security_enter_new_pin">Enter a new PIN</string>
+  <string name="security_confirm_new_pin">Enter the new PIN again</string>
+  <string name="security_pin_changed">PIN changed</string>
+  <string name="security_verify_pin_title">Enter your PIN</string>
+  <string name="security_change_question_title">Change security question</string>
+  <string name="security_question_saved">Security question updated</string>
+
+  <!-- Forgot PIN (hold the middle strip on the lock screen) -->
+  <string name="security_recover_title">Forgot your PIN?</string>
+  <string name="security_recover_body">Answer your security question to set a new PIN.</string>
+  <string name="security_recover_check">Check answer</string>
+  <string name="security_recover_wrong">That answer doesn\'t match.</string>
+  <!-- %1$s is a duration such as "4 hours" -->
+  <string name="security_recover_locked">Too many wrong answers. Try again in %1$s.</string>
+  <string name="security_recover_no_question">No security question is set up, so the PIN can\'t be reset.</string>
+  <string name="security_recover_expired">That took too long. Please answer the question again.</string>
+  <string name="security_recover_done">PIN reset</string>
+
+  <!-- Backup export / import -->
+  <string name="backup_export_title">Encrypt your backup</string>
+  <string name="backup_export_body">Choose a password for this backup. You\'ll need it to restore the backup on this or another phone.</string>
+  <string name="backup_password_label">Backup password</string>
+  <string name="backup_password_confirm_label">Confirm password</string>
+  <string name="backup_password_cant_recover">This password can\'t be recovered. Without it, the backup can\'t be opened.</string>
+  <string name="backup_password_too_short">Use at least 8 characters.</string>
+  <string name="backup_password_weak_short">Tip: 12 or more characters are much stronger.</string>
+  <string name="backup_password_weak_letters">Tip: add digits or symbols to make it stronger.</string>
+  <string name="backup_password_mismatch">The passwords don\'t match.</string>
+  <string name="backup_export_choose_location">Choose where to save</string>
+  <string name="backup_import_title">Encrypted backup</string>
+  <string name="backup_import_body">Enter the password that was used when this backup was made.</string>
+  <string name="backup_import_action">Import</string>
+  <string name="backup_wrong_password">Wrong password.</string>
+  <string name="backup_progress_export">Encrypting and saving your backup…</string>
+  <string name="backup_progress_read">Reading the backup…</string>
+  <string name="backup_progress_import">Importing…</string>
+  <string name="backup_plain_title">Unencrypted older backup</string>
+  <plurals name="backup_plain_message">
+    <item quantity="one">This backup from an older version of Digital Diary is not encrypted (%d entry). Import it?</item>
+    <item quantity="other">This backup from an older version of Digital Diary is not encrypted (%d entries). Import it?</item>
+  </plurals>
+  <plurals name="backup_export_done">
+    <item quantity="one">Backup saved (%d item)</item>
+    <item quantity="other">Backup saved (%d items)</item>
+  </plurals>
+  <!-- %1$d rows added, %2$d rows skipped because they already exist. Two counts in one
+       sentence, so it is not a plural. -->
+  <string name="backup_import_done" tools:ignore="PluralsCandidate">Imported: %1$d added, %2$d already present</string>
+  <string name="backup_error_not_backup">This file isn\'t a Digital Diary backup. Nothing was imported.</string>
+  <string name="backup_error_damaged">This backup is damaged and can\'t be opened. Nothing was imported.</string>
+  <string name="backup_error_newer">This backup was made by a newer version of Digital Diary. Update the app to import it.</string>
+  <string name="backup_error_too_large">This file is too large to be a Digital Diary backup. Nothing was imported.</string>
+  <string name="backup_error_read">Couldn\'t read the file. Nothing was imported.</string>
+  <string name="backup_error_write">Couldn\'t save the backup. Please try again.</string>
+  <string name="backup_error_verify">The saved backup couldn\'t be verified, so it was removed. Please try again.</string>
+  <string name="backup_error_import">Import failed. Nothing was imported.</string>
+  <string name="backup_error_no_picker">No app is available to choose a file.</string>
+  <string name="backup_error_interrupted">The backup was interrupted. Please try again.</string>
+  <string name="backup_busy">A backup is already in progress.</string>
+</resources>

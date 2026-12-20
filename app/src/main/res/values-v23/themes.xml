@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- API 23+: the status bar matches the toolbar surface; dark icons in light mode. -->
+  <style name="Platform.Theme.DigitalDiary" parent="Base.Theme.DigitalDiary">
+    <item name="android:statusBarColor">?attr/colorSurface</item>
+    <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+    <item name="android:navigationBarColor">@color/black</item>
+  </style>
+</resources>

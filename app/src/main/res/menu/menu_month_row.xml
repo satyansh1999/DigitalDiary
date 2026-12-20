@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popup menu of one month row (MonthFragment: the ⋮ button or a long press). -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+  <item
+      android:id="@+id/action_change_month"
+      android:title="@string/action_change_month" />
+  <item
+      android:id="@+id/action_delete_month"
+      android:title="@string/action_delete_month" />
+</menu>

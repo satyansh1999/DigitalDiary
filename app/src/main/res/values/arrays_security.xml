@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Preset security questions offered during setup and "Change security question".
+       The chosen question's text is stored, not its index, so this list can be edited freely.
+       "Write my own question…" (security_question_custom_option) is appended in code. -->
+  <string-array name="security_preset_questions">
+    <item>What was the name of your first pet?</item>
+    <item>What is the name of the street you grew up on?</item>
+    <item>What was the name of your first school?</item>
+    <item>What is the first name of your oldest cousin?</item>
+    <item>In which town or city did your parents meet?</item>
+    <item>What was your childhood nickname?</item>
+  </string-array>
+</resources>
