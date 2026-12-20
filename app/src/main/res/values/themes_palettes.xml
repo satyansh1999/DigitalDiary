@@ -16,7 +16,7 @@
 <resources>
   <!-- Nord by Arctic Ice Studio, nordtheme.com, MIT. Light = Snow Storm surfaces, dark = Polar Night. -->
   <style name="ThemeOverlay.DigitalDiary.Palette.Nord" parent="">
-    <item name="colorPrimary">#47668A</item>
+    <item name="colorPrimary">#476489</item>
     <item name="colorOnPrimary">#FFFFFF</item>
     <item name="colorPrimaryContainer">#CDD7E4</item>
     <item name="colorOnPrimaryContainer">#304258</item>
@@ -29,7 +29,7 @@
     <item name="colorOnTertiary">#FFFFFF</item>
     <item name="colorTertiaryContainer">#E0DAE4</item>
     <item name="colorOnTertiaryContainer">#503F4D</item>
-    <item name="colorError">#A5434C</item>
+    <item name="colorError">#A3424B</item>
     <item name="colorOnError">#FFFFFF</item>
     <item name="colorErrorContainer">#E2D0D6</item>
     <item name="colorOnErrorContainer">#623236</item>
@@ -37,24 +37,24 @@
     <item name="colorOnBackground">#2E3440</item>
     <item name="colorSurface">#ECEFF4</item>
     <item name="colorOnSurface">#2E3440</item>
-    <item name="colorSurfaceVariant">#D9DCE2</item>
+    <item name="colorSurfaceVariant">#D5D9DE</item>
     <item name="colorOnSurfaceVariant">#4C566A</item>
-    <item name="colorOutline">#79808A</item>
+    <item name="colorOutline">#777D88</item>
     <item name="colorOutlineVariant">#C2C6CC</item>
     <item name="colorSurfaceContainerLowest">#F9FAFC</item>
-    <item name="colorSurfaceContainerLow">#E7EAF0</item>
-    <item name="colorSurfaceContainer">#E3E6EB</item>
-    <item name="colorSurfaceContainerHigh">#DEE1E6</item>
-    <item name="colorSurfaceContainerHighest">#D9DCE2</item>
+    <item name="colorSurfaceContainerLow">#E6E9EF</item>
+    <item name="colorSurfaceContainer">#E0E3E8</item>
+    <item name="colorSurfaceContainerHigh">#DBDEE4</item>
+    <item name="colorSurfaceContainerHighest">#D5D9DE</item>
     <item name="colorSurfaceDim">#D5D9DE</item>
     <item name="colorSurfaceBright">#F6F7FA</item>
     <item name="colorSurfaceInverse">#2E3440</item>
-    <item name="colorOnSurfaceInverse">#E7EAF0</item>
+    <item name="colorOnSurfaceInverse">#E6E9EF</item>
   </style>
 
   <!-- Solarized by Ethan Schoonover, ethanschoonover.com/solarized, MIT. Light = base3 background, dark = base03. -->
   <style name="ThemeOverlay.DigitalDiary.Palette.Solarized" parent="">
-    <item name="colorPrimary">#1E6DA5</item>
+    <item name="colorPrimary">#1D6AA0</item>
     <item name="colorOnPrimary">#FFFFFF</item>
     <item name="colorPrimaryContainer">#CEDEDF</item>
     <item name="colorOnPrimaryContainer">#13466A</item>
@@ -67,7 +67,7 @@
     <item name="colorOnTertiary">#FFFFFF</item>
     <item name="colorTertiaryContainer">#CFE3D2</item>
     <item name="colorOnTertiaryContainer">#144D49</item>
-    <item name="colorError">#C82522</item>
+    <item name="colorError">#C62421</item>
     <item name="colorOnError">#FFFFFF</item>
     <item name="colorErrorContainer">#F6CBBB</item>
     <item name="colorOnErrorContainer">#791B1A</item>
@@ -75,24 +75,24 @@
     <item name="colorOnBackground">#073642</item>
     <item name="colorSurface">#FDF6E3</item>
     <item name="colorOnSurface">#073642</item>
-    <item name="colorSurfaceVariant">#E4E3D3</item>
-    <item name="colorOnSurfaceVariant">#53676E</item>
-    <item name="colorOutline">#738882</item>
+    <item name="colorSurfaceVariant">#DFDFD0</item>
+    <item name="colorOnSurfaceVariant">#51666C</item>
+    <item name="colorOutline">#718781</item>
     <item name="colorOutlineVariant">#C7CCC0</item>
     <item name="colorSurfaceContainerLowest">#FEFCF7</item>
-    <item name="colorSurfaceContainerLow">#F7F1DF</item>
+    <item name="colorSurfaceContainerLow">#F6F0DE</item>
     <item name="colorSurfaceContainer">#EEE8D5</item>
-    <item name="colorSurfaceContainerHigh">#EBE8D7</item>
-    <item name="colorSurfaceContainerHighest">#E4E3D3</item>
+    <item name="colorSurfaceContainerHigh">#E7E5D5</item>
+    <item name="colorSurfaceContainerHighest">#DFDFD0</item>
     <item name="colorSurfaceDim">#DFDFD0</item>
     <item name="colorSurfaceBright">#FEFBF1</item>
     <item name="colorSurfaceInverse">#073642</item>
-    <item name="colorOnSurfaceInverse">#F7F1DF</item>
+    <item name="colorOnSurfaceInverse">#F6F0DE</item>
   </style>
 
   <!-- Gruvbox by Pavel Pertsev (morhetz), github.com/morhetz/gruvbox, MIT. Light = bg0 #FBF1C7 with faded accents, dark = bg0 #282828 with bright accents. -->
   <style name="ThemeOverlay.DigitalDiary.Palette.Gruvbox" parent="">
-    <item name="colorPrimary">#8C5B0F</item>
+    <item name="colorPrimary">#85570F</item>
     <item name="colorOnPrimary">#FFFFFF</item>
     <item name="colorPrimaryContainer">#ECD6A0</item>
     <item name="colorOnPrimaryContainer">#5B3B0A</item>
@@ -113,19 +113,19 @@
     <item name="colorOnBackground">#3C3836</item>
     <item name="colorSurface">#FBF1C7</item>
     <item name="colorOnSurface">#3C3836</item>
-    <item name="colorSurfaceVariant">#E8DEB8</item>
+    <item name="colorSurfaceVariant">#E0D0AA</item>
     <item name="colorOnSurfaceVariant">#504945</item>
-    <item name="colorOutline">#888065</item>
+    <item name="colorOutline">#847C62</item>
     <item name="colorOutlineVariant">#D1C8A7</item>
     <item name="colorSurfaceContainerLowest">#FEFBEE</item>
-    <item name="colorSurfaceContainerLow">#F6ECC3</item>
-    <item name="colorSurfaceContainer">#F1E8C0</item>
-    <item name="colorSurfaceContainerHigh">#EDE3BC</item>
-    <item name="colorSurfaceContainerHighest">#E8DEB8</item>
+    <item name="colorSurfaceContainerLow">#F7EDC4</item>
+    <item name="colorSurfaceContainer">#F2E5BC</item>
+    <item name="colorSurfaceContainerHigh">#EBDBB2</item>
+    <item name="colorSurfaceContainerHighest">#E0D0AA</item>
     <item name="colorSurfaceDim">#E4DBB6</item>
     <item name="colorSurfaceBright">#FDF8E3</item>
     <item name="colorSurfaceInverse">#3C3836</item>
-    <item name="colorOnSurfaceInverse">#F6ECC3</item>
+    <item name="colorOnSurfaceInverse">#F7EDC4</item>
   </style>
 
   <!-- Catppuccin, catppuccin.com, MIT. Light = Latte, dark = Mocha. -->
@@ -219,7 +219,7 @@
     <item name="colorOnTertiary">#FFFFFF</item>
     <item name="colorTertiaryContainer">#C8DBD8</item>
     <item name="colorOnTertiaryContainer">#023A52</item>
-    <item name="colorError">#C03728</item>
+    <item name="colorError">#BE3627</item>
     <item name="colorOnError">#FFFFFF</item>
     <item name="colorErrorContainer">#F4D1C1</item>
     <item name="colorOnErrorContainer">#702017</item>
@@ -227,18 +227,18 @@
     <item name="colorOnBackground">#1F1F1F</item>
     <item name="colorSurface">#FFFBEB</item>
     <item name="colorOnSurface">#1F1F1F</item>
-    <item name="colorSurfaceVariant">#E9E5D7</item>
-    <item name="colorOnSurfaceVariant">#6C664B</item>
-    <item name="colorOutline">#88867B</item>
+    <item name="colorSurfaceVariant">#E4E1D3</item>
+    <item name="colorOnSurfaceVariant">#696349</item>
+    <item name="colorOutline">#87847A</item>
     <item name="colorOutlineVariant">#CECBBE</item>
     <item name="colorSurfaceContainerLowest">#FFFEF9</item>
-    <item name="colorSurfaceContainerLow">#F9F5E6</item>
-    <item name="colorSurfaceContainer">#F4F0E1</item>
-    <item name="colorSurfaceContainerHigh">#EEEADC</item>
-    <item name="colorSurfaceContainerHighest">#E9E5D7</item>
+    <item name="colorSurfaceContainerLow">#F8F4E5</item>
+    <item name="colorSurfaceContainer">#F0EDDE</item>
+    <item name="colorSurfaceContainerHigh">#EBE7D9</item>
+    <item name="colorSurfaceContainerHighest">#E4E1D3</item>
     <item name="colorSurfaceDim">#E4E1D3</item>
     <item name="colorSurfaceBright">#FFFDF5</item>
     <item name="colorSurfaceInverse">#1F1F1F</item>
-    <item name="colorOnSurfaceInverse">#F9F5E6</item>
+    <item name="colorOnSurfaceInverse">#F8F4E5</item>
   </style>
 </resources>
