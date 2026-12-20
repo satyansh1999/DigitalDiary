@@ -1,6 +1,6 @@
 # Digital Diary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. It describes version 5.0 of the app. Build instructions are in the [README](../README.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
+This guide describes how the app is built so that it can be changed safely. It describes version 5.0 of the app. Build instructions are in [BUILDING.md](BUILDING.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
 
 All Java sources are in one package, `io.github.satyanshs.digitaldiary`, under [app/src/main/java/io/github/satyanshs/digitaldiary/](../app/src/main/java/io/github/satyanshs/digitaldiary/). Class names below refer to files in that folder.
 
@@ -8,6 +8,7 @@ Words: the database and the code say **folder** (a month row) and **entry** (a d
 
 ## Contents
 
+- [Project structure](#project-structure)
 - [Layers](#layers)
 - [Data model](#data-model)
 - [Database version and migrations](#database-version-and-migrations)
@@ -25,6 +26,65 @@ Words: the database and the code say **folder** (a month row) and **entry** (a d
 - [Tests](#tests)
 - [How to make common changes](#how-to-make-common-changes)
 - [Known quirks](#known-quirks)
+
+## Project structure
+
+```
+DigitalDiary/
+├── build.gradle                Plugin versions (AGP, Navigation Safe Args)
+├── settings.gradle             Repositories, includes :app
+├── gradle.properties           JVM args, android.useAndroidX
+├── gradle/wrapper/             Gradle wrapper (8.14.9)
+├── docs/
+│   ├── ARCHITECTURE.md         Developer guide
+│   ├── SECURITY.md             Threat model, PIN storage, lockout, .ddbackup format, protect features
+│   └── plans/                  Design notes (speech-to-text, v5)
+└── app/
+    ├── build.gradle            SDK levels, version, dependencies, R8 for release, SECURE_WINDOWS / -PallowScreenshots
+    ├── proguard-rules.pro      R8 keep rules; strips Log.v/d/i from release builds
+    ├── schemas/                Room schema JSON for each database version (1, 2)
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml     3 activities, 4 launcher aliases, RECORD_AUDIO only, Android backup off
+        │   ├── java/io/github/satyanshs/digitaldiary/
+        │   │   ├── DiaryApplication, MainActivity          App start-up; single host Activity
+        │   │   ├── MonthFragment, MonthPickerSheet         Home (months, On this day) and the month bottom sheet
+        │   │   ├── DayFragment, DayViewFragment,           Entries of a month, entry view, editor
+        │   │   │   DayEditFragment, MoodPicker
+        │   │   ├── DraftPolicy, WordCount, HashtagParser   Writing logic (drafts, word count, #tags)
+        │   │   ├── SearchFragment, CalendarFragment,       Search, calendar and statistics screens
+        │   │   │   StatsFragment, CalendarDaySheet, ...
+        │   │   ├── SearchSnippet, CalendarGrid,            Discover logic
+        │   │   │   StreakCalculator, DiaryStats
+        │   │   ├── SettingsFragment, ThemePrefs,           Settings screen and its stored values
+        │   │   │   PrivacyPrefs, LauncherAliases
+        │   │   ├── ColourTheme, ColourThemeSheet, ...      Colour palettes and their picker
+        │   │   ├── DictationController, DictationText      On-device dictation in the editor
+        │   │   ├── NavHelper, Dialogs, DateLabels,         UI helpers
+        │   │   │   ConfirmDialogFragment, ...
+        │   │   ├── AppViewModel, DiaryRepository,          Data layer (Room)
+        │   │   │   DiaryRoomDatabase, Migrations,
+        │   │   │   DiaryEntryDAO, DiaryEntry, EntryDraft,
+        │   │   │   EntryPreview, EntryStat, ...
+        │   │   ├── AppLock, LockScreenActivity,            Lock screen, first-run setup, PIN logic
+        │   │   │   PinSetupActivity, PinManager, ...
+        │   │   ├── PinFlows, PinSheet,                     PIN and security-question sheets
+        │   │   │   SecurityQuestionSheet, ...
+        │   │   ├── BackupFlows, BackupController,          Encrypted export/import
+        │   │   │   BackupViewModel, BackupCrypto,
+        │   │   │   BackupFiles, DiaryBackup,
+        │   │   │   ImportPlanner, ...
+        │   │   └── SecureWindows, SecureBottomSheet, ...   FLAG_SECURE helpers
+        │   └── res/                    Layouts, menus, nav graph, themes (values, values-night,
+        │                               values-v23, values-v27, values-v31), strings per area
+        │                               (strings_writing, strings_discover, strings_protect, ...),
+        │                               settings.xml, launcher icons for the disguises
+        ├── test/                       JVM unit tests (268 tests in 24 classes, plus FakeClock and InMemoryKeyValueStore)
+        └── androidTest/                Instrumented tests (45 tests in 10 classes: DAO, repository, migration,
+                                        screens, dialogs, launcher aliases, crypto)
+```
+
+Every class is listed with its role under [Layers](#layers).
 
 ## Layers
 

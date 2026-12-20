@@ -1,0 +1,20 @@
+# Known issues and limitations
+
+What Digital Diary 5.0 does not do, or does not do well, and why. Security limits are explained in more depth in [SECURITY.md](SECURITY.md).
+
+- **The database is not encrypted.** The PIN protects the app's screens, not the files. Someone with root access, a forensic copy of an unlocked phone, or a debuggable build and `adb` can read the Room database (entries and unsaved drafts) and the PIN preferences directly. See [docs/SECURITY.md](SECURITY.md#1-threat-model).
+- **Small PIN keyspace.** Only the digits 1 to 6 exist, so a 5-digit PIN has 7,776 combinations. The persisted lockout is what slows guessing down. Someone with root can reset the lockout counters.
+- **No way back without the PIN and the answer.** If you forget both, the diary cannot be opened; clearing the app's data deletes the diary too. A lost backup password cannot be recovered either.
+- **Import only adds.** An entry that is both in the diary and in the backup keeps its current version, so importing a backup over different data leaves a mix of both.
+- **Very long pre-v5 entries.** Before v5.0 there was no length limit. An older entry longer than 200,000 characters (or with a Title over 500) still exports, but the backup is refused on import until the entry is shortened and exported again.
+- **The disguise is not complete.** Switching the app icon may close the app (it is locked again when reopened). The package name, the system Settings > Apps entry and the uninstall dialog still say Digital Diary.
+- **Upgrading from v4.0 removes a home-screen shortcut once.** The launcher entry moved from `.LockScreenActivity` to the `.LauncherDefault` alias, so a shortcut made with v4.0 may disappear; the app-list entry is unaffected.
+- **Search highlights only within the preview.** Search finds a word anywhere in an entry, but the snippet and its highlight come from the first 300 characters; a match further in shows the start of the entry without a highlight.
+- **Old backups with `==>>` in the text.** In the v1.0 format a text containing `==>>` is ambiguous; such files usually fail validation and import nothing.
+- **Entry dates are not tied to their month.** The editor accepts any date and the entry stays in the month it was written in (its card then shows the full date). Changing a month's month or year does not change its entries' dates.
+- **Not everything is screen-protected.** Toasts and the system file picker belong to Android, not to the app, so `FLAG_SECURE` does not cover them.
+- **Dictation's permission dialogs close on rotation.** Every other confirmation survives rotation since v5.0.
+- **Dependencies pinned for minSdk 21.** appcompat 1.7.1, Room 2.7.2, fragment 1.8.9, Navigation 2.9.8 and lifecycle 2.9.0 are the newest versions that support API 21; newer ones need minSdk 23. Lint lists them as outdated.
+- **targetSdk 34.** It is kept below 35 to avoid API 35's forced edge-to-edge layout. Lint warns about it (`OldTargetApi`), and Google Play requires newer target levels for new releases.
+- **Deprecated APIs.** With `-Xlint:deprecation`, javac reports 12 warnings: `overridePendingTransition`, `Window.setStatusBarColor` / `setNavigationBarColor`, `SOFT_INPUT_ADJUST_RESIZE`, `AccessibilityNodeInfoCompat.setBoundsInParent` (in `PinPadView`) and the `ActivityManager.TaskDescription` constructors (in `LauncherAliases`).
+- **Release builds are not signed** (no signing configuration).
