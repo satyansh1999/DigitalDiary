@@ -117,9 +117,17 @@ public class BackupViewModel extends AndroidViewModel {
     return mState.getValue() != State.IDLE;
   }
 
-  /** Number of entries in the pending unencrypted file (for the confirm dialog). */
+  /**
+   * Number of day entries in the pending unencrypted file, for the confirm dialog. Month (folder)
+   * rows are not counted, since the dialog says "entries".
+   */
   int getPlainEntryCount() {
-    return mPlainEntries == null ? 0 : mPlainEntries.size();
+    if (mPlainEntries == null) return 0;
+    int count = 0;
+    for (DiaryEntry row : mPlainEntries) {
+      if (!DiaryEntry.FOLDER_GROUP.equals(row.getGroup())) count++;
+    }
+    return count;
   }
 
   // --- Export ----------------------------------------------------------------------------------
