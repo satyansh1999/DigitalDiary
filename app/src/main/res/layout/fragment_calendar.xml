@@ -1,14 +1,96 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder for CalendarFragment; replaced by WP-C (Discover). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Calendar screen (CalendarFragment): month header (‹ title ›), weekday headers, the month grid
+  (rows of item_calendar_day.xml added in code), a summary line and "Today".
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-  <TextView
-      android:id="@+id/text_calendar_placeholder"
-      android:layout_width="wrap_content"
+  <LinearLayout
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_gravity="center"
-      android:text="@string/title_calendar"
-      android:textAppearance="?attr/textAppearanceBodyLarge" />
-</FrameLayout>
+      android:layout_gravity="center_horizontal"
+      android:orientation="vertical"
+      android:paddingHorizontal="@dimen/screen_padding"
+      android:paddingBottom="@dimen/screen_padding">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_calendar_previous"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="48dp"
+          android:layout_height="48dp"
+          android:contentDescription="@string/calendar_previous_month"
+          app:icon="@drawable/ic_chevron_left" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_calendar_title"
+          style="@style/Widget.Material3.Button.TextButton"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:minHeight="48dp"
+          android:textAppearance="?attr/textAppearanceTitleLarge"
+          android:textColor="?attr/colorOnSurface"
+          tools:text="December 2026" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_calendar_next"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="48dp"
+          android:layout_height="48dp"
+          android:contentDescription="@string/calendar_next_month"
+          app:icon="@drawable/ic_chevron_right" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_calendar_weekdays"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="horizontal" />
+
+    <LinearLayout
+        android:id="@+id/grid_calendar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <TextView
+          android:id="@+id/text_calendar_summary"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:accessibilityLiveRegion="polite"
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="5 entries on 4 days" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_calendar_today"
+          style="@style/Widget.Material3.Button.TextButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/calendar_today"
+          android:visibility="invisible" />
+    </LinearLayout>
+  </LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -38,10 +38,6 @@
   <!-- %1$s = month and year, e.g. "March 2026" -->
   <string name="delete_month_title">Delete %1$s?</string>
   <string name="delete_month_message_empty">This month has no entries.</string>
-  <plurals name="delete_month_message">
-    <item quantity="one">The entry in it will be deleted too. This can\'t be undone.</item>
-    <item quantity="other">All %d entries in it will be deleted too. This can\'t be undone.</item>
-  </plurals>
   <!-- %1$s = month and year -->
   <string name="month_deleted">%1$s deleted</string>
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-C (Discover). -->
+<resources>
+  <!-- Height of a calendar day cell (smaller in landscape, values-land). -->
+  <dimen name="calendar_cell_height">52dp</dimen>
+  <!-- Circle behind the day number (today / days with entries). -->
+  <dimen name="calendar_day_circle">40dp</dimen>
+  <!-- Height of the bar chart on the statistics screen. -->
+  <dimen name="stats_chart_height">168dp</dimen>
+</resources>

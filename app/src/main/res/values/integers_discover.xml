@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-C (Discover). -->
+<resources>
+  <!-- Columns of the statistics tiles (3 in landscape). -->
+  <integer name="stats_tile_columns">2</integer>
+</resources>
