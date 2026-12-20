@@ -171,6 +171,14 @@ public final class PinManager {
     return remainingWait(PIN_COUNTER);
   }
 
+  /**
+   * @return wrong PIN attempts since the last success or reset (persisted). Used by the lock
+   *     screen to decide when to show the "forgot PIN" hint.
+   */
+  public synchronized long getPinFailures() {
+    return mStore.getLong(PIN_COUNTER.fails, 0);
+  }
+
   /** @return milliseconds until a security-answer attempt is allowed, or 0. */
   public synchronized long getAnswerLockoutMs() {
     return remainingWait(ANSWER_COUNTER);

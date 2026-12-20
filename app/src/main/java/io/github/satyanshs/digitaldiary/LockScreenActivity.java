@@ -33,8 +33,9 @@ import java.util.Arrays;
  * </ul>
  *
  * <p>Checking: the PIN is verified by {@link PinManager#verifyPin} on {@link SecurityExecutor}
- * (input is ignored while a check is running). A wrong PIN shows "Incorrect PIN". When a lockout
- * starts (or the user tries during one), the screen shows "Too many attempts. Try again in N" and
+ * (input is ignored while a check is running). A wrong PIN shows "Incorrect PIN"; from the second
+ * wrong PIN in a row it also hints at the forgot-PIN gesture. When a lockout starts (or the user
+ * tries during one), the screen shows "Too many attempts. Try again in N" with the same hint and
  * closes the task with {@code finishAffinity()} (which also closes a {@link MainActivity}
  * underneath in relock mode). The lockout is persisted, so relaunching does not help. Tapping the
  * strip with no digits typed does nothing.
@@ -58,6 +59,8 @@ public class LockScreenActivity extends AppCompatActivity {
   static final String REQUEST_RECOVERED = "io.github.satyanshs.digitaldiary.lock.RECOVERED";
 
   private static final String TAG_RECOVER = "lock.recover";
+  /** From this many wrong PINs in a row, "Incorrect PIN" also mentions the forgot-PIN gesture. */
+  private static final int FORGOT_HINT_AFTER_FAILURES = 2;
   private static final int OP_VERIFY = 1;
 
   /** Holds the typed digits and the running check across rotations. */
@@ -184,6 +187,10 @@ public class LockScreenActivity extends AppCompatActivity {
       case WRONG:
         if (result.waitMs > 0) {
           lockOut(result.waitMs);
+        } else if (mPinManager.getPinFailures() >= FORGOT_HINT_AFTER_FAILURES) {
+          // Someone who keeps getting it wrong is probably the owner who forgot the PIN, so
+          // remind them of the hidden recovery gesture. The first miss stays a plain message.
+          SecurityText.longToast(this, getString(R.string.security_incorrect_pin_hint));
         } else {
           SecurityText.toast(this, R.string.security_incorrect_pin);
         }
@@ -194,9 +201,12 @@ public class LockScreenActivity extends AppCompatActivity {
     }
   }
 
-  /** Shows the wait and closes the task (the app stays locked; the wait is persisted). */
+  /**
+   * Shows the wait plus the forgot-PIN hint and closes the task (the app stays locked; the wait
+   * is persisted). The recovery gesture still works during the wait, so the hint is always shown.
+   */
   private void lockOut(long waitMs) {
-    SecurityText.toast(this, getString(R.string.security_too_many_attempts,
+    SecurityText.longToast(this, getString(R.string.security_too_many_attempts_hint,
         SecurityText.duration(getResources(), waitMs)));
     finishAffinity();
   }

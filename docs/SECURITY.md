@@ -109,9 +109,13 @@ elapsedRealtime` (the approximate boot time). If elapsed time went backwards, or
 by more than 2 minutes, the wait is re-anchored to start now. This can only make the wait
 longer, never shorter.
 
-**On the lock screen**, a wrong PIN shows the toast "Incorrect PIN". When a lockout starts, or the
-user tries during one, the screen shows "Too many attempts. Try again in …" and closes the task
-(`finishAffinity()`). Relaunching does not help, because the wait is persisted.
+**On the lock screen**, a wrong PIN shows the toast "Incorrect PIN". From the second wrong PIN in a
+row (`PinManager.getPinFailures()`), the toast also hints at the forgot gesture: "Incorrect PIN.
+Forgot it? Hold the middle of the screen for 2 seconds." When a lockout starts, or the user tries
+during one, the screen shows "Try again in …. Forgot your PIN? Hold the middle for 2 seconds." and
+closes the task (`finishAffinity()`). Relaunching does not help, because the wait is persisted, but
+the forgot gesture still works during a PIN lockout. The idle stealth screen itself shows nothing.
+Keep these strings short: Android 12+ cuts text toasts to two lines.
 
 **Reset token:** a correct security answer returns a single-use token that is valid for 5
 minutes. It is held in memory only, and only the most recent token is valid. `resetPin(token,

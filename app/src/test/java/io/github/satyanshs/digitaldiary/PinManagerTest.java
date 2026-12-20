@@ -71,6 +71,19 @@ public class PinManagerTest {
   }
 
   @Test
+  public void pinFailures_countWrongAttemptsAndResetOnSuccess() {
+    setUpCredentials();
+    assertEquals(0, mPm.getPinFailures());
+    verify("13524");
+    verify("13524");
+    assertEquals(2, mPm.getPinFailures());
+    // Persisted: a new manager on the same store (an app restart) sees the same count.
+    assertEquals(2, newManager().getPinFailures());
+    assertTrue(verify("52463").isOk());
+    assertEquals(0, mPm.getPinFailures());
+  }
+
+  @Test
   public void setup_twice_isRefused() {
     setUpCredentials();
     try {

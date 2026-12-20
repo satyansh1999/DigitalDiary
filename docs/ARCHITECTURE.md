@@ -322,8 +322,8 @@ flowchart TD
     Setup -- "setInitialCredentials, AppLock.markUnlocked<br/>(NEW_TASK | CLEAR_TASK)" --> Main["MainActivity"]
     Lock -- "digits + tap middle strip<br/>verifyPin on SecurityExecutor" --> Check{"Result"}
     Check -- "OK" --> Unlocked["onUnlocked(): AppLock.markUnlocked"]
-    Check -- "WRONG" --> Toast["toast 'Incorrect PIN'"]
-    Check -- "lockout (WRONG with wait, LOCKED_OUT)" --> Close["toast 'Too many attempts…', finishAffinity()"]
+    Check -- "WRONG" --> Toast["toast 'Incorrect PIN'<br/>(+ forgot hint from 2nd failure)"]
+    Check -- "lockout (WRONG with wait, LOCKED_OUT)" --> Close["toast 'Try again in …' + forgot hint, finishAffinity()"]
     Lock -- "hold strip 2 s, no digits" --> Recover["SecurityQuestionSheet (RECOVER)<br/>answer → new PIN twice → resetPin"]
     Recover -- "REQUEST_RECOVERED" --> Unlocked
     Unlocked -- "launch mode<br/>(NEW_TASK | CLEAR_TASK)" --> Main

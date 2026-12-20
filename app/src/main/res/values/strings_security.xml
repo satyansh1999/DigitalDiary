@@ -6,8 +6,11 @@
   <!-- Lock screen -->
   <string name="security_welcome_back">Welcome back</string>
   <string name="security_incorrect_pin">Incorrect PIN</string>
+  <!-- Hints shown after repeated wrong PINs and on lockout: the hidden "forgot PIN" gesture.
+       Keep them short: Android 12+ cuts text toasts to two lines. -->
+  <string name="security_incorrect_pin_hint">Incorrect PIN. Forgot it? Hold the middle of the screen for 2 seconds.</string>
   <!-- %1$s is a duration such as "5 min" -->
-  <string name="security_too_many_attempts">Too many attempts. Try again in %1$s</string>
+  <string name="security_too_many_attempts_hint">Try again in %1$s. Forgot your PIN? Hold the middle for 2 seconds.</string>
   <string name="security_lock_screen_description">PIN entry</string>
   <plurals name="security_duration_seconds">
     <item quantity="one">%d second</item>

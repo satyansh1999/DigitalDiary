@@ -63,4 +63,11 @@ final class SecurityText {
   static void toast(@NonNull Context context, @StringRes int text) {
     toast(context, context.getString(text));
   }
+
+  /** Like {@link #toast(Context, CharSequence)} but long, for messages with a hint to read. */
+  static void longToast(@NonNull Context context, @NonNull CharSequence text) {
+    if (sLastToast != null) sLastToast.cancel();
+    sLastToast = Toast.makeText(context.getApplicationContext(), text, Toast.LENGTH_LONG);
+    sLastToast.show();
+  }
 }
