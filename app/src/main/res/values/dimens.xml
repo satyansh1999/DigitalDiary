@@ -10,6 +10,9 @@
   <dimen name="month_badge_size">48dp</dimen>
   <!-- Width of the day-number column of entry cards. -->
   <dimen name="entry_day_column_width">56dp</dimen>
+  <!-- Largest key of the visible PIN keypad (PinPadView MODE_VISIBLE); smaller in landscape
+       (values-land). The keys shrink further if the view is given less room. -->
+  <dimen name="pin_pad_key_size">72dp</dimen>
   <!-- Icon of the empty states. -->
   <dimen name="empty_state_icon_size">72dp</dimen>
 </resources>

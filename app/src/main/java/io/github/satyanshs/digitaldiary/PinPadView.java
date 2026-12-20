@@ -118,6 +118,8 @@ public class PinPadView extends View {
   private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Path mPath = new Path();
   private final float mDp;
+  /** Largest visible-mode key ({@code R.dimen.pin_pad_key_size}: 72dp, 56dp in landscape). */
+  private final float mMaxKeySize;
 
   private final PadAccessibilityHelper mA11yHelper;
 
@@ -128,6 +130,7 @@ public class PinPadView extends View {
   public PinPadView(@NonNull Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
     mDp = getResources().getDisplayMetrics().density;
+    mMaxKeySize = getResources().getDimension(R.dimen.pin_pad_key_size);
     for (int i = 0; i < KEY_COUNT; i++) mKeyRects[i] = new RectF();
     mStrokePaint.setStyle(Paint.Style.STROKE);
     mStrokePaint.setStrokeCap(Paint.Cap.ROUND);
@@ -196,7 +199,7 @@ public class PinPadView extends View {
 
   private float visibleKeySize(int w, int h) {
     float dotsHeight = 48 * mDp;
-    float bySize = 72 * mDp;
+    float bySize = mMaxKeySize;
     float byHeight = (h - dotsHeight - 2 * 12 * mDp) / 3f;
     float byWidth = (w - 2 * 24 * mDp) / 3f;
     return Math.max(24 * mDp, Math.min(bySize, Math.min(byHeight, byWidth)));
@@ -205,8 +208,8 @@ public class PinPadView extends View {
   @Override
   protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
     if (mMode == MODE_VISIBLE) {
-      int desiredW = (int) (3 * 72 * mDp + 2 * 24 * mDp + 32 * mDp);
-      int desiredH = (int) (48 * mDp + 3 * 72 * mDp + 2 * 12 * mDp + 16 * mDp);
+      int desiredW = (int) (3 * mMaxKeySize + 2 * 24 * mDp + 32 * mDp);
+      int desiredH = (int) (48 * mDp + 3 * mMaxKeySize + 2 * 12 * mDp + 16 * mDp);
       setMeasuredDimension(resolveSize(desiredW, widthMeasureSpec),
           resolveSize(desiredH, heightMeasureSpec));
     } else {

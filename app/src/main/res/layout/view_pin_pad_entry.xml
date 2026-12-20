@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Title, message, inline error and a VISIBLE PinPadView. Included by PIN setup and the PIN
-     sheets; PinEntryViews binds it. -->
+     sheets; PinEntryViews binds it. layout-land/ has a side-by-side version with the same ids. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
