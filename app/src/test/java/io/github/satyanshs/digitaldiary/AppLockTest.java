@@ -63,12 +63,25 @@ public class AppLockTest {
   }
 
   @Test
+  public void skipNextLock_longAbsenceIsLockedBeforeForegroundEvent() {
+    // ProcessLifecycleOwner reports ON_START only after MainActivity.onStart() has asked
+    // isLocked(), so isLocked() itself must already apply the time limit.
+    long ms = 1_000_000L;
+    AppLock.markUnlocked();
+    AppLock.skipNextLock();
+
+    AppLock.onAppBackgrounded(1_000 * ms);
+    assertTrue(AppLock.isLocked((1_000 + AppLock.SKIP_LOCK_MAX_AWAY_MS + 1) * ms));
+  }
+
+  @Test
   public void skipNextLock_shortAbsenceStaysUnlocked() {
     long ms = 1_000_000L;
     AppLock.markUnlocked();
     AppLock.skipNextLock();
 
     AppLock.onAppBackgrounded(1_000 * ms);
+    assertFalse(AppLock.isLocked((1_000 + 5_000) * ms));
     AppLock.onAppForegrounded((1_000 + 5_000) * ms);
     assertFalse(AppLock.isLocked());
   }

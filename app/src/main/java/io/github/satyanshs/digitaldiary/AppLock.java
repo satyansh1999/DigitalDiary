@@ -76,8 +76,20 @@ public final class AppLock {
     });
   }
 
-  /** @return true if the PIN must be entered before the diary may be shown. */
+  /**
+   * @return true if the PIN must be entered before the diary may be shown. Also true once a
+   *         {@link #skipNextLock()} trip has lasted longer than {@link #SKIP_LOCK_MAX_AWAY_MS}:
+   *         this is checked here as well as in {@link #onAppForegrounded()}, because
+   *         ProcessLifecycleOwner reports the app as started only after the first Activity's
+   *         {@code onStart()} has returned, i.e. after {@link MainActivity#onStart()} asked.
+   */
   public static boolean isLocked() {
+    return isLocked(System.nanoTime());
+  }
+
+  @VisibleForTesting
+  static boolean isLocked(long nowNanos) {
+    lockIfAwayTooLong(nowNanos);
     return sLocked;
   }
 
@@ -145,8 +157,9 @@ public final class AppLock {
    * The app became visible again: a pending {@link #skipNextLock()} has now been used up. If the
    * user was away longer than {@link #SKIP_LOCK_MAX_AWAY_MS}, lock anyway.
    *
-   * <p>ProcessLifecycleOwner dispatches this from the first Activity's {@code super.onStart()},
-   * i.e. before {@link MainActivity#onStart()} checks {@link #isLocked()}.
+   * <p>ProcessLifecycleOwner dispatches this after the first Activity's {@code onStart()} has
+   * returned, i.e. after {@link MainActivity#onStart()} checked {@link #isLocked()}, so
+   * {@link #isLocked()} applies the same time limit itself.
    */
   @VisibleForTesting
   static void onAppForegrounded() {
@@ -155,12 +168,17 @@ public final class AppLock {
 
   @VisibleForTesting
   static void onAppForegrounded(long nowNanos) {
+    lockIfAwayTooLong(nowNanos);
+    sSkippedBackgroundAtNanos = 0;
+    sSkipNextLock = false;
+  }
+
+  /** Locks if the app went to the background under a skip more than the time limit ago. */
+  private static void lockIfAwayTooLong(long nowNanos) {
     long awayStart = sSkippedBackgroundAtNanos;
     if (awayStart != 0 && (nowNanos - awayStart) / 1_000_000 > SKIP_LOCK_MAX_AWAY_MS) {
       sLocked = true;
     }
-    sSkippedBackgroundAtNanos = 0;
-    sSkipNextLock = false;
   }
 
   /** Restores the start-of-process state (locked, no pending skip). For unit tests only. */
