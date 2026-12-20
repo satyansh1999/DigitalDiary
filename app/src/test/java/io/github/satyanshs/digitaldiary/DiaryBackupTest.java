@@ -14,6 +14,7 @@ import java.util.UUID;
 import static io.github.satyanshs.digitaldiary.DiaryEntry.FOLDER_GROUP;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -182,13 +183,174 @@ public class DiaryBackupTest {
     }
 
     @Test
-    public void write_nullDescTextAndGroup_readBackAsEmptyAndNull() throws Exception {
+    public void write_nullDescTextAndGroup_readBackAsEmptyAndRepairedGroup() throws Exception {
         DiaryEntry e = entry(5, 3, 2021, UUID.randomUUID(), null, null, null);
         List<DiaryEntry> parsed = read(write(Collections.singletonList(e)));
         assertEquals(1, parsed.size());
-        assertNull(parsed.get(0).getGroup());
+        // B4: an empty group never comes back as null; it becomes an unused folder id, so the
+        // import files the entry under its own month (ImportPlanner).
+        assertNotNull(parsed.get(0).getGroup());
+        assertFalse(parsed.get(0).isFolder());
         assertEquals("", parsed.get(0).getDesc());
         assertEquals("", parsed.get(0).getText());
+    }
+
+    @Test
+    public void read_emptyGroups_getDistinctFolderIds() throws Exception {
+        String csv = "day,month,year,id,group,desc,text\n"
+                + "1,0,2021," + UUID.randomUUID() + ",,a,b\n"
+                + "2,0,2021," + UUID.randomUUID() + ", ,c,d\n";
+        List<DiaryEntry> parsed = read(csv);
+        assertNotNull(parsed.get(0).getGroup());
+        assertNotNull(parsed.get(1).getGroup());
+        assertFalse(parsed.get(0).getGroup().equals(parsed.get(1).getGroup()));
+    }
+
+    // ---- CSV edge cases (own RFC 4180 reader/writer, v5.0) ----
+
+    @Test
+    public void write_quotesEveryFieldAndDoublesQuotes() throws Exception {
+        DiaryEntry e = entry(2, 1, 2022, UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                FOLDER_GROUP, "a \"b\", c", "");
+        String csv = write(Collections.singletonList(e));
+        String row = csv.substring(csv.indexOf('\n') + 1);
+        assertEquals("\"2\",\"1\",\"2022\",\"00000000-0000-0000-0000-000000000001\",\""
+                + FOLDER_GROUP + "\",\"a \"\"b\"\", c\",\"\",\"0\",\"0\",\"0\",\"\"\n", row);
+    }
+
+    @Test
+    public void parseCsv_edgeCases() throws Exception {
+        assertTrue(DiaryBackup.parseCsv("").isEmpty());
+        // Trailing line end does not add a record; missing one is fine too.
+        assertEquals(1, DiaryBackup.parseCsv("a,b\n").size());
+        assertEquals(1, DiaryBackup.parseCsv("a,b").size());
+        // Empty fields, including a trailing one.
+        assertEquals(Arrays.asList("", "x", ""), Arrays.asList(DiaryBackup.parseCsv(",x,\n").get(0)));
+        // A field that is just a quote, and an empty quoted field.
+        assertEquals(Arrays.asList("\"", ""), Arrays.asList(DiaryBackup.parseCsv("\"\"\"\",\"\"").get(0)));
+        // Line ends inside quotes become \n; outside they end the record (\n, \r\n or \r).
+        List<String[]> r = DiaryBackup.parseCsv("\"a\r\nb\rc\nd\"\r1\r\n2\n");
+        assertEquals(3, r.size());
+        assertEquals("a\nb\nc\nd", r.get(0)[0]);
+        assertEquals("1", r.get(1)[0]);
+        assertEquals("2", r.get(2)[0]);
+        // A blank line is one empty field (skipped by read()).
+        assertEquals(Arrays.asList(""), Arrays.asList(DiaryBackup.parseCsv("x\n\ny\n").get(1)));
+        // Commas inside quotes stay in the field.
+        assertEquals(Arrays.asList("a,b", "c"), Arrays.asList(DiaryBackup.parseCsv("\"a,b\",c").get(0)));
+    }
+
+    @Test
+    public void parseCsv_rejectsTextAfterClosingQuote() throws Exception {
+        try {
+            DiaryBackup.parseCsv("\"a\"b,c\n");
+            fail();
+        } catch (DiaryBackup.BackupFormatException expected) {
+            // ok
+        }
+    }
+
+    @Test
+    public void roundTrip_manyTrickyFields() throws Exception {
+        String[] samples = {"", "\"", "\"\"", ",", "\n", "\n\n", " lead", "trail ", "a,\"b\"\nc",
+                "==>>", "\uFEFFbom", "\u00e9\u0301 \uD83D\uDE00", "\\back\\slash\\", "'single'"};
+        List<DiaryEntry> rows = new ArrayList<>();
+        for (String desc : samples) {
+            for (String text : samples) {
+                rows.add(entry(1, 0, 2021, UUID.randomUUID(), UUID.randomUUID(), desc, text));
+            }
+        }
+        List<DiaryEntry> back = read(write(rows));
+        assertEquals(rows.size(), back.size());
+        for (int i = 0; i < rows.size(); i++) assertEntryEquals(rows.get(i), back.get(i));
+    }
+
+    // ---- import rules (B5, B7) ----
+
+    private static BackupException.Reason importReason(DiaryEntry row) {
+        try {
+            DiaryBackup.checkImportable(Collections.singletonList(row));
+            return null;
+        } catch (BackupException e) {
+            return e.getReason();
+        }
+    }
+
+    private static DiaryEntry dayEntry(int day, int month, int year) {
+        return entry(day, month, year, UUID.randomUUID(), UUID.randomUUID(), "t", "x");
+    }
+
+    private static String repeat(char c, int n) {
+        char[] a = new char[n];
+        Arrays.fill(a, c);
+        return new String(a);
+    }
+
+    @Test
+    public void checkImportable_lengthLimits() {
+        DiaryEntry e = dayEntry(1, 0, 2021);
+        e.setDesc(repeat('t', DiaryEntry.MAX_TITLE_LENGTH));
+        e.setText(repeat('x', DiaryEntry.MAX_TEXT_LENGTH));
+        assertNull(importReason(e));
+
+        e.setDesc(repeat('t', DiaryEntry.MAX_TITLE_LENGTH + 1));
+        assertEquals(BackupException.Reason.ENTRY_TOO_LONG, importReason(e));
+
+        e.setDesc("t");
+        e.setText(repeat('x', DiaryEntry.MAX_TEXT_LENGTH + 1));
+        assertEquals(BackupException.Reason.ENTRY_TOO_LONG, importReason(e));
+    }
+
+    @Test
+    public void checkImportable_detailIsTheDateNotTheText() {
+        DiaryEntry e = dayEntry(14, 2, 2021);
+        e.setText("secret " + repeat('x', DiaryEntry.MAX_TEXT_LENGTH));
+        try {
+            DiaryBackup.checkImportable(Collections.singletonList(e));
+            fail();
+        } catch (BackupException ex) {
+            assertEquals("2021-03-14", ex.getDetail());
+            assertFalse(ex.getMessage().contains("secret"));
+        }
+    }
+
+    @Test
+    public void checkImportable_rejectsImpossibleDates() {
+        assertEquals(BackupException.Reason.INVALID_DATE, importReason(dayEntry(31, 1, 2021))); // 31 Feb
+        assertEquals(BackupException.Reason.INVALID_DATE, importReason(dayEntry(30, 1, 2024))); // 30 Feb, leap
+        assertEquals(BackupException.Reason.INVALID_DATE, importReason(dayEntry(29, 1, 2023))); // 29 Feb, non-leap
+        assertEquals(BackupException.Reason.INVALID_DATE, importReason(dayEntry(29, 1, 1900))); // century, non-leap
+        assertEquals(BackupException.Reason.INVALID_DATE, importReason(dayEntry(31, 3, 2021))); // 31 Apr
+        assertNull(importReason(dayEntry(29, 1, 2024))); // leap year
+        assertNull(importReason(dayEntry(29, 1, 2000))); // 400-year leap year
+        assertNull(importReason(dayEntry(28, 1, 2023)));
+        assertNull(importReason(dayEntry(31, 11, 2021)));
+        assertNull(importReason(dayEntry(30, 3, 2021)));
+    }
+
+    @Test
+    public void checkImportable_folderDayIsNotChecked() {
+        DiaryEntry folder = entry(31, 1, 2021, UUID.randomUUID(), FOLDER_GROUP, "", "");
+        assertNull(importReason(folder));
+    }
+
+    @Test
+    public void checkImportable_rejectsTheWholeListOnOneBadRow() {
+        List<DiaryEntry> rows = Arrays.asList(dayEntry(1, 0, 2021), dayEntry(31, 1, 2021));
+        try {
+            DiaryBackup.checkImportable(rows);
+            fail();
+        } catch (BackupException e) {
+            assertEquals("2021-02-31", e.getDetail());
+        }
+    }
+
+    @Test
+    public void read_acceptsImpossibleDatesSoExportsCanBeVerified() throws Exception {
+        // Format check only; the import rules are applied separately (checkImportable).
+        String csv = "day,month,year,id,group,desc,text\n31,1,2021," + UUID.randomUUID() + ","
+                + UUID.randomUUID() + ",d,t\n";
+        assertEquals(1, read(csv).size());
     }
 
     @Test

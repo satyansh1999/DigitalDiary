@@ -40,7 +40,10 @@ android {
     release {
       // Release builds always protect diary content from screenshots and Recents.
       buildConfigField "boolean", "SECURE_WINDOWS", "true"
-      minifyEnabled = false
+      // R8: removes unused code and resources and obfuscates the rest (smaller APK, less to read
+      // in a decompiler). Keep rules for what is only reached by reflection: proguard-rules.pro.
+      minifyEnabled = true
+      shrinkResources = true
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
   }
@@ -92,11 +95,5 @@ dependencies {
   // Testing Navigation
   androidTestImplementation "androidx.navigation:navigation-testing:$nav_version"
 
-  // Reads/writes the diary.csv backup (see DiaryBackup).
-  // commons-logging (pulled in via commons-beanutils) clashes with classes Android already
-  // provides and fails lint (DuplicatePlatformClasses). DiaryBackup only uses CSVReader,
-  // CSVWriter and RFC4180Parser, none of which need it.
-  implementation('com.opencsv:opencsv:4.6') {
-    exclude group: 'commons-logging', module: 'commons-logging'
-  }
+  // (opencsv was dropped in v5.0: DiaryBackup has its own small RFC 4180 reader/writer.)
 }

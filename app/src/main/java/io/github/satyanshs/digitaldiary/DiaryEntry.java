@@ -87,6 +87,19 @@ public class DiaryEntry {
     @ColumnInfo(name = "year")
     private int mYear;
 
+    /**
+     * Longest title ({@code desc}) in characters (UTF-16 units, as counted by
+     * {@code EditText}'s {@code maxLength}). Enforced by the editor and by backup import.
+     */
+    public static final int MAX_TITLE_LENGTH = 500;
+
+    /**
+     * Longest entry text in characters (UTF-16 units). Keeps every row well below SQLite's
+     * cursor-window limit (~2 MB), so a month and an export can always be read. Enforced by the
+     * editor and by backup import.
+     */
+    public static final int MAX_TEXT_LENGTH = 200_000;
+
     /** Lowest mood value (1 = very bad). */
     public static final int MOOD_MIN = 1;
     /** Highest mood value (5 = very good). */

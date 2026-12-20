@@ -75,7 +75,7 @@ public class BackupFilesTest {
         entry(1, 0, 2021, FOLDER_ID, FOLDER_GROUP, "", ""),
         entry(14, 1, 2021, ENTRY_ID, FOLDER_ID, "Title, with \"quotes\"",
             "Line 1\nLine 2 ==>> not a delimiter\né́ 😀 ‮right-to-left‬, done"),
-        entry(31, 11, 9999, UUID.randomUUID(), null, "", "﻿ starts with a BOM"));
+        entry(31, 11, 9999, UUID.randomUUID(), FOLDER_ID, "", "﻿ starts with a BOM"));
     byte[] file = BackupFiles.createEncrypted(entries, PASSWORD, FAST).file;
     assertTrue(BackupFiles.isEncrypted(file));
     // The plain text must not be visible in the file.

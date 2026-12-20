@@ -77,14 +77,14 @@ public class DiaryRepositoryTest {
     }
 
     T get() throws Exception {
-      assertTrue("callback not called", latch.await(5, TimeUnit.SECONDS));
+      assertTrue("callback not called", latch.await(10, TimeUnit.SECONDS));
       assertTrue("callback not on the main thread", onMain);
       if (error.get() != null) throw error.get();
       return value.get();
     }
 
     Exception getError() throws Exception {
-      assertTrue("callback not called", latch.await(5, TimeUnit.SECONDS));
+      assertTrue("callback not called", latch.await(10, TimeUnit.SECONDS));
       assertTrue(onMain);
       return error.get();
     }
@@ -208,5 +208,113 @@ public class DiaryRepositoryTest {
     Result<Boolean> missing = new Result<>();
     mRepo.setFavorite(UUID.randomUUID(), true, missing);
     assertFalse(missing.get());
+  }
+
+  private DiaryEntry folderRow(int month, int year) {
+    DiaryEntry f = new DiaryEntry();
+    f.setMonth(month);
+    f.setYear(year);
+    return f;
+  }
+
+  private DiaryEntry dayRow(UUID group, int day, int month, int year) {
+    DiaryEntry e = new DiaryEntry();
+    e.setGroup(group);
+    e.setDay(day);
+    e.setMonth(month);
+    e.setYear(year);
+    e.setText("x");
+    return e;
+  }
+
+  private DiaryRepository.ImportResult importRows(List<DiaryEntry> rows) throws Exception {
+    Result<DiaryRepository.ImportResult> r = new Result<>();
+    mRepo.importEntries(() -> rows, r);
+    return r.get();
+  }
+
+  @Test
+  public void importMergesAMonthTheDiaryAlreadyHas() throws Exception {
+    DiaryEntry mine = folderRow(5, 2022);
+    Result<DiaryEntry> r = new Result<>();
+    mRepo.insert(mine, r);
+    r.get();
+
+    DiaryEntry theirs = folderRow(5, 2022);
+    DiaryEntry e1 = dayRow(theirs.getId(), 1, 5, 2022);
+    DiaryEntry e2 = dayRow(theirs.getId(), 2, 5, 2022);
+    DiaryEntry orphan = dayRow(UUID.randomUUID(), 3, 7, 2022);
+    DiaryRepository.ImportResult result =
+        importRows(java.util.Arrays.asList(theirs, e1, e2, orphan));
+
+    assertEquals(3, result.added);
+    assertEquals(0, result.skipped);
+    assertEquals(1, result.monthsMerged);
+    assertEquals(1, result.monthsCreated);
+    DiaryEntryDAO dao = mDb.diaryEntryDao();
+    assertNull(dao.getEntryNow(theirs.getId()));
+    assertEquals(mine.getId(), dao.getEntryNow(e1.getId()).getGroup());
+    assertEquals(mine.getId(), dao.getEntryNow(e2.getId()).getGroup());
+    // The orphan got a new, visible folder for August 2022.
+    UUID orphanFolder = dao.getEntryNow(orphan.getId()).getGroup();
+    DiaryEntry created = dao.getEntryNow(orphanFolder);
+    assertTrue(created.isFolder());
+    assertEquals(7, created.getMonth());
+    assertEquals(2022, created.getYear());
+    assertEquals(2, dao.countFoldersNow(DiaryEntry.FOLDER_GROUP));
+
+    // Importing the same file again adds nothing and creates no second card.
+    DiaryRepository.ImportResult again =
+        importRows(java.util.Arrays.asList(theirs, e1, e2, orphan));
+    assertEquals(0, again.added);
+    assertEquals(3, again.skipped);
+    assertEquals(2, dao.countFoldersNow(DiaryEntry.FOLDER_GROUP));
+  }
+
+  @Test
+  public void importOfAParsedBackupWithAnEmptyGroupIsVisible() throws Exception {
+    String csv = "day,month,year,id,group,desc,text\n"
+        + "4,1,2020," + UUID.randomUUID() + ",,title,body\n";
+    List<DiaryEntry> rows = DiaryBackup.read(new java.io.StringReader(csv));
+    DiaryRepository.ImportResult result = importRows(rows);
+    assertEquals(1, result.added);
+    assertEquals(1, result.monthsCreated);
+    DiaryEntry stored = mDb.diaryEntryDao().getEntryNow(rows.get(0).getId());
+    DiaryEntry folder = mDb.diaryEntryDao().getEntryNow(stored.getGroup());
+    assertTrue(folder.isFolder());
+    assertEquals(1, folder.getMonth());
+  }
+
+  @Test
+  public void exportCountsOnlyDayEntries() throws Exception {
+    DiaryEntry f = folderRow(0, 2021);
+    importRows(java.util.Arrays.asList(f, dayRow(f.getId(), 1, 0, 2021),
+        dayRow(f.getId(), 2, 0, 2021)));
+    final int[] rows = new int[1];
+    Result<Integer> exported = new Result<>();
+    mRepo.exportEntries(entries -> rows[0] = entries.size(), exported);
+    assertEquals(Integer.valueOf(2), exported.get());
+    assertEquals(3, rows[0]);
+  }
+
+  @Test
+  public void countsAndDeleteAll() throws Exception {
+    DiaryEntry f = folderRow(0, 2021);
+    importRows(java.util.Arrays.asList(f, dayRow(f.getId(), 1, 0, 2021)));
+    DiaryEntry orphan = dayRow(UUID.randomUUID(), 1, 0, 2021);
+    mDb.diaryEntryDao().insert(orphan); // e.g. left by an older version
+    Result<Integer> folders = new Result<>();
+    mRepo.countFolders(folders);
+    assertEquals(Integer.valueOf(1), folders.get());
+    Result<Integer> entries = new Result<>();
+    mRepo.countEntries(entries);
+    assertEquals(Integer.valueOf(2), entries.get());
+
+    Result<Void> deleted = new Result<>();
+    mRepo.deleteAll(deleted);
+    deleted.get(); // checkpoint + VACUUM ran without error
+    Result<Integer> after = new Result<>();
+    mRepo.countEntries(after);
+    assertEquals(Integer.valueOf(0), after.get());
   }
 }

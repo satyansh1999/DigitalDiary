@@ -57,4 +57,12 @@ public class EntryPreview {
   /** Epoch millis, 0 if unknown. */
   @ColumnInfo(name = "created_at")
   public long createdAt;
+
+  /**
+   * SQLite {@code rowid}: insertion order, the same-day tie-break after {@link #createdAt}
+   * ({@link DiaryEntryDAO#DATE_ORDER_ASC}). Only meaningful for comparing previews of the same
+   * database; 0 if not set.
+   */
+  @ColumnInfo(name = "row_id")
+  public long rowId;
 }

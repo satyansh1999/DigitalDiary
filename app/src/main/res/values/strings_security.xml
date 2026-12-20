@@ -121,13 +121,21 @@
     <item quantity="one">This backup from an older version of Digital Diary is not encrypted (%d entry). Import it?</item>
     <item quantity="other">This backup from an older version of Digital Diary is not encrypted (%d entries). Import it?</item>
   </plurals>
+  <!-- %d = number of diary entries saved (months are not counted). -->
   <plurals name="backup_export_done">
-    <item quantity="one">Backup saved (%d item)</item>
-    <item quantity="other">Backup saved (%d items)</item>
+    <item quantity="one">Backup saved (%d entry)</item>
+    <item quantity="other">Backup saved (%d entries)</item>
   </plurals>
-  <!-- %1$d rows added, %2$d rows skipped because they already exist. Two counts in one
+  <!-- %1$d entries added, %2$d entries skipped because they already exist. Two counts in one
        sentence, so it is not a plural. -->
   <string name="backup_import_done" tools:ignore="PluralsCandidate">Imported: %1$d added, %2$d already present</string>
+  <!-- As backup_import_done, plus %3$d = months of the backup that were combined with the same
+       month already in the diary (instead of creating a second card for it). -->
+  <string name="backup_import_done_merged" tools:ignore="PluralsCandidate">Imported: %1$d added, %2$d already present. Months merged with yours: %3$d</string>
+  <!-- %1$s = date of the entry, e.g. 2021-03-14; %2$s / %3$s = the title / text limits. -->
+  <string name="backup_error_entry_too_long">The entry of %1$s in this backup is too long (titles can have up to %2$s characters, entries up to %3$s). Nothing was imported.</string>
+  <!-- %1$s = the impossible date as year-month-day, e.g. 2021-02-31. -->
+  <string name="backup_error_invalid_date">This backup has an entry dated %1$s, which doesn\'t exist. Nothing was imported.</string>
   <string name="backup_error_not_backup">This file isn\'t a Digital Diary backup. Nothing was imported.</string>
   <string name="backup_error_damaged">This backup is damaged and can\'t be opened. Nothing was imported.</string>
   <string name="backup_error_newer">This backup was made by a newer version of Digital Diary. Update the app to import it.</string>

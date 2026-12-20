@@ -108,6 +108,18 @@ public class AppViewModel extends ViewModel {
         mRepository.deleteAll(callback);
     }
 
+    /** Counts month folders ({@code COUNT(*)}); {@code callback} gets the number. */
+    public void countFolders(@NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.countFolders(callback);
+    }
+    /**
+     * Counts every stored day entry ({@code COUNT(*)} of all rows that are not month folders,
+     * including entries whose month folder is missing); {@code callback} gets the number.
+     */
+    public void countEntries(@NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.countEntries(callback);
+    }
+
     // --- Drafts ----------------------------------------------------------------------------------
 
     /** Saves the editor's draft (replaces the previous one of the same entry/new entry). */

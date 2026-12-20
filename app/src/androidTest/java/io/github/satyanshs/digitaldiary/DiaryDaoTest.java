@@ -312,4 +312,50 @@ public class DiaryDaoTest {
     mDao.insert(e);
     assertNull(mDao.getEntryNow(e.getId()).getGroup());
   }
+
+  @Test
+  public void legacyEntriesOnTheSameDayKeepInsertionOrder() throws Exception {
+    DiaryEntry may = folder(4, 2019);
+    // Pre-v5 rows: created_at 0. Inserted z..., then a...: the id text would reverse them.
+    DiaryEntry written1 = new DiaryEntry();
+    written1.setGroup(may.getId());
+    written1.setDay(9); written1.setMonth(4); written1.setYear(2019);
+    written1.setId(UUID.fromString("ffffffff-0000-0000-0000-000000000009"));
+    mDao.insert(written1);
+    DiaryEntry written2 = new DiaryEntry();
+    written2.setGroup(may.getId());
+    written2.setDay(9); written2.setMonth(4); written2.setYear(2019);
+    written2.setId(UUID.fromString("00000000-0000-0000-0000-000000000009"));
+    mDao.insert(written2);
+
+    List<EntryPreview> list = await(mDao.getEntryPreviewsInFolder(may.getId()));
+    assertEquals(written1.getId(), list.get(0).id);
+    assertEquals(written2.getId(), list.get(1).id);
+    assertTrue(list.get(0).rowId < list.get(1).rowId);
+    // Newest-first queries reverse it.
+    List<EntryPreview> newest = await(mDao.search("%", false, null, null, DiaryEntry.FOLDER_GROUP));
+    assertEquals(written2.getId(), newest.get(0).id);
+    // The in-memory comparator agrees with SQL.
+    List<EntryPreview> copy = new ArrayList<>(list);
+    java.util.Collections.reverse(copy);
+    java.util.Collections.sort(copy, EntryDateComparator.PREVIEWS);
+    assertEquals(written1.getId(), copy.get(0).id);
+  }
+
+  @Test
+  public void countsUsePlainCountIncludingOrphans() {
+    DiaryEntry march = folder(2, 2024);
+    folder(3, 2024);
+    entry(march, 3, "a", "x");
+    DiaryEntry orphan = new DiaryEntry();
+    orphan.setGroup(UUID.randomUUID());
+    mDao.insert(orphan);
+    DiaryEntry nullGroup = new DiaryEntry();
+    nullGroup.setGroup(null);
+    mDao.insert(nullGroup);
+    assertEquals(2, mDao.countFoldersNow(DiaryEntry.FOLDER_GROUP));
+    assertEquals(3, mDao.countEntriesNow(DiaryEntry.FOLDER_GROUP));
+    assertEquals(5, mDao.getAllIdsNow().size());
+    assertEquals(2, mDao.getAllFoldersNow(DiaryEntry.FOLDER_GROUP).size());
+  }
 }

@@ -114,16 +114,25 @@ public class DiaryRepository {
         void write(List<DiaryEntry> entries) throws Exception;
     }
 
-    /** Outcome of {@link #importEntries}. */
+    /** Outcome of {@link #importEntries}. Counts day entries and month folders separately. */
     public static final class ImportResult {
-        /** Rows inserted. */
+        /** Day entries inserted. */
         public final int added;
-        /** Rows skipped because a row with the same id already existed. */
+        /** Day entries skipped because an entry with the same id already existed. */
         public final int skipped;
+        /**
+         * Month folders of the file that were merged into a folder for the same month (one the
+         * diary already had, or an earlier one in the same file) instead of being created (B3).
+         */
+        public final int monthsMerged;
+        /** Month folders created (from the file, or for entries whose folder was missing). */
+        public final int monthsCreated;
 
-        ImportResult(int added, int skipped) {
+        ImportResult(int added, int skipped, int monthsMerged, int monthsCreated) {
             this.added = added;
             this.skipped = skipped;
+            this.monthsMerged = monthsMerged;
+            this.monthsCreated = monthsCreated;
         }
     }
 
@@ -297,12 +306,57 @@ public class DiaryRepository {
         deleteAll(ResultCallback.ignore());
     }
 
-    /** Deletes every row and every draft in one transaction. Irreversible. */
+    /**
+     * Deletes every row and every draft in one transaction, then scrubs the files: checkpoints
+     * the write-ahead log into the database and truncates it, rebuilds the database with
+     * {@code VACUUM} (so no freed page keeps old text; {@code secure_delete} already zeroes them)
+     * and truncates the log again, since {@code VACUUM} itself writes through it. Irreversible.
+     * The callback's success means the rows are gone; a failure of the scrub is reported as an
+     * error after the rows were deleted.
+     */
     public void deleteAll(@NonNull ResultCallback<Void> callback) {
         submit(() -> {
             mDiaryEntryDao.deleteEverything();
+            scrubDatabaseFiles();
             return null;
         }, callback);
+    }
+
+    /** Checkpoint (TRUNCATE), VACUUM, checkpoint (TRUNCATE). Must run outside a transaction. */
+    @WorkerThread
+    private void scrubDatabaseFiles() {
+        androidx.sqlite.db.SupportSQLiteDatabase db = mDb.getOpenHelper().getWritableDatabase();
+        checkpoint(db);
+        db.execSQL("VACUUM");
+        checkpoint(db);
+    }
+
+    private static void checkpoint(androidx.sqlite.db.SupportSQLiteDatabase db) {
+        // A PRAGMA that returns a row must be run as a query, and the cursor read, to take effect.
+        try (android.database.Cursor c = db.query("PRAGMA wal_checkpoint(TRUNCATE)")) {
+            c.moveToFirst();
+        }
+    }
+
+    // --- Counts ----------------------------------------------------------------------------------
+
+    /**
+     * Counts every month folder with a plain {@code COUNT(*)}.
+     *
+     * @param callback receives the number of month folders
+     */
+    public void countFolders(@NonNull ResultCallback<Integer> callback) {
+        submit(() -> mDiaryEntryDao.countFoldersNow(DiaryEntry.FOLDER_GROUP), callback);
+    }
+
+    /**
+     * Counts every row that is not a month folder with a plain {@code COUNT(*)}: all day entries,
+     * including any whose folder is missing (B6), so "Delete all data" names every stored entry.
+     *
+     * @param callback receives the number of day entries
+     */
+    public void countEntries(@NonNull ResultCallback<Integer> callback) {
+        submit(() -> mDiaryEntryDao.countEntriesNow(DiaryEntry.FOLDER_GROUP), callback);
     }
 
     // --- Drafts --------------------------------------------------------------------------------
@@ -432,17 +486,21 @@ public class DiaryRepository {
     }
 
     /**
-     * Backup export: on the background executor, reads every row once
-     * ({@link DiaryEntryDAO#getAllEntriesNow()}) and hands it to {@code sink}. {@code callback}
-     * then receives the number of rows exported, or the exception thrown by the read or the sink,
-     * on the main thread.
+     * Backup export: on the background executor, reads every row once, in insertion order
+     * ({@link DiaryEntryDAO#getAllEntriesNow()}), and hands it to {@code sink}. {@code callback}
+     * then receives the number of <b>day entries</b> exported (month folders are not counted,
+     * B11), or the exception thrown by the read or the sink, on the main thread.
      */
     public void exportEntries(BackupSink sink, ResultCallback<Integer> callback) {
         mExecutor.execute(() -> {
             try {
                 List<DiaryEntry> entries = mDiaryEntryDao.getAllEntriesNow();
                 sink.write(entries);
-                postSuccess(callback, entries.size());
+                int dayEntries = 0;
+                for (DiaryEntry e : entries) {
+                    if (!e.isFolder()) dayEntries++;
+                }
+                postSuccess(callback, dayEntries);
             } catch (Exception e) {
                 postError(callback, e);
             }
@@ -451,22 +509,40 @@ public class DiaryRepository {
 
     /**
      * Backup import: on the background executor, gets all entries from {@code source} first
-     * (so a parse error imports nothing), then inserts them in one transaction with
-     * {@link DiaryEntryDAO#insertAllIgnoringConflicts(List)}: rows whose id already exists are
-     * kept as they are and counted as skipped. {@code callback} receives the counts, or the
-     * exception from {@code source} or the DB, on the main thread.
+     * (so a parse error imports nothing), then, in one transaction, plans the import against the
+     * current rows with {@link ImportPlanner} and inserts the result with
+     * {@link DiaryEntryDAO#insertAllIgnoringConflicts(List)}. Existing rows are never changed:
+     * rows whose id already exists are skipped; incoming months the diary already has are merged
+     * into the existing month (B3); entries whose month folder is missing go into a folder for
+     * their month, created if needed (B6). {@code callback} receives the counts (day entries and
+     * months, see {@link ImportResult}), or the exception from {@code source} or the DB, on the
+     * main thread.
      */
     public void importEntries(BackupSource source, ResultCallback<ImportResult> callback) {
         mExecutor.execute(() -> {
             try {
                 List<DiaryEntry> entries = source.read();
-                int added = 0;
-                if (!entries.isEmpty()) {
-                    for (Long rowId : mDiaryEntryDao.insertAllIgnoringConflicts(entries)) {
-                        if (rowId != null && rowId != -1L) added++;
+                long now = mClock.currentTimeMillis();
+                ImportResult result = mDb.runInTransaction(() -> {
+                    ImportPlanner.Plan plan = ImportPlanner.plan(entries,
+                            mDiaryEntryDao.getAllFoldersNow(DiaryEntry.FOLDER_GROUP),
+                            new java.util.HashSet<>(mDiaryEntryDao.getAllIdsNow()), now);
+                    int added = 0;
+                    if (!plan.rows.isEmpty()) {
+                        List<Long> rowIds = mDiaryEntryDao.insertAllIgnoringConflicts(plan.rows);
+                        for (int i = 0; i < rowIds.size(); i++) {
+                            Long rowId = rowIds.get(i);
+                            if (rowId != null && rowId != -1L && !plan.rows.get(i).isFolder()) {
+                                added++;
+                            }
+                        }
                     }
-                }
-                postSuccess(callback, new ImportResult(added, entries.size() - added));
+                    // The plan only holds new ids, so added == plan.entriesAdded; anything
+                    // else was skipped by the database and counts as already present.
+                    int skipped = plan.entriesPresent + (plan.entriesAdded - added);
+                    return new ImportResult(added, skipped, plan.monthsMerged, plan.monthsCreated);
+                });
+                postSuccess(callback, result);
             } catch (Exception e) {
                 postError(callback, e);
             }

@@ -92,6 +92,21 @@ public class EntryDateComparatorTest {
   }
 
   @Test
+  public void previewsOnTheSameDayWithoutCreatedAtUseRowIdBeforeId() {
+    EntryPreview first = new EntryPreview();
+    first.year = 2020; first.month = 1; first.day = 2; first.rowId = 1;
+    first.id = UUID.fromString("ffffffff-0000-0000-0000-000000000000");
+    EntryPreview second = new EntryPreview();
+    second.year = 2020; second.month = 1; second.day = 2; second.rowId = 2;
+    second.id = UUID.fromString("00000000-0000-0000-0000-000000000000");
+    List<EntryPreview> list = new ArrayList<>(Arrays.asList(second, first));
+
+    Collections.sort(list, EntryDateComparator.PREVIEWS);
+
+    assertEquals(Arrays.asList(first, second), list);
+  }
+
+  @Test
   public void sortsOldestFirst() {
     DiaryEntry a = entry(5, 0, 2020);
     DiaryEntry b = entry(1, 11, 2020);
