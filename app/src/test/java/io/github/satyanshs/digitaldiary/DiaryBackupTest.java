@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import static io.github.satyanshs.digitaldiary.DiaryEntry.FOLDER_GROUP;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -50,6 +51,10 @@ public class DiaryBackupTest {
         assertEquals(expected.getGroup(), actual.getGroup());
         assertEquals(expected.getDesc(), actual.getDesc());
         assertEquals(expected.getText(), actual.getText());
+        assertEquals(expected.getCreatedAt(), actual.getCreatedAt());
+        assertEquals(expected.getUpdatedAt(), actual.getUpdatedAt());
+        assertEquals(expected.isFavorite(), actual.isFavorite());
+        assertEquals(expected.getMood(), actual.getMood());
     }
 
     /**
@@ -98,7 +103,82 @@ public class DiaryBackupTest {
     public void write_startsWithHeaderRow() throws Exception {
         String csv = write(Collections.singletonList(
                 entry(5, 3, 2021, UUID.randomUUID(), FOLDER_GROUP, "d", "t")));
-        assertTrue(csv, csv.startsWith("\"day\",\"month\",\"year\",\"id\",\"group\",\"desc\",\"text\"\n"));
+        assertTrue(csv, csv.startsWith("\"day\",\"month\",\"year\",\"id\",\"group\",\"desc\",\"text\","
+                + "\"created_at\",\"updated_at\",\"favorite\",\"mood\"\n"));
+    }
+
+    // ---- header v2 columns ----
+
+    @Test
+    public void roundTrip_preservesV2Columns() throws Exception {
+        UUID folderId = UUID.randomUUID();
+        DiaryEntry folder = entry(1, 4, 2024, folderId, FOLDER_GROUP, "", "");
+        DiaryEntry starred = entry(9, 4, 2024, UUID.randomUUID(), folderId, "t", "x");
+        starred.setCreatedAt(1734690000000L);
+        starred.setUpdatedAt(1734690100000L);
+        starred.setFavorite(true);
+        starred.setMood(5);
+        DiaryEntry plain = entry(10, 4, 2024, UUID.randomUUID(), folderId, "u", "y");
+        plain.setCreatedAt(7);
+        plain.setMood(1);
+        List<DiaryEntry> entries = Arrays.asList(folder, starred, plain);
+
+        String csv = write(entries);
+        assertTrue(csv, csv.contains("\"1734690000000\",\"1734690100000\",\"1\",\"5\"\n"));
+        assertTrue(csv, csv.contains("\"0\",\"0\",\"0\",\"\"\n"));
+        List<DiaryEntry> parsed = read(csv);
+
+        assertEquals(entries.size(), parsed.size());
+        for (int i = 0; i < entries.size(); i++) {
+            assertEntryEquals(entries.get(i), parsed.get(i));
+        }
+    }
+
+    @Test
+    public void read_headerV1_appliesDefaults() throws Exception {
+        UUID id = UUID.randomUUID();
+        String csv = "\"day\",\"month\",\"year\",\"id\",\"group\",\"desc\",\"text\"\n"
+                + "\"7\",\"6\",\"2021\",\"" + id + "\",\"" + FOLDER_GROUP + "\",\"d\",\"t\"\n";
+        List<DiaryEntry> parsed = read(csv);
+        assertEquals(1, parsed.size());
+        DiaryEntry e = parsed.get(0);
+        assertEntryEquals(entry(7, 6, 2021, id, FOLDER_GROUP, "d", "t"), e);
+        assertEquals(0L, e.getCreatedAt());
+        assertEquals(0L, e.getUpdatedAt());
+        assertFalse(e.isFavorite());
+        assertNull(e.getMood());
+    }
+
+    private static final String V2_HEADER =
+            "day,month,year,id,group,desc,text,created_at,updated_at,favorite,mood\n";
+
+    private static String v2Row(String createdAt, String favorite, String mood) {
+        return "1,0,2021," + UUID.randomUUID() + "," + FOLDER_GROUP + ",d,t," + createdAt + ",0,"
+                + favorite + "," + mood + "\n";
+    }
+
+    @Test
+    public void read_headerV2_acceptsValidValues() throws Exception {
+        List<DiaryEntry> parsed = read(V2_HEADER + v2Row("5", "1", "3") + v2Row("0", "0", ""));
+        assertEquals(2, parsed.size());
+        assertEquals(5L, parsed.get(0).getCreatedAt());
+        assertTrue(parsed.get(0).isFavorite());
+        assertEquals(Integer.valueOf(3), parsed.get(0).getMood());
+        assertNull(parsed.get(1).getMood());
+    }
+
+    @Test
+    public void read_headerV2_rejectsBadValues() throws Exception {
+        assertRejected(V2_HEADER + v2Row("5", "2", ""));
+        assertRejected(V2_HEADER + v2Row("5", "1", "0"));
+        assertRejected(V2_HEADER + v2Row("5", "1", "6"));
+        assertRejected(V2_HEADER + v2Row("-1", "1", ""));
+        assertRejected(V2_HEADER + v2Row("soon", "1", ""));
+    }
+
+    @Test
+    public void read_headerV2_rejectsV1LengthRows() throws Exception {
+        assertRejected(V2_HEADER + "1,0,2021," + UUID.randomUUID() + "," + FOLDER_GROUP + ",d,t\n");
     }
 
     @Test

@@ -24,16 +24,24 @@ import java.util.UUID;
  * decrypts {@code .ddbackup} files and still accepts unencrypted CSV and legacy {@code ==>>}
  * files from older versions (after the user confirms), passing their text to {@link #read}.
  *
- * <h2>Current format (written by {@link #write})</h2>
+ * <h2>Current format, header v2 (written by {@link #write} since v5.0)</h2>
  * Standard CSV (RFC 4180 quoting, written with opencsv's {@link CSVWriter}), UTF-8 when used by
  * {@link BackupFiles}. The first row is the header, then one row per {@code diary_table} row
  * (month folders and day entries alike):
  * <pre>
- *   "day","month","year","id","group","desc","text"
- *   "1","0","2021","&lt;uuid&gt;","843e44ed-6e97-4930-858f-12ead8dea0bf","",""
+ *   "day","month","year","id","group","desc","text","created_at","updated_at","favorite","mood"
+ *   "1","0","2021","&lt;uuid&gt;","843e44ed-6e97-4930-858f-12ead8dea0bf","","","0","0","0",""
  *   "14","0","2021","&lt;uuid&gt;","&lt;folder uuid&gt;","Title","Body, with ""quotes""
- *   and newlines"
+ *   and newlines","1734690000000","1734690100000","1","4"
  * </pre>
+ * {@code created_at}/{@code updated_at} are epoch milliseconds ({@code 0} = unknown),
+ * {@code favorite} is {@code 0} or {@code 1}, {@code mood} is {@code 1}-{@code 5} or empty (none).
+ *
+ * <h2>Header v1 (read-only, files exported by v2.0-v4.0)</h2>
+ * The same without the last four columns: {@code "day","month","year","id","group","desc","text"}.
+ * Rows read from it get the defaults (timestamps 0, not a favourite, no mood).
+ * {@link #HEADER_V1} files are still read; the header decides how many fields each row has.
+ * Drafts ({@link EntryDraft}) are never part of a backup.
  * Every field is quoted; quotes inside a field are doubled; commas, newlines and any other text
  * are kept verbatim inside the quotes. Records end with {@code \n}. On reading, {@code \r\n}
  * line ends are also accepted (e.g. a file re-saved on Windows); as a consequence a
@@ -56,22 +64,27 @@ import java.util.UUID;
  * <h2>Validation</h2>
  * {@link #read} parses and validates the whole file before returning, and throws
  * {@link BackupFormatException} on the first bad row, so callers can import all-or-nothing.
- * Each row needs exactly 7 fields; day 1-31, month 0-11, year 1-9999 (integers); id a UUID;
- * group a UUID or empty.
+ * Each row needs exactly as many fields as the header (7 or 11); day 1-31, month 0-11, year
+ * 1-9999 (integers); id a UUID; group a UUID or empty; timestamps integers &ge; 0; favorite 0/1;
+ * mood empty or 1-5.
  *
- * <p>When adding a column to {@link DiaryEntry}: append it to {@link #HEADER}, to
- * {@link #toRow} and to {@link #parseRow}, and keep accepting the older (shorter) header so
+ * <p>When adding a column to {@link DiaryEntry}: add a new header version (append the column),
+ * update {@link #toRow} and {@link #parseRow}, and keep accepting the older (shorter) headers so
  * existing backups still load.
  */
 public final class DiaryBackup {
-    /** Header row of the current format; also the column order of every data row. */
-    public static final String[] HEADER = {"day", "month", "year", "id", "group", "desc", "text"};
+    /** Header of v2.0-v4.0 backups (still read); also the field order of legacy records. */
+    public static final String[] HEADER_V1 = {"day", "month", "year", "id", "group", "desc", "text"};
+
+    /** Header row of the current format (v5.0+); also the column order of every data row. */
+    public static final String[] HEADER = {"day", "month", "year", "id", "group", "desc", "text",
+            "created_at", "updated_at", "favorite", "mood"};
 
     /** Field delimiter of the legacy (pre-v2.0) format. */
     static final String LEGACY_DELIMITER = "==>>";
 
-    /** Number of fields per record, in both formats. */
-    private static final int FIELD_COUNT = HEADER.length;
+    /** Number of fields per record of the legacy format and of header v1. */
+    private static final int FIELD_COUNT_V1 = HEADER_V1.length;
 
     /** Byte order mark that some editors (e.g. Excel) put at the start of UTF-8 files. */
     private static final char BOM = '\uFEFF';
@@ -132,7 +145,11 @@ public final class DiaryBackup {
                 String.valueOf(entry.getId()),
                 entry.getGroup() == null ? "" : entry.getGroup().toString(),
                 entry.getDesc() == null ? "" : entry.getDesc(),
-                entry.getText() == null ? "" : entry.getText()
+                entry.getText() == null ? "" : entry.getText(),
+                String.valueOf(entry.getCreatedAt()),
+                String.valueOf(entry.getUpdatedAt()),
+                entry.isFavorite() ? "1" : "0",
+                entry.getMood() == null ? "" : String.valueOf(entry.getMood())
         };
     }
 
@@ -150,9 +167,11 @@ public final class DiaryBackup {
                 .build();
         try {
             String[] header = reader.readNext();
-            if (header == null || !Arrays.equals(HEADER, header)) {
+            if (header == null
+                    || !(Arrays.equals(HEADER, header) || Arrays.equals(HEADER_V1, header))) {
                 throw new BackupFormatException("Unexpected header row: " + Arrays.toString(header));
             }
+            final int fieldCount = header.length;
             List<DiaryEntry> entries = new ArrayList<>();
             String[] row;
             int line = 1;
@@ -160,7 +179,7 @@ public final class DiaryBackup {
                 line++;
                 // Tolerate blank lines (e.g. a trailing empty line added by an editor).
                 if (row.length == 1 && row[0].trim().isEmpty()) continue;
-                entries.add(parseRow(row, "row " + line));
+                entries.add(parseRow(row, fieldCount, "row " + line));
             }
             return entries;
         } catch (IOException | RuntimeException e) {
@@ -180,21 +199,25 @@ public final class DiaryBackup {
         // trailing token that is empty (or whitespace, e.g. a newline added by an editor).
         String[] tokens = content.split(LEGACY_DELIMITER, -1);
         int fieldTokens = tokens.length - 1;
-        if (fieldTokens % FIELD_COUNT != 0 || !tokens[fieldTokens].trim().isEmpty()) {
+        if (fieldTokens % FIELD_COUNT_V1 != 0 || !tokens[fieldTokens].trim().isEmpty()) {
             throw new BackupFormatException(
                     "Not a diary backup (no header row, and not a valid legacy ==>> file)");
         }
-        for (int i = 0; i < fieldTokens; i += FIELD_COUNT) {
-            String[] row = Arrays.copyOfRange(tokens, i, i + FIELD_COUNT);
-            entries.add(parseRow(row, "record " + (i / FIELD_COUNT + 1)));
+        for (int i = 0; i < fieldTokens; i += FIELD_COUNT_V1) {
+            String[] row = Arrays.copyOfRange(tokens, i, i + FIELD_COUNT_V1);
+            entries.add(parseRow(row, FIELD_COUNT_V1, "record " + (i / FIELD_COUNT_V1 + 1)));
         }
         return entries;
     }
 
-    /** Validates one record (fields in {@link #HEADER} order) and builds the entry. */
-    static DiaryEntry parseRow(String[] row, String where) throws BackupFormatException {
-        if (row.length != FIELD_COUNT) {
-            throw new BackupFormatException(where + ": expected " + FIELD_COUNT
+    /**
+     * Validates one record (fields in {@link #HEADER} order; only the first 7 when
+     * {@code fieldCount} is that of {@link #HEADER_V1}) and builds the entry.
+     */
+    static DiaryEntry parseRow(String[] row, int fieldCount, String where)
+            throws BackupFormatException {
+        if (row.length != fieldCount) {
+            throw new BackupFormatException(where + ": expected " + fieldCount
                     + " fields but found " + row.length);
         }
         DiaryEntry entry = new DiaryEntry();
@@ -206,7 +229,28 @@ public final class DiaryBackup {
         entry.setGroup(group.isEmpty() ? null : parseUuid(group, "group", where));
         entry.setDesc(row[5]);
         entry.setText(row[6]);
+        if (fieldCount == HEADER.length) {
+            entry.setCreatedAt(parseLong(row[7], "created_at", where));
+            entry.setUpdatedAt(parseLong(row[8], "updated_at", where));
+            entry.setFavorite(parseInt(row[9], 0, 1, "favorite", where) == 1);
+            String mood = row[10].trim();
+            entry.setMood(mood.isEmpty() ? null
+                    : parseInt(mood, DiaryEntry.MOOD_MIN, DiaryEntry.MOOD_MAX, "mood", where));
+        }
         return entry;
+    }
+
+    private static long parseLong(String value, String field, String where)
+            throws BackupFormatException {
+        try {
+            long n = Long.parseLong(value.trim());
+            if (n < 0) {
+                throw new BackupFormatException(where + ": " + field + " out of range: " + n);
+            }
+            return n;
+        } catch (NumberFormatException e) {
+            throw new BackupFormatException(where + ": invalid " + field + ": \"" + value + "\"");
+        }
     }
 
     private static int parseInt(String value, int min, int max, String field, String where)
