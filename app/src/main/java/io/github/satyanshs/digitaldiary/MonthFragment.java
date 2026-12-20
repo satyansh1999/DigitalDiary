@@ -229,7 +229,7 @@ public class MonthFragment extends Fragment {
         View view = getView();
         if (view == null || rows == null || rows.isEmpty()) return;
         NavHelper.snackbar(MonthFragment.this, view, getString(R.string.month_deleted, title),
-                Snackbar.LENGTH_LONG)
+                DayFragment.MONTH_UNDO_DURATION_MS)
             .setAction(R.string.action_undo, v -> restore(rows))
             .show();
       }

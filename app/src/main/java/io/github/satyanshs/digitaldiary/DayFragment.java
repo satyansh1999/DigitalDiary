@@ -86,8 +86,8 @@ public class DayFragment extends Fragment {
   private static final String REQUEST_DISCARD_DRAFT = "day_discard_draft";
   private static final String PAYLOAD_TITLE = "title";
   private static final String PAYLOAD_ENTRY_ID = "entryId";
-  /** How long "March 2026 deleted · Undo" stays. */
-  private static final int MONTH_UNDO_DURATION_MS = 6000;
+  /** How long "March 2026 deleted · Undo" stays (here and on the home screen). */
+  static final int MONTH_UNDO_DURATION_MS = 6000;
 
   private AppViewModel mViewModel;
   /** Id of the month folder being shown (Safe Args {@code folderId}). */
