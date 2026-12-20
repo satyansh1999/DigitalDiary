@@ -128,7 +128,8 @@ newPin)` consumes it.
   `SKIP_LOCK_MAX_AWAY_MS` (2 minutes). Every picker callback cancels it first.
 - **Forgot PIN:** on the lock screen, with no digits typed, hold the middle strip for 2 seconds.
   A dark bottom sheet asks the security question, then the new PIN twice, then unlocks.
-- `FLAG_SECURE` is set on every window the app creates (see the table in section 1).
+- `FLAG_SECURE` is set on every window the app creates (see the table in section 1), before a dialog is first shown.
+- Secret text fields (security answer, custom question, backup password) use `flagNoExtractUi`, so a landscape fullscreen keyboard does not copy their text into its own, unprotected window.
 
 ## 5. Encrypted backup format (`.ddbackup`, version 1)
 

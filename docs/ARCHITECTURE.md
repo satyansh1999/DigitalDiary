@@ -1,63 +1,152 @@
-# DigitalDiary architecture and developer guide
+# Digital Diary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. Everything here is taken from the code on the `release/v2.0` branch. For build instructions see the [README](../README.md).
+This guide describes how the app is built so that it can be changed safely. It is written from the code on the `release/v3.0` branch. Build instructions are in the [README](../README.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
 
-All Java sources live in one package, `androidsamples.java.DigitalDiary`, under [app/src/main/java/androidsamples/java/DigitalDiary/](../app/src/main/java/androidsamples/java/DigitalDiary/). Paths below are relative to that folder unless they start with `../`.
+All Java sources are in one package, `io.github.satyanshs.digitaldiary`, under [app/src/main/java/io/github/satyanshs/digitaldiary/](../app/src/main/java/io/github/satyanshs/digitaldiary/). Class names below refer to files in that folder.
+
+Words: the database and the code say **folder** (a month row) and **entry** (a day entry). The UI says **month** and **entry**.
 
 ## Contents
 
 - [Layers](#layers)
 - [Data model](#data-model)
-- [Database version and schema changes](#database-version-and-schema-changes)
+- [Database version and migrations](#database-version-and-migrations)
+- [DAO, repository and ViewModel methods](#dao-repository-and-viewmodel-methods)
 - [Screens and navigation](#screens-and-navigation)
-- [Lock screen](#lock-screen)
-- [Export / import](#export--import)
+- [Lock screen and first-run setup](#lock-screen-and-first-run-setup)
+- [Backup export and import](#backup-export-and-import)
+- [Theming](#theming)
+- [Resource naming conventions](#resource-naming-conventions)
 - [Threading](#threading)
-- [Resources and theming](#resources-and-theming)
 - [Tests](#tests)
 - [How to make common changes](#how-to-make-common-changes)
-- [Known bugs and quirks](#known-bugs-and-quirks)
+- [Known quirks](#known-quirks)
 
 ## Layers
 
 ```mermaid
 flowchart TD
-    UI["Activities and Fragments<br/>MonthFragment, MonthPicker, DayFragment,<br/>DayViewFragment, DayEditFragment, DatePickerFragment"]
-    VM["AppViewModel"]
-    Repo["DiaryRepository (singleton)<br/>single-thread Executor for writes and backup I/O"]
-    DB["DiaryRoomDatabase (Room, version 1)<br/>file: digital_diary_table"]
-    DAO["DiaryEntryDAO"]
-    Entity["DiaryEntry (table diary_table)<br/>+ DiaryTypeConverters"]
+    subgraph Activities
+        Lock["LockScreenActivity<br/>(launcher, stealth PIN pad)"]
+        Setup["PinSetupActivity<br/>(first run)"]
+        Main["MainActivity<br/>(toolbar + NavHostFragment,<br/>BackupHost)"]
+    end
+    subgraph Screens["Fragments and sheets (nav_graph.xml)"]
+        UI["MonthFragment, MonthPickerSheet, DayFragment,<br/>DayViewFragment, DayEditFragment, SettingsFragment"]
+        Helpers["NavHelper, Dialogs, DateLabels, ThemePrefs"]
+    end
+    subgraph Security["Lock and PIN"]
+        AppLock["AppLock<br/>(ProcessLifecycleOwner)"]
+        PinFlows["PinFlows"]
+        PinUI["PinSheet, SecurityQuestionSheet,<br/>PinPadView, PinEntryViews, QuestionForm"]
+        PinManager["PinManager<br/>CredentialHasher, PinRules,<br/>LockoutPolicy, PinBuffer"]
+        Env["SecurityEnv<br/>(KeyValueStore, Clock)"]
+        Prefs[("security_prefs<br/>SharedPreferences")]
+    end
+    subgraph Backup["Encrypted backup"]
+        BackupFlows["BackupFlows"]
+        Controller["BackupController<br/>(SAF pickers, sheets, toasts)"]
+        BVM["BackupViewModel"]
+        Files["BackupFiles<br/>BackupCrypto, DiaryBackup"]
+    end
+    subgraph Data["Data"]
+        VM["AppViewModel"]
+        Repo["DiaryRepository<br/>(singleton, write executor)"]
+        DB["DiaryRoomDatabase<br/>digital_diary.db"]
+        DAO["DiaryEntryDAO"]
+        Entity["DiaryEntry, FolderSummary,<br/>DiaryTypeConverters"]
+    end
     App["DiaryApplication.onCreate()"]
-    Lock["AppLock<br/>(ProcessLifecycleOwner observer)"]
-    Backup["DiaryBackup<br/>(file format, no Android deps)"]
+    SecExec["SecurityExecutor<br/>(background thread)"]
 
-    App -- "DiaryRepository.init(context)" --> Repo
-    App -- "AppLock.init()" --> Lock
-    UI -- "isLocked / markUnlocked / skipNextLock" --> Lock
-    UI -- "MonthFragment: write / read diary.csv<br/>(runs on the repository executor)" --> Backup
-    UI -- "calls / observes LiveData" --> VM
+    App --> Repo
+    App --> AppLock
+    App --> Helpers
+    Lock --> PinManager
+    Lock --> Setup
+    Lock --> Main
+    Setup --> PinManager
+    Main -- "onStart: locked?" --> AppLock
+    Main --> UI
+    UI --> VM
+    UI --> Helpers
+    UI -- "SettingsFragment" --> PinFlows
+    UI -- "SettingsFragment" --> BackupFlows
+    PinFlows --> PinUI
+    PinUI --> PinManager
+    PinManager --> Env
+    Env --> Prefs
+    PinUI --> SecExec
+    Lock --> SecExec
+    BackupFlows -- "via BackupHost" --> Controller
+    Controller --> BVM
+    Controller -- "launchExternal" --> AppLock
+    BVM --> Files
+    BVM --> SecExec
+    BVM -- "exportEntries / importEntries" --> Repo
     VM --> Repo
-    Repo -- "builds" --> DB
-    DB -- "journalEntryDao()" --> DAO
+    Repo --> DB
+    DB --> DAO
     DAO --> Entity
 ```
 
-| Layer | File | Notes |
-|---|---|---|
-| Application | [DiaryApplication.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryApplication.java) | Registered in the manifest as `android:name=".DiaryApplication"`. Calls `DiaryRepository.init(this)` and `AppLock.init()`. |
-| App lock state | [AppLock.java](../app/src/main/java/androidsamples/java/DigitalDiary/AppLock.java) | Static locked/unlocked flag driven by `ProcessLifecycleOwner`. See [Lock screen](#lock-screen). |
-| Backup format | [DiaryBackup.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryBackup.java) | Writes and reads `diary.csv`. Plain Java, unit-tested. See [Export / import](#export--import). |
-| Entity | [DiaryEntry.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryEntry.java) | One Room entity for both month folders and diary entries. |
-| DAO | [DiaryEntryDAO.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryEntryDAO.java) | Insert/update/delete plus `LiveData` queries, and `getAllEntriesNow()` / `insertAllIgnoringConflicts()` for backup (see [Folders and entries share one table](#folders-and-entries-share-one-table)). |
-| Database | [DiaryRoomDatabase.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryRoomDatabase.java) | `@Database(entities = {DiaryEntry.class}, version = 1, exportSchema = false)`, uses `DiaryTypeConverters`. |
-| Repository | [DiaryRepository.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryRepository.java) | Process-wide singleton. Builds the database (file name `digital_diary_table`) and wraps every DAO call. `getInstance()` throws if `init()` was not called. Also runs backup export/import (`exportEntries`, `importEntries`) and reports the outcome through a `ResultCallback` on the main thread. |
-| ViewModel | [AppViewModel.java](../app/src/main/java/androidsamples/java/DigitalDiary/AppViewModel.java) | Thin pass-through to the repository (including `exportEntries` / `importEntries`), plus `loadEntry(UUID)` / `getEntryLiveData()` (a `switchMap` over the selected ID). There is no ViewModel factory; the no-arg constructor calls `DiaryRepository.getInstance()`. |
-| UI | Activities and fragments | See [Screens and navigation](#screens-and-navigation). |
+Every class, by area:
 
-ViewModel scoping:
-- `MonthFragment`, `MonthPicker` and `DayFragment` use `new ViewModelProvider(this)` (fragment-scoped), so each has its own selected entry ID.
-- `DayViewFragment` and `DayEditFragment` use `new ViewModelProvider(requireActivity())`, so they share one activity-scoped instance and its selected entry ID.
+| Area | Class | Role |
+|---|---|---|
+| Start-up | `DiaryApplication` | `Application` subclass (manifest `android:name`). `onCreate` calls `DiaryRepository.init`, `AppLock.init` and `ThemePrefs.applySaved`. |
+| Activities | `LockScreenActivity` | Launcher. Stealth PIN pad; first run hands over to `PinSetupActivity`. See [Lock screen](#lock-screen-and-first-run-setup). |
+| | `PinSetupActivity` | First-run setup (welcome, choose and confirm PIN, practice, security question, done). Not exported. |
+| | `MainActivity` | Hosts the toolbar and the `NavHostFragment`; re-shows the lock screen in `onStart` when locked; implements `BackupHost`. Not exported. |
+| Screens | `MonthFragment` | Home: list of months with entry counts. |
+| | `MonthPickerSheet` | Bottom sheet: create a month or change one's month/year. |
+| | `DayFragment` | Entries of one month; swipe/long-press delete with Undo. |
+| | `DayViewFragment` | Read-only entry. |
+| | `DayEditFragment` | Entry editor. |
+| | `SettingsFragment` | `PreferenceFragmentCompat` on `res/xml/settings.xml`. |
+| UI helpers | `NavHelper` | Guarded `navigate`, Snackbar messages for the previous screen, Snackbars tied to a view's lifecycle, dynamic toolbar titles. |
+| | `Dialogs` | Material alert dialog builders (`builder`, `destructive`) and `show`, which marks the window secure. |
+| | `DateLabels` | Localised date labels and `MaterialDatePicker` UTC conversions. Pure Java. |
+| | `ThemePrefs` | Theme setting (System default / Light / Dark) mapped to `AppCompatDelegate` night modes. |
+| | `SecureListPreferenceDialog` | Material 3, `FLAG_SECURE` replacement for the Theme `ListPreference` dialog. |
+| Data | `DiaryEntry` | The one Room entity (`diary_table`), holding both month folders and entries. |
+| | `FolderSummary` | Query result: a folder row (`@Embedded`) plus `entryCount`. Not a table. |
+| | `DiaryEntryDAO` | Room DAO. |
+| | `DiaryRoomDatabase` | `@Database(version = 1, exportSchema = false)`. |
+| | `DiaryTypeConverters` | `UUID` ⇄ TEXT. |
+| | `DiaryRepository` | Singleton; builds the database, runs writes and backup DB work on a single-thread executor. |
+| | `AppViewModel` | Thin pass-through to the repository; each screen gets its own instance. |
+| | `EntryDateComparator` | Sorts entries by year, month, day (oldest first). |
+| App lock | `AppLock` | Process-wide locked flag driven by `ProcessLifecycleOwner`; `launchExternal` for the file pickers. |
+| PIN logic (pure Java except `get`) | `PinManager` | Set, verify, change and reset the PIN and security question, with persisted lockouts. |
+| | `CredentialHasher` | Salted PBKDF2 records for the PIN and answer. |
+| | `PinRules` | Rules for a new PIN (5-12 digits, 1-6, no repeats or runs). |
+| | `LockoutPolicy` | Failures → wait tables for PIN and answer. |
+| | `PinBuffer` | Typed digits in a wipeable `char[]`. |
+| | `KeyValueStore`, `Clock` | Interfaces that keep `PinManager` free of Android types. |
+| | `SecurityEnv` | Android implementations: private `SharedPreferences` (`security_prefs`) and `SystemClock`. |
+| PIN UI | `PinFlows` | Public entry points: `showChangePin`, `showChangeSecurityQuestion`, `requirePin`. |
+| | `PinSheet` | Bottom sheet with a visible keypad: verify, or change PIN. |
+| | `SecurityQuestionSheet` | Bottom sheet: edit the question (after a PIN check) or recover a forgotten PIN. |
+| | `PinPadView` | Custom view: keypad in `MODE_STEALTH`, `MODE_PRACTICE` or `MODE_VISIBLE`, with TalkBack virtual buttons. |
+| | `PinEntryViews`, `QuestionForm` | View holders for `view_pin_pad_entry.xml` and `sheet_security_question_form.xml`. |
+| | `SecureTaskViewModel` | Base ViewModel that runs one slow task on `SecurityExecutor` and publishes its outcome as `LiveData`. |
+| | `SecurityText` | Shared toasts and duration text ("5 min"). |
+| Backup | `BackupFlows` | Public entry points: `startExport`, `startImport` (the Activity must implement `BackupHost`). |
+| | `BackupHost` | Interface: `getBackupController()`. |
+| | `BackupController` | File pickers (Storage Access Framework), sheets, dialogs and result toasts. Created in `MainActivity.onCreate`. |
+| | `BackupViewModel` | Activity-scoped state machine and background work of export and import. |
+| | `BackupPasswordSheet` | Backup password sheet (export: password + confirm; import: one field). |
+| | `BackupConfirmDialog` | "Unencrypted older backup" confirmation. |
+| | `BackupProgressDialog` | Non-cancellable progress dialog. |
+| | `BackupFiles` | Entries ⇄ file bytes: gzip + encrypt, size caps, plain CSV/legacy reading. Pure Java. |
+| | `BackupCrypto` | The `.ddbackup` v1 container (PBKDF2 + AES-256-GCM). Pure Java. |
+| | `DiaryBackup` | The CSV payload (v2 header format, legacy `==>>` reader, validation). Pure Java. |
+| | `BackupException` | Failure reasons (`NOT_A_BACKUP`, `WRONG_PASSWORD`, `DAMAGED`, ...). |
+| Screen protection | `SecureWindows` | Sets `FLAG_SECURE` on an Activity or dialog window (unless `BuildConfig.SECURE_WINDOWS` is false). |
+| | `SecureBottomSheet` | Base of the security sheets: secure, fully expanded, not draggable, optional dark theme. |
+| | `SecureDialogFragment` | Base of the backup dialogs: secure window. |
+| Threads | `SecurityExecutor` | One background thread (`DigitalDiary-security`) for hashing and decryption, results on the main thread. |
 
 ## Data model
 
@@ -65,58 +154,43 @@ ViewModel scoping:
 
 | Java field | Column | Type in DB | Default (constructor) | Meaning |
 |---|---|---|---|---|
-| `mUid` (public, `@PrimaryKey`, `@NonNull`) | `id` | TEXT (UUID) | `UUID.randomUUID()` | Row ID |
-| `mGroup` | `group` | TEXT (UUID) | `843e44ed-6e97-4930-858f-12ead8dea0bf` | Parent folder ID, or the root sentinel for folders |
-| `mText` | `text` | TEXT | `""` | Entry body |
-| `mDesc` | `desc` | TEXT | `""` | Short description |
+| `mId` (public, `@PrimaryKey`, `@NonNull`) | `id` | TEXT (UUID) | `UUID.randomUUID()` | Row ID |
+| `mGroup` | `group` | TEXT (UUID) | `DiaryEntry.FOLDER_GROUP` | `FOLDER_GROUP` for a month folder; the folder's `id` for an entry |
+| `mText` | `text` | TEXT | `""` | Entry text (empty for folders) |
+| `mDesc` | `desc` | TEXT | `""` | Entry Title (empty for folders) |
 | `mDay` | `day` | INTEGER | `1` | Day of month, 1-31 |
 | `mMonth` | `month` | INTEGER | `0` | Month, **0-based** (`0` = January, as in `java.util.Calendar`) |
 | `mYear` | `year` | INTEGER | `2021` | Year |
 
-`group` is an SQL keyword, so DAO queries quote it with backticks.
+`group` is an SQL keyword, so the DAO queries quote it with backticks. Accessors are `getId`/`setId`, `getGroup`/`setGroup`, `getDesc`, `getText`, `getDay`, `getMonth`, `getYear` and their setters.
 
 ### Folders and entries share one table
 
-There is no separate folder table. The hierarchy is encoded in the `group` column:
+There is no folder table. The hierarchy lives in the `group` column:
 
-- A **month folder** is a `DiaryEntry` whose `group` is the root sentinel UUID `843e44ed-6e97-4930-858f-12ead8dea0bf`. Only its `month` and `year` matter; `text` and `desc` stay empty. The sentinel is defined twice: as the default in the `DiaryEntry` constructor and as `MainActivity.grp`.
-- A **diary entry** is a `DiaryEntry` whose `group` is the `id` of its folder.
+- A **month folder** is a row whose `group` is the sentinel `DiaryEntry.FOLDER_GROUP` (`843e44ed-6e97-4930-858f-12ead8dea0bf`). Only `month` and `year` matter. A new `DiaryEntry()` is a folder by default; `MonthPickerSheet` relies on that.
+- An **entry** is a row whose `group` is its folder's `id`. `DayEditFragment` calls `setGroup(folderId)` on new entries.
 
-Queries that depend on this:
+Never change the sentinel: it is stored in every existing row and every backup file.
 
-| DAO method | SQL | Used for |
-|---|---|---|
-| `getAllGroups(grp)` | `SELECT * FROM diary_table WHERE group = :grp` | Folder list. `DiaryRepository.getAllGroups()` passes `MainActivity.grp`. |
-| `getAllEntriesOfGroup(group)` | Same SQL as above | Entries in a folder. |
-| `getEntry(id)` | `WHERE id = :id` | One row (entry or folder). |
-| `deleteGroup(group)` | `DELETE ... WHERE group = :group OR id = :group` | Deletes a folder row and all its entries in one statement. |
-| `getAllEntries()` | `SELECT * FROM diary_table`, as `LiveData` | Exposed through the repository and ViewModel; no screen uses it at present. |
-| `getAllEntriesNow()` | Same SQL, returns a plain `List` (blocking; Room throws if called on the main thread) | Backup export, on the repository executor. |
-| `insertAllIgnoringConflicts(list)` | `@Insert(onConflict = IGNORE)`, one transaction | Backup import. Rows whose `id` already exists are skipped, not replaced; the returned row ID is `-1` for each skipped row. |
-| `deleteAll()` | Whole table | "Delete Data". |
+`UUID` fields are stored as their canonical TEXT form through `DiaryTypeConverters`. Existing databases and backup files depend on this representation.
 
-The plain `insert` keeps Room's default `ABORT` strategy; it is only used for new rows with random IDs.
+Ordering: only `getFolderSummaries` sorts in SQL (newest month first). `DayFragment` sorts a month's entries in memory with `EntryDateComparator` (oldest first).
 
-Sorting is done in memory, not in SQL: both list adapters call `Collections.sort(list, new entryCompare())`, which orders by year, then month, then day ([entryCompare.java](../app/src/main/java/androidsamples/java/DigitalDiary/entryCompare.java)).
+## Database version and migrations
 
-### Type converters
-
-[DiaryTypeConverters.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryTypeConverters.java) maps `UUID` to and from its `toString()` form, so `id` and `group` are stored as TEXT. Existing databases and export files depend on this representation, so keep the converter if you touch UUID handling.
-
-## Database version and schema changes
-
-- The database is at **version 1** and has never been migrated.
-- `exportSchema = false`, so there is no schema JSON history in the repo.
+- Database file: **`digital_diary.db`** (`DiaryRepository.DATABASE_NAME`). It was `digital_diary_table` under the old app ID; the new app ID is a fresh install, so the rename lost nothing. Do not rename it again without code that moves the old file, or Room will open a new, empty database.
+- Schema **version 1**, never migrated. `exportSchema = false`, so there is no schema JSON in the repo.
 - `DiaryRepository` builds the database with `Room.databaseBuilder(...).build()`: no `addMigrations(...)` and no `fallbackToDestructiveMigration()`.
 
 Consequences:
-- If you change the entity (add, rename or remove a column) **without** bumping `version`, Room throws at start-up because the schema hash no longer matches.
-- If you bump `version` **without** a `Migration`, Room throws because no migration path exists. Do not add `fallbackToDestructiveMigration()` unless losing every diary entry on upgrade is acceptable.
+- Changing the entity without bumping `version` makes Room throw at start-up (schema hash mismatch).
+- Bumping `version` without a `Migration` makes Room throw (no migration path). Do not add `fallbackToDestructiveMigration()`: it would wipe every diary on upgrade.
 
 Procedure for a schema change:
 1. Edit `DiaryEntry`.
-2. Increase `version` in `@Database` in `DiaryRoomDatabase`.
-3. Write a `Migration` for the step, for example:
+2. Increase `version` in `@Database` on `DiaryRoomDatabase`.
+3. Write a `Migration` for the step and register it in `DiaryRepository` with `.addMigrations(...)` before `.build()`:
    ```java
    static final Migration MIGRATION_1_2 = new Migration(1, 2) {
        @Override public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -124,298 +198,333 @@ Procedure for a schema change:
        }
    };
    ```
-   and register it in `DiaryRepository` with `.addMigrations(MIGRATION_1_2)` before `.build()`.
-4. Recommended: set `exportSchema = true` and add `annotationProcessorOptions { arguments += ["room.schemaLocation": "$projectDir/schemas".toString()] }` under `defaultConfig.javaCompileOptions` in [app/build.gradle](../app/build.gradle), and commit the generated JSON, so later migrations can be checked and tested.
-5. Update [export/import](#export--import) if the new field should be backed up.
-6. Test the upgrade on a device that already has v1 data, not only on a fresh install.
+4. Recommended: set `exportSchema = true`, add `annotationProcessorOptions { arguments += ["room.schemaLocation": "$projectDir/schemas".toString()] }` under `defaultConfig.javaCompileOptions` in [app/build.gradle](../app/build.gradle), and commit the generated JSON so later migrations can be tested.
+5. Update the backup payload if the field should be backed up (see [Add a field to entries](#add-a-field-to-entries)).
+6. Test the upgrade on a device that already has version-1 data, not only on a fresh install.
+
+`FolderSummary` is a query result, not a table, so changing it does not change the schema.
+
+## DAO, repository and ViewModel methods
+
+`AppViewModel` → `DiaryRepository` → `DiaryEntryDAO`. Writes are fire-and-forget on the repository executor (no completion callback); reads are Room `LiveData`.
+
+| `AppViewModel` | `DiaryRepository` | `DiaryEntryDAO` (SQL) | Used by |
+|---|---|---|---|
+| `insert(entry)` | `insert` (executor) | `@Insert` (ABORT on duplicate id) | `MonthPickerSheet` (new folder), `DayEditFragment` (new entry), `DayFragment` (Undo) |
+| `update(entry)` | `update` (executor) | `@Update` | `MonthPickerSheet` (change month), `DayEditFragment` |
+| `delete(entry)` | `delete` (executor) | `@Delete` (one row, no cascade) | `DayFragment`, `DayViewFragment`, `DayEditFragment` |
+| `deleteFolder(id)` | `deleteFolder` (executor) | ``DELETE ... WHERE `group` = :folderId OR id = :folderId`` | `MonthFragment`, `DayFragment` |
+| `deleteAll()` (package-private) | `deleteAll` (executor) | `DELETE FROM diary_table` | `SettingsFragment` |
+| `getEntry(id)` | `getEntry` | `WHERE id = :id` | `DayFragment` (folder row), `DayViewFragment`, `DayEditFragment`, `MonthPickerSheet` |
+| `getEntriesInFolder(id)` | `getEntriesInFolder` | ``WHERE `group` = :folderId`` | `DayFragment` |
+| `getAllFolders()` | `getAllFolders` | `getAllFolders(FOLDER_GROUP)`, same SQL | `MonthPickerSheet` ("already exists" check) |
+| `getFolderSummaries()` | `getFolderSummaries` | folders + `COUNT(*)` subquery, `ORDER BY year DESC, month DESC` | `MonthFragment`, `SettingsFragment` (delete-all counts) |
+| `getAllEntries()` | `getAllEntries` | `SELECT * FROM diary_table` (`LiveData`) | no caller |
+| `exportEntries(sink, cb)` | `exportEntries` (executor) | `getAllEntriesNow()` (blocking `List`) | `BackupViewModel` |
+| `importEntries(source, cb)` | `importEntries` (executor) | `insertAllIgnoringConflicts(list)` (`IGNORE`, one transaction; `-1` per skipped row) | `BackupViewModel` |
+| `loadEntry(id)`, `getEntryLiveData()` | | `switchMap` over `getEntry` | no caller (kept for compatibility) |
+
+`DiaryRepository.getInstance()` throws `IllegalStateException` if `init` has not run. `AppViewModel` has only a no-arg constructor (default factory). Every screen uses its own instance (`new ViewModelProvider(this)`), and `getEntry` returns a new `LiveData` per call, so screens call it once in `onCreate` and keep the result.
+
+`ResultCallback` (`onSuccess`/`onError`), `BackupSource`, `BackupSink` and `ImportResult(added, skipped)` are nested in `DiaryRepository`; callbacks run on the main thread.
 
 ## Screens and navigation
 
 ### Activities
 
-[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) declares two activities:
+[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) declares three activities and no permissions. `allowBackup="false"`; [data_extraction_rules.xml](../app/src/main/res/xml/data_extraction_rules.xml) and [backup_descriptor.xml](../app/src/main/res/xml/backup_descriptor.xml) exclude every domain.
 
-| Activity | Role |
-|---|---|
-| [LockScreenActivity](../app/src/main/java/androidsamples/java/DigitalDiary/LockScreenActivity.java) | Launcher (`MAIN`/`LAUNCHER`, the only exported activity), theme `Theme.DigitalDiary.NoActionBar`. Also started by `MainActivity` to re-lock. See [Lock screen](#lock-screen). |
-| [MainActivity](../app/src/main/java/androidsamples/java/DigitalDiary/MainActivity.java) | Hosts a `NavHostFragment` (`R.id.nav_host_fragment` in [activity_main.xml](../app/src/main/res/layout/activity_main.xml)) with [nav_graph.xml](../app/src/main/res/navigation/nav_graph.xml). `android:exported="false"`, no intent filter: only the app itself can start it. |
+| Activity | Exported | Theme | Role |
+|---|---|---|---|
+| `LockScreenActivity` | yes (`MAIN`/`LAUNCHER`) | `Theme.DigitalDiary.Stealth` | Stealth PIN pad; starts setup on first run. |
+| `PinSetupActivity` | no | `Theme.DigitalDiary` | First-run setup. |
+| `MainActivity` | no | `Theme.DigitalDiary` | Hosts [activity_main.xml](../app/src/main/res/layout/activity_main.xml): a `CoordinatorLayout` with an `AppBarLayout`/`MaterialToolbar` and the `NavHostFragment` (`R.id.nav_host_fragment`). |
 
-`MainActivity` also:
-- stores the `NavController` in a **static** field, `MainActivity.navController`, which most fragments use to navigate;
-- implements `MonthFragment.GroupCallbacks` (`onMonthAdded`, `onMonthSelected`) and `DayFragment.Callbacks` (`onEntrySelected`). Those fragments cast their host activity to these interfaces in `onAttach`, so they can only be hosted by `MainActivity`;
-- provides static helpers `getMonthYear(month, year)` (e.g. "March, 2022", from a month-name map filled in `onCreate`) and `getSuperscript(day)` ("st", "nd", "rd", "th");
-- calls `AppCompatDelegate.setDefaultNightMode(MODE_NIGHT_NO)` in `onCreate`;
-- in `onStart`, if `AppLock.isLocked()`, starts `LockScreenActivity.newRelockIntent(this)` on top of itself with no transition animation (see [Lock screen](#lock-screen)).
-
-The action bar is not connected to the `NavController` (no `setupActionBarWithNavController`), so there is no Up arrow; back navigation is the system Back button. Fragments return to the previous screen with `requireActivity().onBackPressed()`, except that deleting an entry in `DayEditFragment` pops back to `DayFragment` (`navController.popBackStack(R.id.DayFragment, false)`).
+`MainActivity.onCreate` sets `FLAG_SECURE`, creates the `BackupController` (it registers result launchers, so it must happen before `STARTED`), sets `SOFT_INPUT_ADJUST_RESIZE`, and calls `NavigationUI.setupActionBarWithNavController` with `monthFragment` as the only top-level destination. Up (`onSupportNavigateUp`) is routed through the back dispatcher, so screens that intercept Back (the editor's "Discard changes?") also intercept Up. `onStart` shows the lock screen when `AppLock.isLocked()`.
 
 ### Navigation graph
 
+[nav_graph.xml](../app/src/main/res/navigation/nav_graph.xml), start destination `monthFragment`:
+
 ```mermaid
 flowchart LR
-    Lock["LockScreenActivity"] -- "correct passcode<br/>(Intent, NEW_TASK | CLEAR_TASK)" --> Month
-    subgraph MainActivity ["MainActivity / nav_graph.xml"]
-        Month["monthFragment<br/>MonthFragment (start)"]
-        Picker["monthPicker<br/>MonthPicker<br/>args: id, edit"]
-        Day["DayFragment<br/>args: group"]
-        View["dayViewFragment<br/>DayViewFragment<br/>args: id"]
-        Edit["DayEditFragment<br/>args: entryId, edit, group"]
-        Date["DatePickerFragment (dialog)<br/>args: edit"]
-        Month -- "monthAddedAction" --> Picker
-        Month -- "groupSelectedAction" --> Day
-        Day -- "addEntryAction" --> Edit
-        Day -- "action_DayFragment_to_dayViewFragment" --> View
-        View -- "action_dayViewFragment_to_DayEditFragment" --> Edit
-        Edit -- "datePickerAction" --> Date
-    end
-    MainActivity -. "MainActivity.onStart while locked<br/>(relock mode, on top of any screen)" .-> Lock
+    Month["monthFragment<br/>MonthFragment (start)"]
+    Sheet{{"monthPickerSheet (dialog)<br/>MonthPickerSheet<br/>folderId: UUID? = null"}}
+    Day["dayFragment<br/>DayFragment<br/>folderId: UUID"]
+    View["dayViewFragment<br/>DayViewFragment<br/>entryId: UUID"]
+    Edit["dayEditFragment<br/>DayEditFragment<br/>folderId: UUID, entryId: UUID? = null"]
+    Settings["settingsFragment<br/>SettingsFragment"]
+
+    Month -- openMonthAction --> Day
+    Month -- editMonthAction --> Sheet
+    Month -- openSettingsAction --> Settings
+    Sheet -- "openMonthAction<br/>(popUpTo sheet, inclusive)" --> Day
+    Day -- addEntryAction --> Edit
+    Day -- editEntryAction --> Edit
+    Day -- viewEntryAction --> View
+    Day -- editMonthAction --> Sheet
+    View -- editEntryAction --> Edit
 ```
 
-| Destination ID | Class | Safe-args arguments (all required) | Outgoing actions |
+| Destination | Class | Safe Args arguments | Actions |
 |---|---|---|---|
-| `monthFragment` (start) | `MonthFragment` | none | `groupSelectedAction` → `DayFragment`; `monthAddedAction` → `monthPicker` |
-| `monthPicker` | `MonthPicker` | `id: UUID`, `edit: boolean` | none |
-| `DayFragment` | `DayFragment` | `group: UUID` (folder ID) | `addEntryAction` → `DayEditFragment`; `action_DayFragment_to_dayViewFragment` → `dayViewFragment` |
-| `dayViewFragment` | `DayViewFragment` | `id: UUID` (entry ID) | `action_dayViewFragment_to_DayEditFragment` → `DayEditFragment` |
-| `DayEditFragment` | `DayEditFragment` | `entryId: UUID`, `edit: boolean`, `group: UUID` | `datePickerAction` → `DatePickerFragment` |
-| `DatePickerFragment` (`<dialog>`) | `DatePickerFragment` | `edit: boolean` (not read by the class) | none |
+| `monthFragment` (start, label `@string/app_name`) | `MonthFragment` | none | `openMonthAction` → `dayFragment`; `editMonthAction` → `monthPickerSheet`; `openSettingsAction` → `settingsFragment` |
+| `monthPickerSheet` (`<dialog>`) | `MonthPickerSheet` | `folderId: UUID`, nullable, default `null` (null = create) | `openMonthAction` → `dayFragment`, `popUpTo` the sheet inclusive (closes the sheet) |
+| `dayFragment` | `DayFragment` | `folderId: UUID` | `addEntryAction`, `editEntryAction` → `dayEditFragment`; `viewEntryAction` → `dayViewFragment`; `editMonthAction` → `monthPickerSheet` |
+| `dayViewFragment` | `DayViewFragment` | `entryId: UUID` | `editEntryAction` → `dayEditFragment` |
+| `dayEditFragment` | `DayEditFragment` | `folderId: UUID`; `entryId: UUID`, nullable, default `null` (null = new entry) | none |
+| `settingsFragment` (label `@string/title_settings`) | `SettingsFragment` | none | none |
 
-Transitions: the slide actions use `slide_in_right` / `slide_out_left` (pop: `slide_in_left` / `slide_out_right`); `DayFragment` → `dayViewFragment` uses `fade_in` / `fade_out`.
+Fragment-to-fragment actions use `nav_enter` / `nav_exit` / `nav_pop_enter` / `nav_pop_exit`; the sheet actions have no animation. Destination labels become toolbar titles; `dayFragment` (the month) and `dayEditFragment` ("New entry" / "Edit entry") set their titles in code with `NavHelper.setTitle`.
 
-The safe-args Gradle plugin (`androidx.navigation.safeargs`) generates `*Directions` and `*Args` classes from the graph at build time (for example `MonthFragmentDirections.monthAddedAction(id, edit)` and `DayFragmentArgs.fromBundle(getArguments()).getGroup()`). They are not in the source tree; rebuild after editing the graph.
+The Safe Args plugin generates `*Args` and `*Directions` classes at build time (for example `MonthFragmentDirections.openMonthAction(folderId)`, `DayFragmentArgs.fromBundle(...).getFolderId()`). Optional arguments are set on the action object (`action.setFolderId(...)`, `action.setEntryId(...)`). Renaming an ID, action or argument renames these methods; rebuild after editing the graph.
+
+### `NavHelper`
+
+- `navigate(fragment, directions)` navigates only if the current destination has that action, so double taps or taps while a sheet is opening are ignored. All screens navigate through it.
+- `postMessage(fragment, message)` (or `postMessage(fragment, destinationId, message)`) puts a message in the previous back-stack entry's `SavedStateHandle`; `showMessages(fragment, view)` (called in `onViewCreated` by `MonthFragment`, `DayFragment`, `DayViewFragment`) shows it as a Snackbar. Used for "Entry added", "Entry updated", "Entry deleted" and "March 2026 deleted".
+- `snackbar(...)` builds a Snackbar that is dismissed when the fragment's view is destroyed.
+- `setTitle(fragment, title)` sets the support action bar title.
+
+Going back is `NavHostFragment.findNavController(this).popBackStack()`; deleting from the editor pops to `dayFragment` (skipping the deleted entry's view).
+
+### Dialogs and sheets outside the graph
+
+| Shown by | What | How |
+|---|---|---|
+| `MonthFragment`, `DayFragment`, `DayViewFragment`, `DayEditFragment`, `SettingsFragment` | Delete / discard / delete-all confirmations | `Dialogs.show(Dialogs.destructive(...))`: plain `AlertDialog`s, not restored after rotation |
+| `MonthFragment`, `DayFragment` | Row menus (`menu_month_row`, `menu_entry_row`) | `PopupMenu` |
+| `DayEditFragment` | Date picker | `MaterialDatePicker` in the child fragment manager (tag `datePicker`), re-attached after rotation |
+| `SettingsFragment` | Theme choice | `SecureListPreferenceDialog` |
+| `PinFlows` | `PinSheet`, `SecurityQuestionSheet` (EDIT) | Activity fragment manager; result via Fragment Result API (`PinFlows.RESULT_OK`) |
+| `LockScreenActivity` | `SecurityQuestionSheet` (RECOVER) | Hold-to-recover on the pad |
+| `BackupController` | `BackupPasswordSheet`, `BackupConfirmDialog`, `BackupProgressDialog` | Driven by `BackupViewModel.getState()` |
+
+Toolbar menus are added with `MenuProvider` tied to the view lifecycle (`menu_month`: Settings; `menu_day`: Change month, Delete month; `menu_day_view`: Edit, Delete; `menu_day_edit`: Save, Delete).
 
 ### What each screen does
 
-All fragments observe `LiveData` with `getViewLifecycleOwner()` (`MonthFragment` in `onCreateView`, the others in `onViewCreated`), so observers are removed with the view.
+- **`MonthFragment`**: observes `getFolderSummaries()` into a `ListAdapter` (`item_month.xml`: badge, "March 2026", entry count). Row tap → `openMonthAction`; ⋮ or long press → Change month (`editMonthAction` with `folderId`) or Delete month (confirmation with the count, then `deleteFolder` and a Snackbar). The "New month" extended FAB → `editMonthAction()` (create). Gear → `openSettingsAction`. `shrinkFabOnScroll` collapses the FAB while scrolling down (shared with `DayFragment`).
+- **`MonthPickerSheet`**: year field with ‹ › (1-9999) and a 4×3 grid of checkable month buttons (`item_month_button.xml`). Observes `getAllFolders()` to detect a month that already exists: in create mode the button turns into "Open" and opens it; in change mode Save is disabled. Create inserts a `new DiaryEntry()` and navigates with `openMonthAction`; Save updates the folder (its entries keep their dates) and dismisses. Selection survives rotation (instance state). Window secured in `onStart`.
+- **`DayFragment`**: observes the folder row (title, empty-state text) and `getEntriesInFolder`, sorted with `EntryDateComparator`. Cards (`item_entry.xml`) show day, weekday, Title or "Untitled", preview, and the full date when the entry is outside the month. Tap → `viewEntryAction`; FAB / "Write first entry" → `addEntryAction`; long press → Edit (`editEntryAction`) / Delete; swipe left or right (`ItemTouchHelper`) → delete with Undo (re-inserts the same row). Edit and Delete are also accessibility actions. Toolbar: Change month, Delete month (confirm, `deleteFolder`, post message, pop).
+- **`DayViewFragment`**: full date (`DateLabels.fullDate`), selectable Title and text. Edit → `editEntryAction(entry.getGroup())` with `entryId`; Delete → confirm, delete, post "Entry deleted", pop.
+- **`DayEditFragment`**: date button (`MaterialDatePicker`, UTC millis via `DateLabels`), Title and text. New entries wait for the folder row to pick the default date (`DateLabels.defaultEntryDate`) and focus the Title; existing entries fill the form once on first load. Date, "loaded" flag and initial values are kept in instance state. An `OnBackPressedCallback` is enabled while the form differs from its starting values ("Discard changes?"). Save inserts or updates and posts "Entry added" / "Entry updated"; a new entry with empty Title and text is dropped. Delete (edit only) pops to `dayFragment`.
+- **`SettingsFragment`**: Change PIN / security question → `PinFlows`; Export / Import backup → `BackupFlows`; Theme → `ThemePrefs.apply` (AppCompat recreates the activities); Delete all data → `PinFlows.requirePin(..., REQUEST_DELETE_ALL, ...)`, then a confirmation with month and entry counts and an "Export first" neutral button; About shows `BuildConfig.VERSION_NAME`. The Delete-all title is set in code (red), which is why it has no `android:title` in [settings.xml](../app/src/main/res/xml/settings.xml).
 
-- **[MonthFragment](../app/src/main/java/androidsamples/java/DigitalDiary/MonthFragment.java)**: lists folders (`getAllGroups()`) in a `RecyclerView` (item layout `fragment_entry_month.xml`). FAB → `onMonthAdded(randomUUID, false)`. Item tap → `onMonthSelected(folderId)`. Pencil icon → `monthAddedAction(folderId, true)`. Delete icon → confirm, then `deleteGroup(folderId)`. Overflow menu ([fragment_months_list.xml](../app/src/main/res/menu/fragment_months_list.xml)): Export Data, Import Data, Delete Data.
-- **[MonthPicker](../app/src/main/java/androidsamples/java/DigitalDiary/MonthPicker.java)**: a year field and twelve month buttons. The year field starts at the current year; in edit mode it is replaced with the folder's year when the folder first loads (not when the view is being restored, so typed text survives rotation). Tapping a month parses the year (a non-numeric value or one outside 1-9999 shows "Enter a valid year"; an empty field keeps the default) and either inserts a new folder row (`edit == false`; the `id` argument is ignored and a new `DiaryEntry` gets its own random ID) or updates the loaded folder's month and year (`edit == true`; ignored until the folder has loaded), then goes back.
-- **[DayFragment](../app/src/main/java/androidsamples/java/DigitalDiary/DayFragment.java)**: loads the folder row to show its title (`txt_grp`) and lists `getAllEntriesOfGroup(group)` (item layout `fragment_entry.xml`). FAB → `addEntryAction(randomUUID, false, group)`. Item tap → `onEntrySelected(entryId)`. Per-item delete icon and a toolbar "delete folder" action (ignored until the folder row has loaded).
-- **[DayViewFragment](../app/src/main/java/androidsamples/java/DigitalDiary/DayViewFragment.java)**: read-only view of one entry. Toolbar edit action → `DayEditFragment` with `edit = true` and the entry's group (ignored until the entry has loaded).
-- **[DayEditFragment](../app/src/main/java/androidsamples/java/DigitalDiary/DayEditFragment.java)**: description and text fields, date button, Save button, toolbar delete action. For a new entry (`edit == false`) it creates a `DiaryEntry` in `onCreate` and sets its group; `onViewCreated` defaults the date to today. For an existing entry it loads it through `AppViewModel.loadEntry`; Save and the date button stay disabled until it loads, and the form is filled only on the first load, so later `LiveData` emissions do not overwrite what the user is typing. The selected date is saved in the instance state, so it survives rotation and process death. Save calls `insert` (toast "Item added") or `update` (toast "Entry updated") and goes back. Delete in edit mode confirms, deletes and pops back to `DayFragment`; in add mode it just goes back.
-- **[DatePickerFragment](../app/src/main/java/androidsamples/java/DigitalDiary/DatePickerFragment.java)**: a `DatePickerDialog` that opens on the date `DayEditFragment` currently shows (the entry's date when editing, today for a new entry; today if the static fields were never set). The chosen date is written to the **public static** fields `DayEditFragment.day/month/year`, and the button text is updated by finding `R.id.btn_entry_date` in the activity's view hierarchy.
+## Lock screen and first-run setup
 
-## Lock screen
+Details (storage, lockout tables, reboot handling, reset tokens, accessibility) are in [SECURITY.md sections 2-4 and 6](SECURITY.md#2-credential-storage). Summary:
 
-Implementation: [LockScreenActivity.java](../app/src/main/java/androidsamples/java/DigitalDiary/LockScreenActivity.java), [AppLock.java](../app/src/main/java/androidsamples/java/DigitalDiary/AppLock.java) and [activity_lock_screen.xml](../app/src/main/res/layout/activity_lock_screen.xml).
-
-### The PIN pad
-
-- The layout is a black `ConstraintLayout` with seven transparent buttons. `lock_btn1`-`lock_btn6` are 30% x 30% zones: 1 top-left, 2 top-right, 3 middle-left, 4 middle-right, 5 bottom-left, 6 bottom-right. `lock_check` is a full-height strip, 20% of the width, in the centre.
-- Each zone appends its digit to an in-memory string. Tapping `lock_check` compares the string with the constant `PASSWORD` (a five-digit string in the source).
-- Match: `AppLock.markUnlocked()`, toast "Welcome Back", fade transition, then depending on the mode (below) either start `MainActivity` or just `finish()`.
-- Mismatch: clear the string, increment a counter, toast "Incorrect Password". On the third failure, `finishAffinity()`, which finishes the lock screen and every activity below it in the task (including `MainActivity` in relock mode). The app stays locked.
-
-### Two modes
-
-| Mode | Started by | On correct PIN | Back |
-|---|---|---|---|
-| Launch (default) | The launcher icon (`MAIN`/`LAUNCHER`) | Starts `MainActivity` with `FLAG_ACTIVITY_NEW_TASK \| FLAG_ACTIVITY_CLEAR_TASK`, removing the lock screen from the back stack | Default: closes the lock screen |
-| Relock (`EXTRA_RELOCK = true`, built by `LockScreenActivity.newRelockIntent`) | `MainActivity.onStart()` when `AppLock.isLocked()` | `finish()`, uncovering `MainActivity` and its back stack, so the user is back on the screen they left | An `OnBackPressedCallback` calls `moveTaskToBack(true)`, so Back hides the app instead of revealing the diary |
-
-### When the app locks (`AppLock`)
-
-`AppLock` holds a static, in-memory `locked` flag. Nothing is persisted.
-
-- A new process starts **locked**. This covers a normal launch and Android recreating `MainActivity` straight from Recents after the process was killed: `MainActivity.onStart()` sees the flag and shows the relock screen.
-- `AppLock.init()` (from `DiaryApplication.onCreate()`) adds an observer to `ProcessLifecycleOwner` (dependency `androidx.lifecycle:lifecycle-process:2.9.0`). When the app's last visible activity stops, the app is locked again. `ProcessLifecycleOwner` waits about 700 ms before reporting this, so a rotation does not lock. Screen-off stops the activity too, so it also locks.
-- `ProcessLifecycleOwner` reports "foreground" from the first activity's `super.onStart()`, which runs before `MainActivity.onStart()` checks `isLocked()`.
-
-Deliberate trips to another app: `MonthFragment.requestStoragePermission()` calls `AppLock.skipNextLock()` before opening the system "All files access" page (Android 11+), so returning from Settings does not ask for the PIN. The skip is used up the next time the app comes to the foreground. If the user stayed away longer than `AppLock.SKIP_LOCK_MAX_AWAY_MS` (2 minutes), the app locks anyway. If neither Settings intent could be opened, `AppLock.cancelSkipNextLock()` withdraws the request so the next ordinary trip to the background still locks. The Android 10-and-below runtime permission dialog does not call `skipNextLock()`; it normally only pauses the activity, so the app does not go to the background.
-
-### Where the password is stored
-
-Only as a string literal in `LockScreenActivity`. There is no settings screen, no hashing and no persistent storage; changing it means editing the constant and rebuilding.
-
-### Security weaknesses
-
-Fixed in v2.0: `MainActivity` was exported with a `VIEW` intent filter (so `adb shell am start` or another app could open it without the PIN), and the lock was never shown again after the app returned from the background. `MainActivity` is now `android:exported="false"` with no intent filter, and `AppLock` re-locks as described above.
-
-Still open:
-1. The passcode is in plain text in the source and in the APK, where decompiling recovers it trivially.
-2. The failed-attempt counter is an instance field, reset whenever the lock screen is recreated, and three failures only close the app, so the limit does not slow down guessing. Only digits 1-6 exist.
-3. No `FLAG_SECURE`: the Recents thumbnail is taken as the app leaves the foreground, before the lock screen is shown, so it can show diary text; screenshots and screen recording are also allowed.
-4. The Room database is plain SQLite in app-private storage, and `android:allowBackup="true"` with an empty [backup_descriptor.xml](../app/src/main/res/xml/backup_descriptor.xml) means it is included in device backups. Exported files are written to shared storage in plain text.
-
-If the lock is meant to protect anything, the next fixes are: store a salted hash of a user-chosen PIN (or use `BiometricPrompt` / device credentials); set `FLAG_SECURE` on `MainActivity`'s window; add a real lockout delay after failures; exclude the database from backups or encrypt it.
-
-## Export / import
-
-The UI and file access are in `MonthFragment` (`exportCSV()`, `importCSV()`, `checkStoragePermission()`, `requestStoragePermission()`). The file format, parsing and validation are in [DiaryBackup.java](../app/src/main/java/androidsamples/java/DigitalDiary/DiaryBackup.java), which has no Android dependencies and is covered by `DiaryBackupTest`. The background work is in `DiaryRepository.exportEntries()` / `importEntries()`.
-
-### File location
-
-`Environment.getExternalStorageDirectory() + "/DigitalDiary/diary.csv"`, i.e. `/sdcard/DigitalDiary/diary.csv` on most devices, read and written as UTF-8. Export creates the folder if needed and overwrites the file.
-
-### Current format (v2.0)
-
-Standard CSV written by opencsv's `CSVWriter` (`DiaryBackup.write`): a header row, then one row per `diary_table` row (folders and entries alike). Every field is quoted, quotes inside a field are doubled, and commas, newlines and any other text are kept verbatim inside the quotes. Records end with `\n`.
-
-```
-"day","month","year","id","group","desc","text"
-"1","0","2021","<uuid>","843e44ed-6e97-4930-858f-12ead8dea0bf","",""
-"14","0","2021","<uuid>","<folder uuid>","Title","Body, with ""quotes""
-and newlines"
+```mermaid
+flowchart TD
+    Launcher["Launcher icon"] --> Lock["LockScreenActivity"]
+    Lock -- "PinManager.isPinSet() == false" --> Setup["PinSetupActivity<br/>welcome → choose PIN → confirm →<br/>practice (optional) → security question → done"]
+    Setup -- "setInitialCredentials, AppLock.markUnlocked<br/>(NEW_TASK | CLEAR_TASK)" --> Main["MainActivity"]
+    Lock -- "digits + tap middle strip<br/>verifyPin on SecurityExecutor" --> Check{"Result"}
+    Check -- "OK" --> Unlocked["onUnlocked(): AppLock.markUnlocked"]
+    Check -- "WRONG" --> Toast["toast 'Incorrect PIN'"]
+    Check -- "lockout (WRONG with wait, LOCKED_OUT)" --> Close["toast 'Too many attempts…', finishAffinity()"]
+    Lock -- "hold strip 2 s, no digits" --> Recover["SecurityQuestionSheet (RECOVER)<br/>answer → new PIN twice → resetPin"]
+    Recover -- "REQUEST_RECOVERED" --> Unlocked
+    Unlocked -- "launch mode<br/>(NEW_TASK | CLEAR_TASK)" --> Main
+    Unlocked -- "relock mode" --> Finish["finish(): back to the screen underneath"]
+    Main -- "onStart while AppLock.isLocked()" --> Relock["LockScreenActivity (EXTRA_RELOCK)"]
 ```
 
-- Column order is fixed by `DiaryBackup.HEADER`: `day`, `month` (0-based), `year`, `id`, `group`, `desc`, `text`.
-- A `null` `desc` or `text` is written as an empty string, a `null` `group` as an empty field.
-- On reading, `\r\n` line ends and a leading UTF-8 byte order mark are accepted (for files re-saved by a spreadsheet or Windows editor); a carriage return inside a field is read back as `\n`. Reading uses `RFC4180Parser`, which matches the writer's quote doubling (opencsv's default parser would treat backslashes as escapes).
+- **`AppLock`** keeps a static `sLocked` flag: `true` in a new process, cleared by `markUnlocked()`, set again when `ProcessLifecycleOwner` reports the app stopped (about 700 ms after the last activity stops, so rotation does not lock). Nothing is persisted.
+- **Relock mode** is used when `EXTRA_RELOCK` is set (`LockScreenActivity.newRelockIntent`, from `MainActivity.onStart`) or when the lock screen is not the task root (launcher tapped while the diary task is alive). In relock mode Back calls `moveTaskToBack(true)` instead of uncovering the diary.
+- **`AppLock.launchExternal(runnable)`** sets a one-shot skip so returning from a system file picker does not ask for the PIN; it is ignored if the user was away longer than `SKIP_LOCK_MAX_AWAY_MS` (2 minutes). `AppLock.isLocked()` applies that limit itself, because on API 29+ the process "foreground" event can arrive after `MainActivity.onStart()` has already asked whether to lock. Every picker callback calls `cancelSkipNextLock()` first. Use the same pattern for any new trip to another app.
+- **`PinPadView`** has three modes: `MODE_STEALTH` (lock screen, draws nothing; zones in `STEALTH_ZONES`), `MODE_PRACTICE` (outlined zones on black: setup practice and the welcome/done diagrams) and `MODE_VISIBLE` (normal keypad in sheets and setup). Holding the check key for `HOLD_TO_RECOVER_MS` (2000 ms) calls `Listener.onCheckHeld()`.
+- **`PinManager`** (`PinManager.get(context)`) is the only class that reads or writes `security_prefs`. Hashing methods are `@WorkerThread`; screens run them through `SecureTaskViewModel` on `SecurityExecutor`.
+- **Secrets** are `char[]` in ViewModels (`PinBuffer`), wiped after use, never in a `Bundle`, `Intent` or log. After process death security screens restart at their first step.
+- **`PinFlows.requirePin`** is how other features ask for the PIN (Settings' delete-all uses it). Wrong PINs there count towards the same lockout.
 
-### Legacy format (v1.0, read-only)
+## Backup export and import
 
-Files exported by v1.0 have no header and no record separator; every field of every row is followed by the literal delimiter `==>>`, with nothing escaped:
+Format, key derivation, limits and error reasons are specified in [SECURITY.md section 5](SECURITY.md#5-encrypted-backup-format-ddbackup-version-1). The payload is the CSV produced by `DiaryBackup` (header `"day","month","year","id","group","desc","text"`, every field quoted), gzip-compressed by `BackupFiles` and sealed by `BackupCrypto`.
 
-```
-day==>>month==>>year==>>id==>>group==>>desc==>>text==>>day==>>month==>>...
-```
-
-`DiaryBackup.read` picks the format from the start of the file: `day,` or `"day",` means the current format, anything else is treated as legacy. A legacy file must split into a multiple of seven fields followed by an empty (or whitespace-only) tail. Legacy text that itself contained `==>>` is ambiguous; such files usually fail validation and are rejected. v2.0 never writes this format.
-
-### Validation
-
-`DiaryBackup.read` parses the whole file before returning and throws `BackupFormatException` at the first bad row, naming the row. Each row needs exactly 7 fields; `day` 1-31, `month` 0-11 and `year` 1-9999 as integers; `id` a 36-character UUID; `group` a UUID or empty. An empty file or a header-only file gives an empty list.
-
-### Export flow
-
-Menu → confirmation → permission check → `AppViewModel.exportEntries(sink, callback)`. On the repository executor, `DiaryEntryDAO.getAllEntriesNow()` reads every row once, and the sink creates the folder, calls `DiaryBackup.write` through a UTF-8 `OutputStreamWriter` into `diary.csv.tmp`, then renames it over `diary.csv`, so a failed export never leaves a truncated file in place of the previous backup. `MonthPicker` only accepts folder years 1-9999, the same range import checks. The callback runs on the main thread and shows "Data exported to DigitalDiary/diary.csv" or "Export failed: ..." (the error is also logged).
-
-### Import flow
-
-Menu → confirmation → permission check → `AppViewModel.importEntries(source, callback)`. On the repository executor:
-
-1. The source checks the file exists (`FileNotFoundException` otherwise) and calls `DiaryBackup.read` on it. If any row is invalid, nothing is inserted.
-2. `DiaryEntryDAO.insertAllIgnoringConflicts(entries)` inserts every row in one transaction with `OnConflictStrategy.IGNORE`, keeping each row's original `id` and `group` so entries stay linked to their folders. A row whose `id` already exists is skipped; the existing row is left as it is.
-3. The repository counts the rows that were actually inserted and posts an `ImportResult(added, skipped)` to the main thread.
-
-The toast reads "Data imported: N added" plus ", M already present" when anything was skipped. Errors give "Backup file not found. ...", "Import failed, nothing was imported. The backup file is not valid: ..." or, for anything else, "Import failed, nothing was imported: ..." (only that last case is logged, with its stack trace). The file's contents are not logged.
-
-Import does not clear existing data and does not update rows that already exist, so importing a backup over a diary that has since been edited keeps the edited versions.
-
-If you change the format, append new columns to `DiaryBackup.HEADER`, `toRow` and `parseRow`, and keep accepting the older header and the legacy format so existing backups still load.
-
-### Storage permission flow
-
-Manifest permissions: `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion="29"`), `MANAGE_EXTERNAL_STORAGE`.
-
-```
-Export/Import menu item -> confirmation dialog -> Yes
-  checkStoragePermission()
-    API 30+ (Android 11+):  Environment.isExternalStorageManager()
-    API 21-29:              READ_ and WRITE_EXTERNAL_STORAGE both granted
-  granted     -> exportCSV() / importCSV()
-  not granted -> requestStoragePermission()
-    API 30+:  AppLock.skipNextLock()
-              launch Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION ("package:" URI)
-              (falls back to ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION, the all-apps list, if that throws;
-               if both throw: AppLock.cancelSkipNextLock() and a toast asking the user to allow it in Settings)
-              via activityResultLauncher (StartActivityForResult)
-    API 21-29: legacyPermissionLauncher (RequestMultiplePermissions) for READ_ and WRITE_EXTERNAL_STORAGE
-  on return (both cases): checkStoragePermission() again, ignoring the result code
-    granted     -> toast "Permission granted. Tap Export/Import again."
-    not granted -> toast "Storage permission is required to export or import data."
+```mermaid
+sequenceDiagram
+    participant S as SettingsFragment
+    participant C as BackupController
+    participant VM as BackupViewModel
+    participant Sec as SecurityExecutor
+    participant R as DiaryRepository executor
+    S->>C: BackupFlows.startExport
+    C->>C: BackupPasswordSheet (EXPORT)
+    C->>C: AppLock.launchExternal(CreateDocument)
+    C->>VM: runExport(uri)
+    VM->>R: exportEntries(sink)
+    R->>R: getAllEntriesNow, BackupFiles.createEncrypted,<br/>write, read back, verify (delete on failure)
+    R-->>VM: row count → toast "Backup saved (N items)"
+    S->>C: BackupFlows.startImport
+    C->>C: AppLock.launchExternal(OpenDocument "*/*")
+    C->>VM: readImportFile(uri)
+    VM->>Sec: readAll (64 MiB cap), isEncrypted?
+    alt encrypted .ddbackup
+        VM-->>C: AWAITING_PASSWORD → BackupPasswordSheet (IMPORT)
+        C->>VM: submitImportPassword
+        VM->>Sec: BackupFiles.readEncrypted (WRONG_PASSWORD keeps the sheet open)
+    else plain v2 CSV or v1 ==>> file
+        VM-->>C: AWAITING_CONFIRM → BackupConfirmDialog
+        C->>VM: confirmPlainImport
+    end
+    VM->>R: importEntries (insertAllIgnoringConflicts)
+    R-->>VM: ImportResult → toast "Imported: N added, M already present"
 ```
 
-The export or import does not continue by itself after the permission is granted; the user taps the menu item again. The Settings screen usually returns `RESULT_CANCELED` even when access was granted, which is why the permission is re-checked instead of trusting the result code.
+- `BackupViewModel` is Activity-scoped and exposes a `State` (`IDLE`, `AWAITING_EXPORT_LOCATION`, `EXPORTING`, `READING`, `AWAITING_PASSWORD`, `DECRYPTING`, `WRONG_PASSWORD`, `AWAITING_CONFIRM`, `IMPORTING`) plus one-shot `Message`s. `BackupController` shows whichever sheet or dialog the state needs, so the flow survives rotation; the sheets and dialogs dismiss themselves when the state moves on.
+- If the process dies while the "save" picker is open, the export password is gone: the export is abandoned with "The backup was interrupted" and the created document is deleted.
+- Import never overwrites: rows whose `id` already exists are skipped.
+- No storage permission is needed; the pickers grant access to one document. `BackupController.suggestedFileName` gives `DigitalDiary-yyyy-MM-dd.ddbackup`.
 
-Caveats:
-- Google Play allows `MANAGE_EXTERNAL_STORAGE` only for a narrow set of app types, so a Play release would need a different approach: the Storage Access Framework (`ActivityResultContracts.CreateDocument` / `OpenDocument`), which needs no storage permission.
-- The manifest does not set `android:requestLegacyExternalStorage`, so on Android 10 (API 29) scoped storage applies and direct `File` access to the shared-storage root is likely to fail (for example "Export failed: Unable to create the DigitalDiary folder").
+## Theming
+
+Files: [values/themes.xml](../app/src/main/res/values/themes.xml), [values-v23/themes.xml](../app/src/main/res/values-v23/themes.xml), [values-v27/themes.xml](../app/src/main/res/values-v27/themes.xml), [values/colors.xml](../app/src/main/res/values/colors.xml), [values-night/colors.xml](../app/src/main/res/values-night/colors.xml), `values/bools.xml` / `values-night/bools.xml`.
+
+```
+Theme.Material3.DayNight.NoActionBar
+  Base.Theme.DigitalDiary        colour roles, dialog and bottom-sheet overlays (values/themes.xml)
+    Platform.Theme.DigitalDiary  system bars: black on API 21-22 (values),
+                                 surface-coloured status bar on 23+ (values-v23),
+                                 surface-coloured navigation bar too on 27+ (values-v27)
+      Theme.DigitalDiary         used by the application, MainActivity and PinSetupActivity
+
+Theme.Material3.Dark.NoActionBar
+  Theme.DigitalDiary.Stealth     LockScreenActivity: pure black, no toolbar, in light and dark mode
+```
+
+- **One theme, two palettes.** `Base.Theme.DigitalDiary` points every Material 3 colour role at `@color/md_theme_*`. `values/colors.xml` holds the light values and `values-night/colors.xml` the dark ones with the same names. Brand: indigo primary (`#3A3D5C` light), brick secondary (`#9E2A2B` light), warm surfaces. `@bool/light_system_bars` (true by day, false at night) picks dark or light system-bar icons on API 23+/27+.
+- **Night mode** comes from `ThemePrefs`: the Theme `ListPreference` stores `system`, `light` or `dark` under key `theme` in the default `SharedPreferences`; `DiaryApplication` applies it at start-up and `SettingsFragment` when it changes. "System default" is `MODE_NIGHT_FOLLOW_SYSTEM` on API 29+ and `MODE_NIGHT_AUTO_BATTERY` below.
+- **Widget styles** in `values/themes.xml`: `Widget.DigitalDiary.ExtendedFab` (secondary-coloured FABs), `.Button.Tonal`, `.ListCard`, `.MonthButton` (with the `res/color/month_button_*` state lists), `.EditorField`, `.DestructiveDialogButton`.
+- **Overlays:** `ThemeOverlay.DigitalDiary.MaterialAlertDialog` (and `.Destructive`, red positive button, used by `Dialogs.destructive`), `ThemeOverlay.DigitalDiary.BottomSheetDialog` (edge-to-edge, `adjustResize`). `SecureBottomSheet.useDarkTheme()` switches a security sheet to Material 3's dark bottom-sheet theme (the RECOVER sheet over the black lock screen).
+- Code and layouts use theme attributes (`?attr/colorPrimary`, `MaterialColors.getColor(...)`) rather than `@color/md_theme_*` directly.
+- `targetSdk` is 34, so the app does not have to handle API 35's forced edge-to-edge layout (bottom sheets opt in to edge-to-edge themselves).
+
+## Resource naming conventions
+
+| Kind | Pattern | Examples |
+|---|---|---|
+| Layouts | `activity_*`, `fragment_*` (screens), `item_*` (list rows, repeated buttons), `sheet_*` (bottom sheets), `dialog_*`, `view_*` (reusable views) | `fragment_day_edit`, `item_month`, `sheet_month_picker`, `dialog_backup_progress`, `view_pin_pad_entry` |
+| View IDs (UI screens) | `<widget>_<what>`: `list_`, `text_`, `edit_`, `button_`, `fab_`, `grid_`, `empty_` | `list_months`, `text_entry_title`, `edit_year`, `fab_new_entry`, `empty_entries` |
+| View IDs (security layouts) | short per-layout prefix | `bp_*` (backup password sheet), `sq_*` (security question sheet), `pin_entry_*`, `pin_sheet_*`, `setup_*`, `question_*`, `practice_*` |
+| Menus | `menu_<screen>`, `menu_<thing>_row` for popups | `menu_day_view`, `menu_month_row` |
+| Menu item IDs | `action_*` | `action_save_entry`, `action_delete_month` |
+| Navigation | camelCase: destinations `<screen>Fragment` / `<name>Sheet`, actions `<verb><Thing>Action`, args `folderId` / `entryId` | `dayEditFragment`, `openMonthAction` |
+| Drawables | `ic_*` (Material icons, vector), `bg_*` (backgrounds) | `ic_delete_forever`, `bg_month_badge` |
+| Colours | `md_theme_*` Material 3 roles; `res/color/<widget>_*` state lists | `md_theme_surface_container`, `month_button_stroke` |
+| Animations | `nav_enter` / `nav_exit` / `nav_pop_enter` / `nav_pop_exit` (navigation), `fade_in` / `fade_out` (lock screen and setup) | |
+| Strings | `strings.xml`: `action_*`, `title_*`, `hint_*`, `empty_*`, `pref_*`, `pref_key_*` (untranslatable preference keys), plurals for counts. `strings_security.xml`: `security_*` and `backup_*` | `pref_key_theme`, `security_incorrect_pin`, `backup_error_damaged` |
+| Dimensions | describe the use | `screen_padding`, `list_spacing`, `list_bottom_padding_for_fab` |
 
 ## Threading
 
-- **Writes** (`insert`, `update`, `delete`, `deleteGroup`, `deleteAll`) go through `DiaryRepository`, which submits them to a private `Executors.newSingleThreadExecutor()`. They run in submission order, off the main thread, and the call returns immediately with no completion callback.
-- **Backup export/import** (`exportEntries`, `importEntries`) run on the same executor, so they are ordered after any write submitted before them. All their work runs there: the one-shot read or the transactional insert, the file I/O, and `DiaryBackup` encoding or parsing. Their outcome is posted to the main thread through `DiaryRepository.ResultCallback` (`onSuccess` / `onError`), using a `Handler` on the main looper. `MonthFragment` shows the result toast with the application context, so it still appears if the user has left the screen.
-- **Reads** return `LiveData` from Room. Room runs the query on its own background executor and delivers results on the main thread; it re-delivers whenever `diary_table` changes, which is how lists refresh after a write.
-- **Exceptions:** export/import catch every exception and report it through `onError`. Exceptions thrown by the plain write methods are not caught and terminate the app.
-- **On the main thread:** in-memory sorting of the lists (`entryCompare`).
-- **Observer lifecycles:** fragments observe with `getViewLifecycleOwner()`, so observers are removed when the fragment's view is destroyed (for example when navigating to the next screen) and never update a stale view.
-
-## Resources and theming
-
-Under [app/src/main/res/](../app/src/main/res/):
-
-| Folder | Contents |
+| Where | What runs there |
 |---|---|
-| `layout/` | `activity_lock_screen`, `activity_main`, `fragment_month` (folder list), `fragment_entry_month` (folder row), `fragment_month_picker`, `fragment_day` (entry list), `fragment_entry` (entry row), `fragment_day_view`, `fragment_day_edit` |
-| `menu/` | `fragment_months_list` (Export/Import/Delete Data), `fragment_entry_list` (delete folder), `fragment_day_view` (edit), `fragment_entry_detail` (delete entry) |
-| `navigation/` | `nav_graph.xml` |
-| `anim/` | `slide_in_left/right`, `slide_out_left/right`, `fade_in/out` (navigation and lock screen transitions); `layout_slide_in` + `item_slide_in` (a `layoutAnimation` on both `RecyclerView`s that slides items in from the right) |
-| `values/` | `colors.xml`, `themes.xml`, `strings.xml`, `dimens.xml`, `ic_launcher_background.xml` |
-| `values-night/` | `themes.xml`, `strings.xml` |
-| `xml/` | `backup_descriptor.xml` (empty) |
-| `mipmap-*`, `drawable-v24/` | Launcher icons |
+| Main thread | All UI, `LiveData` observers, sorting a month's entries (`EntryDateComparator`), `ResultCallback` / `SecurityExecutor.Callback` results. |
+| `DiaryRepository` single-thread executor | Every write (`insert`, `update`, `delete`, `deleteFolder`, `deleteAll`) in submission order, fire-and-forget. Backup export (one-shot read, encryption, writing, read-back verification) and the import's transactional insert. Exceptions from plain writes are not caught; export/import report them through `onError`. |
+| Room's query executor | `LiveData` queries; results are re-delivered whenever `diary_table` changes, which is how lists refresh after a write. |
+| `SecurityExecutor` (thread `DigitalDiary-security`) | PIN and answer hashing (`PinManager`, through `SecureTaskViewModel`), reading the import file, decrypting it. One thread, so checks are serialised and the lockout counters stay consistent. |
 
-Theme: `Theme.DigitalDiary`, parent `Theme.MaterialComponents.DayNight.DarkActionBar`, with `MyActionBar` for the action bar background and `Theme.DigitalDiary.NoActionBar` for the lock screen.
+Fragments observe with `getViewLifecycleOwner()` (except `SettingsFragment`, which observes the counts with the fragment itself), so observers go away with the view.
 
-Colours: the palette is navy `#25283D`, cream `#EFD9CE` and red `#9E2A2B` ([colors.xml](../app/src/main/res/values/colors.xml)). Layouts reference per-screen colour names (`fragment_day_background`, `fragment_entry_text`, `fragment_floating_action`, ...), so re-theming is mostly a matter of editing `colors.xml`. A commented-out green palette at the bottom of that file shows an earlier alternative.
-
-Day/night: `values-night/themes.xml` defines a variant of `Theme.DigitalDiary`, but `MainActivity.onCreate` forces `MODE_NIGHT_NO`, so it only affects the lock screen before `MainActivity` first starts. There is no `values-night/colors.xml`.
-
-Strings: most UI text is hard-coded in Java (toasts, dialog titles and messages). `strings.xml` holds layout labels plus leftovers from another project (`app_name` is "SpendWise"; `rs`, `amount`, `total`, `start_time` and `end_time` are unused). The app label shown on the device is the literal `"DigitalDiary"` in the manifest. `values-night/strings.xml` duplicates the default strings and should probably be deleted.
+Because export encryption runs on the repository executor, writes submitted during an export (for example an entry saved right after tapping Export) wait until the export finishes.
 
 ## Tests
 
-| Test | Location | Status |
-|---|---|---|
-| `AppLockTest` (6 tests) | [app/src/test/...](../app/src/test/java/androidsamples/java/DigitalDiary/AppLockTest.java) | JVM. Drives `AppLock`'s package-private `onAppBackgrounded(nanos)` / `onAppForegrounded(nanos)` hooks directly (no `ProcessLifecycleOwner`): starts locked, re-locks after a trip to the background, `skipNextLock()` covers one short trip but not one longer than `SKIP_LOCK_MAX_AWAY_MS`, and `cancelSkipNextLock()` restores normal locking. |
-| `DiaryBackupTest` (17 tests) | [app/src/test/...](../app/src/test/java/androidsamples/java/DigitalDiary/DiaryBackupTest.java) | JVM. Round-trips tricky text (commas, quotes, newlines, `==>>`), checks the header row and `null` handling, reads unquoted / CRLF / BOM files and the legacy `==>>` format, and checks that bad files (random text, wrong header, wrong field count, bad numbers or UUIDs, unterminated quote, one bad row among good ones) are rejected. |
-| `ExampleUnitTest` (1 test) | [app/src/test/...](../app/src/test/java/androidsamples/java/DigitalDiary/ExampleUnitTest.java) | Template placeholder (`2 + 2 == 4`). |
-| `DayEditFragmentTest` | [app/src/androidTest/...](../app/src/androidTest/java/androidsamples/java/DigitalDiary/DayEditFragmentTest.java) | Despite the name, launches `DayFragment` in a `FragmentScenario`, clicks the FAB and expects the `TestNavHostController` to be at `DayEditFragment`. Compiles (`assembleDebugAndroidTest`) but **fails at runtime**: `DayFragment` requires the `group` argument (none is passed), `onAttach` casts the host activity to `DayFragment.Callbacks` (the scenario's empty activity does not implement it), and navigation goes through the static `MainActivity.navController` rather than the test controller. |
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are from `app/build/test-results/testDebugUnitTest` on `release/v3.0`: **117 JVM tests in 11 classes, all passing.**
 
-Test dependencies (in [app/build.gradle](../app/build.gradle)): JUnit 4.13.2, AndroidX Test ext-junit, Espresso, `fragment-testing` (as `debugImplementation`), `navigation-testing`, `arch core-testing`.
+| Test | Type | Tests | Covers |
+|---|---|---|---|
+| `AppLockTest` | JVM | 10 | Starts locked, re-locks after background, `skipNextLock` / `launchExternal` within and beyond `SKIP_LOCK_MAX_AWAY_MS`, cancel. Uses the package-private `onAppBackgrounded(nanos)` / `onAppForegrounded(nanos)` hooks. |
+| `BackupCryptoTest` | JVM | 17 | `.ddbackup` v1: golden vector, round trips, header layout, NFC passwords, wrong password, tampering, truncation, unknown versions/algorithms, iteration limits, fresh salt and nonce, key wiping. |
+| `BackupFilesTest` | JVM | 12 | Encrypted round trips, wrong password, authenticated-but-not-CSV, plain v2 CSV (with and without BOM) and v1 files, invalid UTF-8, file-size cap, gzip bomb. |
+| `CredentialHasherTest` | JVM | 14 | PBKDF2 vectors, record format, answer normalisation. |
+| `DateLabelsTest` | JVM | 5 | Month and day labels with a fixed locale, localised month names, UTC round trip, default entry date. |
+| `DiaryBackupTest` | JVM | 18 | CSV round trip of tricky text, header, nulls, CRLF/BOM, legacy `==>>`, rejection of bad files. |
+| `EntryDateComparatorTest` | JVM | 5 | Ordering by year, month, day. |
+| `PinBufferTest` | JVM | 2 | Append/backspace/take, and that typing more than 12 digits never matches. |
+| `PinManagerTest` | JVM | 26 | Setup, checks, persisted lockouts (new instance, reboot), commit-before-hash, reset tokens, malformed records. |
+| `PinRulesTest` | JVM | 5 | Length, digits, repeats, runs. |
+| `ThemePrefsTest` | JVM | 3 | `nightModeFor`: explicit Light/Dark, System default by API level, unknown values. |
+| `DayFragmentTest` | Instrumented | 1 | Launches `DayFragment` in a `FragmentScenario` with a `TestNavHostController` and checks the "New entry" FAB navigates to `dayEditFragment`. |
+| `SecurityCryptoDeviceTest` | Instrumented | 3 | RFC 6070 PBKDF2 vectors and the golden backup on the Android crypto provider; logs timings under the tag `SecurityCryptoTiming`. |
 
-All 24 JVM tests pass with `./gradlew testDebugUnitTest`. `DiaryBackup` and `AppLock` were written without Android dependencies in their logic so they can be tested this way; keep it that way when changing them.
+Test helpers: `FakeClock` (manually advanced `Clock`) and `InMemoryKeyValueStore` (can simulate failed commits).
 
-Good next tests to add: `entryCompare` and `MainActivity.getSuperscript` as JVM unit tests; a Room in-memory database test for `DiaryEntryDAO` (`deleteGroup` and `insertAllIgnoringConflicts` especially); fixing `DayEditFragmentTest`.
+The security, backup and date logic is plain Java behind small interfaces (`KeyValueStore`, `Clock`) precisely so that it can be tested on the JVM; keep Android types out of those classes. The JVM tests use plain JUnit 4.13.2 (no Robolectric), so anything that touches `android.*` at run time needs an instrumented test.
+
+Not covered by automated tests: the DAO queries (a Room in-memory database test for `deleteFolder`, `getFolderSummaries` and `insertAllIgnoringConflicts` would be the next good addition), the lock and setup activities, and the backup UI flow.
 
 ## How to make common changes
 
 ### Add a field to entries
-1. Add a private field with `@ColumnInfo(name = "...")` and a getter and setter to `DiaryEntry`. Give it a sensible default in the constructor.
-2. Follow [Database version and schema changes](#database-version-and-schema-changes): bump the version, add a `Migration`, register it in `DiaryRepository`.
-3. UI: add a view to `fragment_day_edit.xml` and read/write it in `DayEditFragment.updateUI()` and `saveEntry()`. Show it in `fragment_day_view.xml` / `DayViewFragment.updateUI()` and, if wanted, in the list row (`fragment_entry.xml`, `DayFragment.EntryViewHolder.bind`).
-4. Export/import: to back the field up, append a column to `DiaryBackup.HEADER`, `DiaryBackup.toRow` and `DiaryBackup.parseRow`. `read` currently requires the exact seven-column header and exactly seven fields per row, so make it also accept the old header (filling the new field with its default) and keep the legacy reader at seven fields, or existing backups will stop loading. Add cases to `DiaryBackupTest`.
 
-### Add a screen
-1. Create the `Fragment` subclass and its layout.
-2. Add a `<fragment>` destination to `nav_graph.xml`, with `<argument>` elements for its inputs, and an `<action>` from the source destination (copy the `enterAnim`/`exitAnim` attributes from an existing action for consistent transitions).
-3. Build once so safe-args generates `YourFragmentArgs` and `SourceFragmentDirections`.
-4. Navigate with `NavHostFragment.findNavController(this).navigate(SourceFragmentDirections.yourAction(...))`. This is preferable to the static `MainActivity.navController`, because it works in `FragmentScenario` tests.
-5. For data, get `AppViewModel` from `new ViewModelProvider(...)` (not `new AppViewModel()`), and observe with `getViewLifecycleOwner()`.
+1. **Entity.** Add a private field with `@ColumnInfo(name = "...")`, a getter and setter, and a default in the `DiaryEntry` constructor.
+2. **Migration.** Bump `version` to 2 in `DiaryRoomDatabase`, write `MIGRATION_1_2` (`ALTER TABLE diary_table ADD COLUMN ... NOT NULL DEFAULT ...`) and register it in `DiaryRepository`. See [Database version and migrations](#database-version-and-migrations).
+3. **Editor.** Add the view to `fragment_day_edit.xml`; in `DayEditFragment` fill it in `fillForm`, write it in `copyFormInto`, include it in `hasUnsavedChanges`, and save any non-text value in `onSaveInstanceState`.
+4. **Display.** `fragment_day_view.xml` / `DayViewFragment.showEntry`; if it shows in the list, `item_entry.xml` / `DayFragment.EntryViewHolder.bind` and the `areContentsTheSame` check of `EntryListAdapter`.
+5. **Backup payload.** Append the column to `DiaryBackup.HEADER`, `toRow` and `parseRow`. `readCsv` currently requires the header to equal `HEADER` exactly and `parseRow` requires `HEADER.length` fields, so make it also accept the old 7-column header (filling the default) or every existing backup stops importing. Keep the legacy `==>>` reader at 7 fields. Do not change the `.ddbackup` container for this ([SECURITY.md, "Adding format version 2"](SECURITY.md#adding-format-version-2), step 5).
+6. **Older apps.** A v3.0 app that opens a backup with the new header reports it as damaged (`BackupFiles.parseOpened` maps any CSV error to `DAMAGED`). If that matters, detect an unknown newer header and report `UNSUPPORTED_VERSION` instead.
+7. **Tests.** Add cases to `DiaryBackupTest` (new header, old header) and `BackupFilesTest`, and test the migration on a device with existing data.
 
-### Change the theme
-- Colours: edit [values/colors.xml](../app/src/main/res/values/colors.xml); most layouts use these names directly.
-- App-wide styles: [values/themes.xml](../app/src/main/res/values/themes.xml) (`Theme.DigitalDiary`, `MyActionBar`).
-- To support dark mode: remove or change `AppCompatDelegate.setDefaultNightMode(MODE_NIGHT_NO)` in `MainActivity.onCreate`, then provide night colours (a `values-night/colors.xml`) and review `values-night/themes.xml`, which currently differs from the day theme.
-- The lock screen sets its status bar to black in code (`LockScreenActivity.onCreate`).
-- Raising `targetSdk` to 35 or later turns on edge-to-edge drawing; layouts will then need window-inset handling.
+### Add a screen or a sheet
 
-### Bump dependencies or the toolchain
-- Library versions are in [app/build.gradle](../app/build.gradle). Plugin versions (AGP, safe-args) are in the root [build.gradle](../build.gradle). Repositories are in [settings.gradle](../settings.gradle).
-- Keep `nav_version` in `app/build.gradle` equal to the `androidx.navigation.safeargs` plugin version in the root `build.gradle`.
-- The current AndroidX versions are the newest that support `minSdk 21`. Newer appcompat, Room, fragment and navigation releases need `minSdk` 23 or higher; raise `minSdk` first.
-- AGP upgrades usually need a matching Gradle wrapper (`./gradlew wrapper --gradle-version <x>`) and may need a newer JDK and Android Studio.
-- opencsv 5.x would remove the commons-text and commons-beanutils advisories. `DiaryBackup` uses `CSVWriter`, `CSVReaderBuilder`, `CSVReader` and `RFC4180Parser`; after upgrading, check that `DiaryBackupTest` still passes (5.x changed some exception types, for example `readNext()` can throw `CsvValidationException`) and that the `commons-logging` exclusion still applies.
-- Verify with `./gradlew clean assembleDebug testDebugUnitTest assembleDebugAndroidTest lintDebug`.
+1. Create the class and its layout (`fragment_*` for a screen, `sheet_*` for a bottom sheet). A plain bottom sheet extends `BottomSheetDialogFragment` and calls `SecureWindows.apply(getDialog())` in `onStart` (as `MonthPickerSheet` does); a sheet that handles secrets extends `SecureBottomSheet`. Dialog windows do not inherit `FLAG_SECURE` from the Activity, so never skip this.
+2. Add a `<fragment>` (screen) or `<dialog>` (sheet) destination to `nav_graph.xml`, with `<argument>`s and an `<action>` from each source. Copy the `nav_*` animations for screens; leave them off for sheets. A sheet that navigates on to a screen should `popUpTo` itself inclusive, like `monthPickerSheet`'s `openMonthAction`.
+3. Give it an `android:label` (toolbar title) or set the title in code with `NavHelper.setTitle`.
+4. Build once so Safe Args generates the `*Args` / `*Directions` classes.
+5. Navigate with `NavHelper.navigate(this, SourceDirections.yourAction(...))`; return with `popBackStack()`, leaving a message with `NavHelper.postMessage` if the previous screen should show a Snackbar.
+6. Get data from `new ViewModelProvider(this).get(AppViewModel.class)` and observe with `getViewLifecycleOwner()`. Add toolbar items with a `MenuProvider` on the view lifecycle, and confirmation dialogs with `Dialogs`.
+7. Strings go in `strings.xml` (`strings_security.xml` only for security/backup text).
 
-### Change the passcode
-Edit the `PASSWORD` constant in `LockScreenActivity`. Only digits 1-6 can be entered. See [Lock screen](#lock-screen) for why this is not real protection.
+Something that is not part of the navigation (a flow callable from several places) can follow the `PinFlows` / `BackupFlows` pattern instead: a small static entry point that shows a `DialogFragment` on the Activity's fragment manager and returns results through the Fragment Result API or an Activity-scoped ViewModel.
+
+### Change colours
+
+- Edit the `md_theme_*` values in **both** `values/colors.xml` (light) and `values-night/colors.xml` (dark); keep the names identical.
+- If a surface changes between light and dark, check `@bool/light_system_bars` and the `Platform.Theme.DigitalDiary` overrides in `values-v23` / `values-v27`.
+- Keep `Theme.DigitalDiary.Stealth` pure black: the lock screen must not flash a colour.
+- Per-widget looks (FABs, cards, month buttons, destructive dialog button) are the `Widget.DigitalDiary.*` styles in `values/themes.xml`.
+
+### Add a setting
+
+1. Add a string key to `strings.xml` as `pref_key_<name>` with `translatable="false"`, plus title and summary strings.
+2. Add the `Preference` (or `ListPreference`, `SwitchPreferenceCompat`, ...) to the right `PreferenceCategory` in [settings.xml](../app/src/main/res/xml/settings.xml), with an `ic_*` icon. Use `android:persistent="false"` for actions.
+3. Stored values go in the default `SharedPreferences`. Follow `ThemePrefs`: a small class with the key, the allowed values and a pure function for the logic, unit-tested on the JVM. Apply it at start-up from `DiaryApplication` if needed.
+4. Actions: wire them in `SettingsFragment.onCreatePreferences` with `onClick(R.string.pref_key_..., ...)`. For anything destructive or sensitive, call `PinFlows.requirePin` first and continue in a fragment result listener, as Delete all data does.
+5. A new `ListPreference` gets the secure Material dialog automatically (`onDisplayPreferenceDialog`). Other preference dialog types (for example `EditTextPreference`) would use androidx.preference's default dialog, which is not marked secure; give them their own `DialogFragment` that calls `SecureWindows.apply`.
+6. Android backup is disabled, so settings are not restored on a new phone; they are also not part of the diary backup.
+
+### Bump dependencies or minSdk
+
+- Library versions are in [app/build.gradle](../app/build.gradle); plugin versions (AGP, Safe Args) in the root [build.gradle](../build.gradle); repositories in [settings.gradle](../settings.gradle); the Gradle version in `gradle/wrapper/gradle-wrapper.properties`.
+- Keep `nav_version` in `app/build.gradle` equal to the `androidx.navigation.safeargs` plugin version.
+- The pinned AndroidX versions are the newest that support `minSdk 21`: appcompat 1.8, Room 2.8, fragment 1.9, Navigation 2.10 and lifecycle 2.10 need `minSdk` 23. Raise `minSdk` first, then upgrade. With `minSdk` 23 the API 21-22 branch of `Platform.Theme.DigitalDiary` in `values/themes.xml` can take the `values-v23` content.
+- Keep `fragment-testing-manifest` as `debugImplementation` and `fragment-testing` as `androidTestImplementation` (putting all of `fragment-testing` in the debug APK breaks Espresso; see the comment in `app/build.gradle`).
+- The PBKDF2-HMAC-SHA1 and hex choices in `CredentialHasher` and `BackupCrypto` exist because of API 21. Raising `minSdk` does not by itself allow changing them: stored PIN records and v1 backups must keep working. Follow [SECURITY.md](SECURITY.md) (record upgrades through `MATCH_NEEDS_REHASH`; a new backup format version).
+- Raising `targetSdk` to 35+ turns on forced edge-to-edge; the Activities would then need window-inset handling, and `Window.setStatusBarColor` / `setNavigationBarColor` (used by `LockScreenActivity`) no longer apply.
+- opencsv 5.x would remove the commons-text and commons-beanutils advisories. `DiaryBackup` uses `CSVWriter`, `CSVReaderBuilder`, `CSVReader` and `RFC4180Parser`; after upgrading, check `DiaryBackupTest` and `BackupFilesTest` (5.x changed some exception types) and that the `commons-logging` exclusion still applies.
+- Verify with `./gradlew clean assembleDebug testDebugUnitTest assembleDebugAndroidTest lintDebug`, then `connectedDebugAndroidTest` on a device.
+
+### Add a backup format version
+
+- **Container change** (new KDF, cipher, header layout): follow [SECURITY.md, "Adding format version 2"](SECURITY.md#adding-format-version-2). v1 files must keep opening and the v1 golden vector in `BackupCryptoTest` / `SecurityCryptoDeviceTest` must stay unchanged.
+- **Payload change** (new columns): version it in `DiaryBackup` by accepting both the old and the new header row, as in [Add a field to entries](#add-a-field-to-entries). The container stays v1.
+- Map any new failure to a `BackupException.Reason` and give it a message in `BackupViewModel.messageFor` / `strings_security.xml`.
 
 ### Open another app's screen without re-locking
-Going to another app (system Settings, a file picker, a share sheet) sends this app to the background, so it locks and the user has to enter the PIN on return. If that is unwanted for a flow you add, call `AppLock.skipNextLock()` just before starting the other activity, and `AppLock.cancelSkipNextLock()` if starting it fails, as `MonthFragment.requestStoragePermission()` does. The skip covers one trip of up to `AppLock.SKIP_LOCK_MAX_AWAY_MS`.
 
-## Known bugs and quirks
+Leaving the app locks it. For a deliberate trip (a system picker, a share sheet), start it with `AppLock.launchExternal(() -> launcher.launch(...))` and call `AppLock.cancelSkipNextLock()` first thing in the result callback, as `BackupController` does.
 
-Found while reading the code. The import crash, wrong dialog text, null dereferences on early taps, folder-year pre-fill, date picker start date, save toast, observer leaks, exported `MainActivity` and missing re-lock were fixed in v2.0 (see the [README changelog](../README.md#changelog)). These remain:
+## Known quirks
 
-- **Import never updates existing rows.** `insertAllIgnoringConflicts` skips IDs that already exist, so a backup cannot restore an older version of an entry that is still in the database.
-- **Editing a folder** updates only the folder row, so its entries keep their old month and year.
-- **Entry dates are not tied to their folder.** New entries default to today, and the date picker accepts any date, so an entry can show under a folder for a different month.
-- **Delete toasts show raw UUIDs.** Deleting a folder (from the folder list or from `DayFragment`) shows "<uuid> deleted" rather than the folder's name.
-- **Duplicate DAO queries.** `getAllGroups` and `getAllEntriesOfGroup` run identical SQL.
-- **Duplicated constant.** The root sentinel UUID is hard-coded in both `DiaryEntry` and `MainActivity.grp`, and `DiaryRepository.getAllGroups()` reaches into `MainActivity` for it.
-- **Unused code.** `entryCompare.month` (a `HashMap`) is never used; the `edit` argument of `DatePickerFragment` is never read; `DiaryRepository.getAllEntries()` (`LiveData` of the whole table) has no caller in the UI; an orphaned `@SuppressLint("StaticFieldLeak")` sits on `MonthFragment.onCreate`.
-- **`@RequiresApi(Q)` on `MainActivity.onCreate`** does not match `minSdk 21`. It is only an annotation and has no runtime effect, but it misleads lint.
-- **Static UI state.** `MainActivity.navController` and `DayEditFragment.day/month/year` are static fields; `DatePickerFragment` updates another fragment's button by looking it up in the activity's view hierarchy.
-- **Lock screen weaknesses** (hard-coded PIN, no real lockout, no `FLAG_SECURE`, unencrypted database included in backups). See [Lock screen](#lock-screen).
+Found while reading the code; none of them breaks the app.
+
+- **Duplicate queries.** `DiaryEntryDAO.getAllFolders` and `getEntriesInFolder` run the same SQL with different arguments.
+- **Unused code.** `AppViewModel.getAllEntries`, `loadEntry` and `getEntryLiveData` (and `DiaryRepository.getAllEntries` / `DiaryEntryDAO.getAllEntries`) have no caller.
+- **Entries do not follow their month.** Changing a month's month or year updates only the folder row; the editor accepts dates outside the month and the card then shows the full date.
+- **The "unencrypted older backup" count includes months.** `BackupViewModel.getPlainEntryCount` returns every parsed row (folders and entries), and the dialog calls them entries. The export toast says "items" for the same reason.
+- **Plain alert dialogs** (`Dialogs`) close on rotation instead of being restored.
+- **Plain writes have no error path.** If an `insert` / `update` / `delete` on the repository executor throws, the exception is not caught.
+- **Database not encrypted, small PIN keyspace, toasts and the file picker not covered by `FLAG_SECURE`**: see [SECURITY.md section 1](SECURITY.md#1-threat-model).
