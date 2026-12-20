@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title, message, inline error and a VISIBLE PinPadView. Included by PIN setup and the PIN
+     sheets; PinEntryViews binds it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+  <TextView
+      android:id="@+id/pin_entry_title"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAppearance="?attr/textAppearanceHeadlineSmall"
+      android:textColor="?attr/colorOnSurface"
+      tools:text="Choose a PIN" />
+
+  <TextView
+      android:id="@+id/pin_entry_message"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:minLines="2"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      tools:text="Use 5 to 12 digits from 1 to 6." />
+
+  <TextView
+      android:id="@+id/pin_entry_error"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:accessibilityLiveRegion="polite"
+      android:minLines="2"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorError"
+      tools:text="Incorrect PIN" />
+
+  <io.github.satyanshs.digitaldiary.PinPadView
+      android:id="@+id/pin_entry_pad"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center_horizontal"
+      android:layout_marginTop="8dp" />
+
+</LinearLayout>

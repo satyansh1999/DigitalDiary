@@ -2,139 +2,218 @@ package io.github.satyanshs.digitaldiary;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
-import android.widget.Button;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.ViewModelProvider;
+
+import java.util.Arrays;
 
 /**
- * PIN pad (buttons 1-6 plus a check button) that must be passed before the diary
- * ({@link MainActivity}) is shown. It runs in one of two modes:
+ * The "stealth" lock screen that must be passed before the diary ({@link MainActivity}) is
+ * shown: an all-black screen with invisible tap zones ({@link PinPadView#MODE_STEALTH}; layout
+ * in {@code activity_lock_screen.xml}). The user taps their PIN on the zones for digits 1-6, then
+ * taps the middle strip. Nothing on screen reacts, except a toast after the check.
+ *
+ * <p>Modes:
  * <ul>
  *   <li><b>Launch mode</b> (default): this is the launcher Activity. On success it starts
- *       {@link MainActivity} in a fresh task (so Back does not return here).</li>
+ *       {@link MainActivity} in a fresh task (so Back does not return here). If no PIN has been
+ *       set up yet (first run) it hands over to {@link PinSetupActivity} instead.</li>
  *   <li><b>Relock mode</b> ({@link #EXTRA_RELOCK} = true, see {@link #newRelockIntent}):
  *       started by {@link MainActivity#onStart()} on top of the diary when {@link AppLock} says
- *       the app is locked (it came back from the background, or the process was recreated). On
- *       success it just finishes, returning the user to the screen they were on. Back sends the
- *       whole task to the background instead of revealing the diary.</li>
+ *       the app is locked, or opened from the launcher on top of a diary task that is still running
+ *       (not the task root). On success it just finishes, returning the user to the screen they
+ *       were on. Back sends the whole task to the background instead of revealing the diary.</li>
  * </ul>
  *
- * <p>Each digit button appends to {@link #str}; the check button compares it with
- * {@link #PASSWORD}. On success it calls {@link AppLock#markUnlocked()}. On failure it clears the
- * input, and after 3 wrong attempts it closes the task ({@code finishAffinity()}, which also
- * closes a {@link MainActivity} underneath in relock mode).
+ * <p>Checking: the PIN is verified by {@link PinManager#verifyPin} on {@link SecurityExecutor}
+ * (input is ignored while a check is running). A wrong PIN shows "Incorrect PIN". When a lockout
+ * starts (or the user tries during one), the screen shows "Too many attempts. Try again in N" and
+ * closes the task with {@code finishAffinity()} (which also closes a {@link MainActivity}
+ * underneath in relock mode). The lockout is persisted, so relaunching does not help. Tapping the
+ * strip with no digits typed does nothing.
  *
- * <p>Nothing is persisted: no SharedPreferences, and the attempt counter resets whenever the
- * Activity is recreated.
+ * <p>Forgot PIN: holding the middle strip for {@link PinPadView#HOLD_TO_RECOVER_MS} with no
+ * digits typed opens a dark {@link SecurityQuestionSheet} in RECOVER mode. When it has set a new
+ * PIN it sends {@link #REQUEST_RECOVERED} and this screen unlocks.
+ *
+ * <p>The window is {@code FLAG_SECURE}. Typed digits live in a ViewModel ({@link Model}) as a
+ * {@link PinBuffer}, are wiped after each check and when the screen stops, and are never saved
+ * to a Bundle.
  */
-// NOTE (security): this is still a UI gate, not strong protection:
-//  - the PIN is hard-coded in source/APK (anyone can read it from the APK) and cannot be changed
-//    by the user. Consider a user-set PIN stored as a salted hash (or BiometricPrompt / device
-//    credential);
-//  - the 3-attempt limit only closes the app, so it does not slow down guessing;
-//  - the diary DB itself is unencrypted and android:allowBackup="true".
 public class LockScreenActivity extends AppCompatActivity {
-    /**
-     * Intent extra (boolean). True when started by {@link MainActivity} to re-lock an already
-     * running diary; false/absent for a normal launch from the home screen.
-     */
-    static final String EXTRA_RELOCK = "io.github.satyanshs.digitaldiary.EXTRA_RELOCK";
+  /**
+   * Intent extra (boolean). True when started by {@link MainActivity} to re-lock an already
+   * running diary; false/absent for a normal launch from the home screen.
+   */
+  static final String EXTRA_RELOCK = "io.github.satyanshs.digitaldiary.EXTRA_RELOCK";
 
-    /** Digits entered so far (no on-screen feedback is shown). */
-    private String str = "";
-    /** Hard-coded PIN. Only digits 1-6 can be entered from the keypad. */
-    private final String PASSWORD = "52463";
-    /** Number of wrong attempts since this Activity was created. */
-    private int count = 0;
-    /** True in relock mode (see {@link #EXTRA_RELOCK}). */
-    private boolean relock;
+  /** FragmentResult key sent by {@link SecurityQuestionSheet} after a successful PIN reset. */
+  static final String REQUEST_RECOVERED = "io.github.satyanshs.digitaldiary.lock.RECOVERED";
 
-    /** @return an Intent that shows the lock screen on top of the running diary (relock mode). */
-    static Intent newRelockIntent(Context context) {
-        return new Intent(context, LockScreenActivity.class).putExtra(EXTRA_RELOCK, true);
-    }
+  private static final String TAG_RECOVER = "lock.recover";
+  private static final int OP_VERIFY = 1;
 
-    /**
-     * Sets the black status bar, wires up the six digit buttons and the check button, and in
-     * relock mode makes Back hide the app instead of revealing the diary underneath.
-     */
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_lock_screen);
-        relock = getIntent().getBooleanExtra(EXTRA_RELOCK, false);
+  /** Holds the typed digits and the running check across rotations. */
+  public static class Model extends SecureTaskViewModel {
+    final PinBuffer buffer = new PinBuffer();
 
-        if (relock) {
-            // MainActivity is directly underneath; finishing this Activity would show it.
-            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-                @Override
-                public void handleOnBackPressed() {
-                    moveTaskToBack(true);
-                }
-            });
+    void verify(@NonNull PinManager pinManager) {
+      final char[] pin = buffer.take();
+      boolean started = run(OP_VERIFY, () -> {
+        try {
+          return pinManager.verifyPin(pin);
+        } finally {
+          Arrays.fill(pin, '\0');
         }
-
-        getWindow().setStatusBarColor(ContextCompat.getColor(this, R.color.black));
-
-        Button bt1,bt2,bt3,bt4,bt5,bt6;
-        bt1 = this.findViewById(R.id.lock_btn1);
-        bt2 = this.findViewById(R.id.lock_btn2);
-        bt3 = this.findViewById(R.id.lock_btn3);
-        bt4 = this.findViewById(R.id.lock_btn4);
-        bt5 = this.findViewById(R.id.lock_btn5);
-        bt6 = this.findViewById(R.id.lock_btn6);
-
-        // Each key appends its digit; input length is unbounded until the check button is pressed.
-        bt1.setOnClickListener(v -> {
-            str += "1";
-        });
-        bt2.setOnClickListener(v -> {
-            str += "2";
-        });
-        bt3.setOnClickListener(v -> {
-            str += "3";
-        });
-        bt4.setOnClickListener(v -> {
-            str += "4";
-        });
-        bt5.setOnClickListener(v -> {
-            str += "5";
-        });
-        bt6.setOnClickListener(v -> {
-            str += "6";
-        });
-        this.findViewById(R.id.lock_check).setOnClickListener(v -> {
-            if(str.equals(PASSWORD)){
-                AppLock.markUnlocked();
-                Toast.makeText(this, "Welcome Back", Toast.LENGTH_SHORT).show();
-                if (relock) {
-                    // The diary is already running underneath: just uncover it.
-                    finish();
-                } else {
-                    Intent intent = new Intent(v.getContext(), MainActivity.class);
-                    // NEW_TASK | CLEAR_TASK: replace this task with MainActivity so Back exits the
-                    // app instead of returning to the lock screen.
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    startActivity(intent);
-                }
-                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
-            }
-            else{
-                count++;
-                str = "";
-                Toast.makeText(this, "Incorrect Password", Toast.LENGTH_SHORT).show();
-                // After 3 wrong attempts, close the app: finishAffinity() finishes this Activity
-                // and every Activity below it in the task (including MainActivity in relock
-                // mode). The app stays locked.
-                // NOTE: the user can relaunch and retry immediately, so this is not a real lockout.
-                if(count > 2) {
-                    finishAffinity();
-                }
-            }
-        });
+      });
+      if (!started) Arrays.fill(pin, '\0');
     }
+
+    @Override
+    protected void onCleared() {
+      buffer.clear();
+    }
+  }
+
+  /** True in relock mode (see {@link #EXTRA_RELOCK}). */
+  private boolean mRelock;
+  private PinManager mPinManager;
+  private Model mModel;
+
+  /** @return an Intent that shows the lock screen on top of the running diary (relock mode). */
+  static Intent newRelockIntent(Context context) {
+    return new Intent(context, LockScreenActivity.class).putExtra(EXTRA_RELOCK, true);
+  }
+
+  @Override
+  protected void onCreate(@Nullable Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    SecureWindows.apply(getWindow());
+    mPinManager = PinManager.get(this);
+    // Also relock mode when the launcher icon is tapped while the diary task is still alive: the
+    // launcher then puts this Activity on top of the existing MainActivity instead of starting a
+    // new task, and finishing returns the user to where they were.
+    mRelock = getIntent().getBooleanExtra(EXTRA_RELOCK, false) || !isTaskRoot();
+
+    if (!mPinManager.isPinSet()) {
+      // First run (no PIN record at all). A record that exists but is unreadable never gets
+      // here: it fails verification and the user resets it with the security question.
+      Intent setup = new Intent(this, PinSetupActivity.class)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+      startActivity(setup);
+      finish();
+      overridePendingTransition(0, 0);
+      return;
+    }
+
+    setContentView(R.layout.activity_lock_screen);
+    getWindow().setStatusBarColor(Color.BLACK);
+    getWindow().setNavigationBarColor(Color.BLACK);
+
+    if (mRelock) {
+      // MainActivity is directly underneath; finishing this Activity would show it.
+      getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        @Override
+        public void handleOnBackPressed() {
+          moveTaskToBack(true);
+        }
+      });
+    }
+
+    mModel = new ViewModelProvider(this).get(Model.class);
+    mModel.getOutcome().observe(this, this::onOutcome);
+
+    PinPadView pad = findViewById(R.id.lock_pad);
+    pad.setMode(PinPadView.MODE_STEALTH);
+    pad.setListener(new PinPadView.Listener() {
+      @Override
+      public void onDigit(char digit) {
+        if (!mModel.isBusy()) mModel.buffer.append(digit);
+      }
+
+      @Override
+      public void onCheck() {
+        if (mModel.isBusy() || mModel.buffer.isEmpty()) return;
+        mModel.verify(mPinManager);
+      }
+
+      @Override
+      public void onCheckHeld() {
+        if (mModel.isBusy() || !mModel.buffer.isEmpty()) return;
+        showRecoverSheet();
+      }
+    });
+
+    getSupportFragmentManager().setFragmentResultListener(REQUEST_RECOVERED, this,
+        (requestKey, result) -> onUnlocked());
+  }
+
+  @Override
+  protected void onStop() {
+    super.onStop();
+    // Half-typed digits are not kept while the screen is away (but survive a rotation).
+    if (mModel != null && !isChangingConfigurations()) mModel.buffer.clear();
+  }
+
+  private void showRecoverSheet() {
+    FragmentManager fm = getSupportFragmentManager();
+    if (fm.isStateSaved() || fm.findFragmentByTag(TAG_RECOVER) != null) return;
+    SecurityQuestionSheet.newRecover().show(fm, TAG_RECOVER);
+  }
+
+  private void onOutcome(@Nullable SecureTaskViewModel.Outcome outcome) {
+    if (outcome == null || outcome.op != OP_VERIFY) return;
+    mModel.consumeOutcome();
+    if (!(outcome.value instanceof PinManager.Result)) {
+      // Storage failure (could not record the attempt): treat as a failed check.
+      SecurityText.toast(this, R.string.security_incorrect_pin);
+      return;
+    }
+    PinManager.Result result = (PinManager.Result) outcome.value;
+    switch (result.status) {
+      case OK:
+        onUnlocked();
+        break;
+      case WRONG:
+        if (result.waitMs > 0) {
+          lockOut(result.waitMs);
+        } else {
+          SecurityText.toast(this, R.string.security_incorrect_pin);
+        }
+        break;
+      case LOCKED_OUT:
+        lockOut(result.waitMs);
+        break;
+    }
+  }
+
+  /** Shows the wait and closes the task (the app stays locked; the wait is persisted). */
+  private void lockOut(long waitMs) {
+    SecurityText.toast(this, getString(R.string.security_too_many_attempts,
+        SecurityText.duration(getResources(), waitMs)));
+    finishAffinity();
+  }
+
+  private void onUnlocked() {
+    AppLock.markUnlocked();
+    SecurityText.toast(this, R.string.security_welcome_back);
+    if (mRelock) {
+      // The diary is already running underneath: just uncover it.
+      finish();
+    } else {
+      Intent intent = new Intent(this, MainActivity.class);
+      // NEW_TASK | CLEAR_TASK: replace this task with MainActivity so Back exits the app
+      // instead of returning to the lock screen.
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+      startActivity(intent);
+    }
+    overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+  }
 }

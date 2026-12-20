@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PinSheet: confirm the PIN, or change it (current, new, confirm). -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="24dp"
+      android:paddingTop="24dp"
+      android:paddingBottom="8dp">
+
+    <include
+        android:id="@+id/pin_sheet_entry"
+        layout="@layout/view_pin_pad_entry" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/pin_sheet_progress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:indeterminate="true"
+        android:visibility="invisible" />
+
+    <Button
+        android:id="@+id/pin_sheet_cancel"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="4dp"
+        android:text="@string/security_action_cancel" />
+  </LinearLayout>
+</androidx.core.widget.NestedScrollView>

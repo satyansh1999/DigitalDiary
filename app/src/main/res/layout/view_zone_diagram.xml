@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A miniature, non-interactive lock screen (black with outlined zones). The PinPadView inside
+     is switched to PRACTICE mode with interaction off by PinSetupActivity. Black is deliberate:
+     it depicts the lock screen. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="160dp"
+    android:layout_height="300dp"
+    android:background="@color/black"
+    android:contentDescription="@string/security_setup_diagram_description"
+    android:padding="4dp"
+    tools:ignore="Overdraw">
+
+  <io.github.satyanshs.digitaldiary.PinPadView
+      android:id="@+id/zone_diagram_pad"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:importantForAccessibility="no" />
+</FrameLayout>
