@@ -114,3 +114,12 @@ so dates follow the user's locale without Android classes in the tests.
   `strings.xml`); it may be removed at integration if no other screen uses it.
 - `entryDaysInMonth` is not used: the calendar needs per-day counts for its labels and the day tap,
   so it reads the month's previews once instead.
+- The `SavedStateHandle` keys in `SearchViewModel` and `CalendarViewModel` are prefixed
+  (`search_*`, `calendar_*`) on purpose: a fragment's handle is pre-filled with its nav arguments,
+  so a key named `year`/`month` would read the argument's `-1` default as saved state.
+- The calendar's "Write an entry for this day" passes `day` to `addEntryAction`; the editor must
+  honour it (WP-B), otherwise the new entry is dated today.
+- The home toolbar shows Search, Calendar and Settings as icons (`showAsAction="always"`). If more
+  icons are added (e.g. a "Lock now" action), put them in the overflow or check a 360dp phone.
+- Search highlights the first match in the 300-character preview; a match only further into the
+  entry is found but its card shows the preview's start without a highlight.
