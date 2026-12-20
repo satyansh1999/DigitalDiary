@@ -1,17 +1,31 @@
 package io.github.satyanshs.digitaldiary;
 
+import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
-import android.util.Log;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
+import android.view.View;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.MenuProvider;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.snackbar.Snackbar;
+
+import java.util.List;
 
 /**
  * Single host Activity for all diary screens, started by {@link LockScreenActivity} after the
@@ -29,6 +43,23 @@ import com.google.android.material.appbar.MaterialToolbar;
  *
  * <p>It also hosts the backup flows ({@link BackupHost}): {@link BackupFlows} reaches the
  * {@link BackupController} created here.
+ *
+ * <p>Protection (v5.0):
+ * <ul>
+ *   <li><b>Privacy cover.</b> The whole content ({@code main_root}: toolbar and screens) is made
+ *       invisible in {@link #onStop()} and when {@link #onStart()} finds the app locked, and shown
+ *       again only by an unlocked {@link #onStart()}. So when the app comes back, the frame drawn
+ *       before the lock screen covers it (and the Recents preview, where the window is not secure)
+ *       never shows diary text. On Android 13+ the task has no Recents snapshot either
+ *       ({@code setRecentsScreenshotEnabled(false)}), so no old frame is shown while returning.</li>
+ *   <li><b>Lock now</b>: a toolbar action on the home screen ({@code menu_lock.xml}, added here
+ *       and shown only on the home destination) and in Settings; see {@link #lockNow}.</li>
+ *   <li><b>Backup reminder</b>: when {@link PrivacyPrefs#shouldShowBackupReminder(long)} says a
+ *       backup is due and the diary has entries, a Snackbar with an "Export" action on the home
+ *       screen, at most once a day. Only inside the unlocked app; never a notification.</li>
+ *   <li>The task's Recents label and icon follow the chosen launcher alias
+ *       ({@link LauncherAliases#applyTaskDescription}).</li>
+ * </ul>
  */
 public class MainActivity extends AppCompatActivity implements BackupHost {
 
@@ -36,7 +67,13 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
   // FLAG_SECURE before setContentView, and the BackupController created in onCreate.
   private BackupController mBackupController;
 
-  private static final String TAG = "MainActivity";
+  /** How long the backup reminder Snackbar stays (it has an action, so longer than LONG). */
+  private static final int REMINDER_DURATION_MS = 8000;
+
+  private View mContentRoot;
+  private NavController mNavController;
+  /** Total number of day entries, or -1 until the first count arrives (for the reminder). */
+  private int mEntryCount = -1;
 
   /**
    * Marks the window secure, creates the {@link BackupController}, inflates the layout and wires
@@ -47,10 +84,17 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
   protected void onCreate(Bundle savedInstanceState) {
     ThemePrefs.applyColourTheme(this);
     super.onCreate(savedInstanceState);
-    Log.d(TAG, "Entered MainActivity");
     SecureWindows.apply(getWindow());
     mBackupController = new BackupController(this);
     setContentView(R.layout.activity_main);
+    mContentRoot = findViewById(R.id.main_root);
+    LauncherAliases.applyTaskDescription(this);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      // No Recents snapshot of the diary (FLAG_SECURE already blanks it in release builds; this
+      // also covers -PallowScreenshots debug builds, and the snapshot is never used as the
+      // starting window when the app returns).
+      setRecentsScreenshotEnabled(false);
+    }
     // The editor's body field shrinks above the keyboard instead of being covered by it.
     getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
@@ -64,6 +108,44 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
     // The home screen is the only top-level destination (no Up arrow there).
     AppBarConfiguration appBarConfiguration = new AppBarConfiguration.Builder(R.id.monthFragment).build();
     NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
+    mNavController = navController;
+
+    // "Lock now" on the home screen only. The menu is re-prepared on every destination change.
+    addMenuProvider(new MenuProvider() {
+      @Override
+      public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
+        menuInflater.inflate(R.menu.menu_lock, menu);
+      }
+
+      @Override
+      public void onPrepareMenu(@NonNull Menu menu) {
+        MenuItem lock = menu.findItem(R.id.action_lock_now);
+        if (lock != null) lock.setVisible(isAtHome());
+      }
+
+      @Override
+      public boolean onMenuItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_lock_now) {
+          lockNow();
+          return true;
+        }
+        return false;
+      }
+    }, this);
+    navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
+      invalidateOptionsMenu();
+      if (destination.getId() == R.id.monthFragment) {
+        // Posted: the home fragment's view is created after this callback.
+        mContentRoot.post(this::maybeShowBackupReminder);
+      }
+    });
+
+    // Entry count for the backup reminder (an empty diary needs no reminder).
+    new ViewModelProvider(this).get(AppViewModel.class).getFolderSummaries().observe(this,
+        summaries -> {
+          mEntryCount = countEntries(summaries);
+          maybeShowBackupReminder();
+        });
   }
 
   /**
@@ -77,10 +159,89 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
   protected void onStart() {
     super.onStart();
     if (AppLock.isLocked()) {
-      Log.d(TAG, "App is locked; showing lock screen");
+      mContentRoot.setVisibility(View.INVISIBLE);
       startActivity(LockScreenActivity.newRelockIntent(this));
       overridePendingTransition(0, 0);
+    } else {
+      mContentRoot.setVisibility(View.VISIBLE);
+      maybeShowBackupReminder();
     }
+  }
+
+  /**
+   * Privacy cover: hides the diary while the Activity is not visible (not for a rotation), so the
+   * first frame drawn on return, before the lock screen covers it, shows no content.
+   */
+  @Override
+  protected void onStop() {
+    super.onStop();
+    if (!isChangingConfigurations()) mContentRoot.setVisibility(View.INVISIBLE);
+  }
+
+  /**
+   * Locks the diary now and shows the stealth lock screen on top (relock mode: the correct PIN
+   * returns to the same screen; Back sends the app to the background).
+   */
+  void lockNow() {
+    AppLock.lockNow();
+    mContentRoot.setVisibility(View.INVISIBLE);
+    startActivity(LockScreenActivity.newRelockIntent(this));
+    overridePendingTransition(0, 0);
+  }
+
+  /** "Lock now" from a screen hosted by {@code activity} (Settings). */
+  static void lockNow(@NonNull Activity activity) {
+    if (activity instanceof MainActivity) ((MainActivity) activity).lockNow();
+  }
+
+  private boolean isAtHome() {
+    NavDestination current = mNavController == null ? null : mNavController.getCurrentDestination();
+    return current != null && current.getId() == R.id.monthFragment;
+  }
+
+  private static int countEntries(@Nullable List<FolderSummary> summaries) {
+    if (summaries == null) return 0;
+    int entries = 0;
+    for (FolderSummary summary : summaries) entries += summary.entryCount;
+    return entries;
+  }
+
+  /**
+   * Shows the backup reminder on the home screen if one is due ({@link PrivacyPrefs}), the app is
+   * unlocked and visible, and the diary has entries. At most once a day.
+   */
+  private void maybeShowBackupReminder() {
+    if (mEntryCount <= 0 || AppLock.isLocked() || !isAtHome()
+        || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
+        || mContentRoot.getVisibility() != View.VISIBLE) {
+      return;
+    }
+    Fragment home = currentScreen();
+    View parent = home == null ? null : home.getView();
+    if (parent == null) return;
+    PrivacyPrefs prefs = PrivacyPrefs.get(this);
+    long now = System.currentTimeMillis();
+    if (!prefs.shouldShowBackupReminder(now)) return;
+    prefs.markBackupReminderShown(now);
+
+    long days = prefs.daysSinceLastBackup(now);
+    String text;
+    if (days < 0) {
+      text = getString(R.string.backup_reminder_never);
+    } else {
+      int n = (int) Math.min(days, Integer.MAX_VALUE);
+      text = getResources().getQuantityString(R.plurals.backup_reminder_days, n, n);
+    }
+    NavHelper.snackbar(home, parent, text, REMINDER_DURATION_MS)
+        .setAction(R.string.backup_reminder_action, v -> BackupFlows.startExport(this))
+        .show();
+  }
+
+  /** @return the fragment of the current nav destination, or null. */
+  @Nullable
+  private Fragment currentScreen() {
+    Fragment host = getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    return host == null ? null : host.getChildFragmentManager().getPrimaryNavigationFragment();
   }
 
   /**

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-C (Discover: search, hashtags, calendar, On this day, statistics, home screen). Only that package edits this file. -->
+<resources>
+  <!-- Home toolbar -->
+  <string name="action_search">Search</string>
+  <string name="action_calendar">Calendar</string>
+  <string name="action_stats">Statistics</string>
+
+  <!-- Home: deleting a month (undo is offered in a Snackbar) -->
+  <string name="delete_month_message_empty_undoable">This month has no entries.</string>
+  <!-- %1$s = month and year -->
+  <string name="month_delete_failed_named">Couldn\'t delete %1$s</string>
+  <string name="month_restore_failed">Couldn\'t restore the month</string>
+  <string name="month_save_failed">Couldn\'t save the month. Try again.</string>
+
+  <!-- Home: On this day -->
+  <string name="on_this_day_title">On this day</string>
+  <plurals name="on_this_day_years_ago">
+    <item quantity="one">%d year ago</item>
+    <item quantity="other">%d years ago</item>
+  </plurals>
+  <plurals name="on_this_day_show_more">
+    <item quantity="one">Show %d more</item>
+    <item quantity="other">Show %d more</item>
+  </plurals>
+  <string name="on_this_day_show_less">Show less</string>
+  <!-- Content description of one row; %1$s = "2 years ago", %2$s = title -->
+  <string name="on_this_day_row_description">%1$s: %2$s. Open entry</string>
+
+  <!-- Search -->
+  <string name="search_hint">Search titles and text</string>
+  <string name="search_filter_favourites">Favourites</string>
+  <string name="search_filter_mood">Mood</string>
+  <string name="search_filter_year">Year</string>
+  <string name="search_filter_any_mood">Any mood</string>
+  <string name="search_filter_any_year">Any year</string>
+  <plurals name="search_result_count">
+    <item quantity="one">%d result</item>
+    <item quantity="other">%d results</item>
+  </plurals>
+  <string name="search_prompt_title">Search your diary</string>
+  <string name="search_prompt_hint">Find words in titles and entries, or a #tag. Filters narrow it down.</string>
+  <string name="search_empty_title">No matches</string>
+  <string name="search_empty_hint">Try other words or remove a filter.</string>
+  <string name="search_favourite">Favourite</string>
+
+  <!-- Moods 1-5 (filter and statistics labels) -->
+
+  <!-- Calendar -->
+  <string name="calendar_previous_month">Previous month</string>
+  <string name="calendar_next_month">Next month</string>
+  <!-- %1$s = month and year -->
+  <string name="calendar_title_description">%1$s. Choose month and year</string>
+  <string name="calendar_today">Today</string>
+  <string name="calendar_pick_title">Go to month</string>
+  <string name="calendar_pick_go">Go</string>
+  <string name="calendar_pick_month_label">Month</string>
+  <!-- Day cells for screen readers; %1$s = e.g. "Tuesday 3 March" -->
+  <string name="calendar_day_today">Today, %1$s</string>
+  <plurals name="calendar_day_entries">
+    <item quantity="one">%1$s, %2$d entry</item>
+    <item quantity="other">%1$s, %2$d entries</item>
+  </plurals>
+  <!-- %1$s = month and year -->
+  <string name="calendar_month_none">No entries in %1$s</string>
+  <plurals name="calendar_month_summary">
+    <item quantity="one">%2$d entry on %1$d day</item>
+    <item quantity="other">%2$d entries on %1$d days</item>
+  </plurals>
+  <string name="calendar_day_none">Nothing written on this day.</string>
+  <string name="calendar_write_for_day">Write an entry for this day</string>
+  <string name="calendar_write_another">Write another entry</string>
+  <!-- %1$s = month and year -->
+  <string name="calendar_create_month_hint">%1$s isn\'t in your diary yet.</string>
+  <string name="calendar_create_month">Create %1$s and write</string>
+
+  <!-- Statistics -->
+  <string name="stats_entries">Entries</string>
+  <string name="stats_words">Words</string>
+  <string name="stats_this_year">This year</string>
+  <string name="stats_favourites">Favourites</string>
+  <string name="stats_current_streak">Current streak</string>
+  <string name="stats_longest_streak">Longest streak</string>
+  <plurals name="stats_days">
+    <item quantity="one">%d day</item>
+    <item quantity="other">%d days</item>
+  </plurals>
+  <string name="stats_streak_hint">A streak is days in a row with at least one entry, by entry date.</string>
+  <string name="stats_most_active">Most active day</string>
+  <!-- %1$s = weekday, e.g. "Sunday"; %2$d = entries -->
+  <plurals name="stats_most_active_value">
+    <item quantity="one">%1$s, %2$d entry</item>
+    <item quantity="other">%1$s, %2$d entries</item>
+  </plurals>
+  <!-- %1$d = year -->
+  <string name="stats_per_month">Entries per month in %1$d</string>
+  <!-- Chart description; %1$d = year, %2$s = list such as "January 3, February 0" -->
+  <string name="stats_chart_description">Entries per month in %1$d: %2$s</string>
+  <!-- One month of the chart description; %1$s = month, %2$d = count -->
+  <string name="stats_chart_month">%1$s %2$d</string>
+  <string name="stats_moods">Moods</string>
+  <plurals name="stats_moods_hint">
+    <item quantity="one">From %d entry with a mood</item>
+    <item quantity="other">From %d entries with a mood</item>
+  </plurals>
+  <string name="stats_empty_title">No statistics yet</string>
+  <string name="stats_empty_hint">Write a few entries and your totals and streaks will show up here.</string>
+</resources>

@@ -47,6 +47,10 @@ public class BackupFilesTest {
     assertEquals(expected.getGroup(), actual.getGroup());
     assertEquals(expected.getDesc(), actual.getDesc());
     assertEquals(expected.getText(), actual.getText());
+    assertEquals(expected.getCreatedAt(), actual.getCreatedAt());
+    assertEquals(expected.getUpdatedAt(), actual.getUpdatedAt());
+    assertEquals(expected.isFavorite(), actual.isFavorite());
+    assertEquals(expected.getMood(), actual.getMood());
   }
 
   private static BackupException.Reason reason(ThrowingRunnable r) {
@@ -71,7 +75,7 @@ public class BackupFilesTest {
         entry(1, 0, 2021, FOLDER_ID, FOLDER_GROUP, "", ""),
         entry(14, 1, 2021, ENTRY_ID, FOLDER_ID, "Title, with \"quotes\"",
             "Line 1\nLine 2 ==>> not a delimiter\né́ 😀 ‮right-to-left‬, done"),
-        entry(31, 11, 9999, UUID.randomUUID(), null, "", "﻿ starts with a BOM"));
+        entry(31, 11, 9999, UUID.randomUUID(), FOLDER_ID, "", "﻿ starts with a BOM"));
     byte[] file = BackupFiles.createEncrypted(entries, PASSWORD, FAST).file;
     assertTrue(BackupFiles.isEncrypted(file));
     // The plain text must not be visible in the file.
@@ -81,6 +85,20 @@ public class BackupFilesTest {
 
     List<DiaryEntry> back = BackupFiles.readEncrypted(file, PASSWORD);
     assertEquals(entries.size(), back.size());
+    for (int i = 0; i < entries.size(); i++) assertEntryEquals(entries.get(i), back.get(i));
+  }
+
+  @Test
+  public void encrypted_roundTripKeepsV2Columns() throws Exception {
+    DiaryEntry e = entry(14, 1, 2021, ENTRY_ID, FOLDER_ID, "t", "x");
+    e.setCreatedAt(1734690000000L);
+    e.setUpdatedAt(1734690000001L);
+    e.setFavorite(true);
+    e.setMood(2);
+    List<DiaryEntry> entries = Arrays.asList(entry(1, 1, 2021, FOLDER_ID, FOLDER_GROUP, "", ""), e);
+    byte[] file = BackupFiles.createEncrypted(entries, PASSWORD, FAST).file;
+    List<DiaryEntry> back = BackupFiles.readEncrypted(file, PASSWORD);
+    assertEquals(2, back.size());
     for (int i = 0; i < entries.size(); i++) assertEntryEquals(entries.get(i), back.get(i));
   }
 

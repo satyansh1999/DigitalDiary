@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calendar screen: "Go to month" dialog (MonthYearPickerDialog), month and year wheels. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp">
+
+  <NumberPicker
+      android:id="@+id/picker_month"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:descendantFocusability="blocksDescendants" />
+
+  <NumberPicker
+      android:id="@+id/picker_year"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="24dp"
+      android:descendantFocusability="blocksDescendants" />
+</LinearLayout>

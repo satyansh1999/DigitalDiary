@@ -131,4 +131,20 @@ public class AppLockTest {
     AppLock.onAppBackgrounded();
     assertTrue(AppLock.isLocked());
   }
+
+  @Test
+  public void lockNow_locksAndWithdrawsPendingSkip() {
+    AppLock.markUnlocked();
+    AppLock.skipNextLock();
+    AppLock.lockNow();
+    assertTrue(AppLock.isLocked());
+    assertFalse(AppLock.isSkipNextLockPending());
+  }
+
+  @Test
+  public void lockNow_thenUnlock_isUnlocked() {
+    AppLock.lockNow();
+    AppLock.markUnlocked();
+    assertFalse(AppLock.isLocked());
+  }
 }

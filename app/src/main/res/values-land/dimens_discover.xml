@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-C (Discover): landscape sizes. -->
+<resources>
+  <dimen name="calendar_cell_height">44dp</dimen>
+  <dimen name="calendar_day_circle">34dp</dimen>
+  <dimen name="stats_chart_height">140dp</dimen>
+</resources>

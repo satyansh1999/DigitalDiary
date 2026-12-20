@@ -1,6 +1,6 @@
 package io.github.satyanshs.digitaldiary;
 
-import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.room.TypeConverter;
 
 import java.util.UUID;
@@ -12,15 +12,22 @@ import java.util.UUID;
  * (e.g. {@code 843e44ed-6e97-4930-858f-12ead8dea0bf}).
  */
 public class DiaryTypeConverters {
-    /** TEXT column value &rarr; UUID. Throws {@link IllegalArgumentException} on malformed text. */
+    /**
+     * TEXT column value &rarr; UUID. Null-safe: {@code null} or blank text gives {@code null}
+     * (the {@code group} column is nullable, and a row imported with an empty group must not crash
+     * the app). Throws {@link IllegalArgumentException} on other malformed text.
+     */
     @TypeConverter
-    public UUID toUUID(@NonNull String uuid) {
-        return UUID.fromString(uuid);
+    @Nullable
+    public UUID toUUID(@Nullable String uuid) {
+        if (uuid == null || uuid.trim().isEmpty()) return null;
+        return UUID.fromString(uuid.trim());
     }
 
-    /** UUID &rarr; TEXT column value. */
+    /** UUID &rarr; TEXT column value; {@code null} stays {@code null}. */
     @TypeConverter
-    public String fromUUID(@NonNull UUID uuid) {
-        return uuid.toString();
+    @Nullable
+    public String fromUUID(@Nullable UUID uuid) {
+        return uuid == null ? null : uuid.toString();
     }
 }

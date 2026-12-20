@@ -1,10 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Toolbar of the home screen (MonthFragment). -->
+<!--
+  Toolbar of the home screen (MonthFragment): search, calendar, settings as icons ("always": on a
+  phone "ifRoom" would leave only two icons next to the overflow button); statistics in the
+  overflow.
+-->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="AlwaysShowAction">
+  <item
+      android:id="@+id/action_search"
+      android:icon="@drawable/ic_search"
+      android:orderInCategory="10"
+      android:title="@string/action_search"
+      app:showAsAction="always" />
+  <item
+      android:id="@+id/action_calendar"
+      android:icon="@drawable/ic_calendar_month"
+      android:orderInCategory="20"
+      android:title="@string/action_calendar"
+      app:showAsAction="always" />
   <item
       android:id="@+id/action_settings"
       android:icon="@drawable/ic_settings"
+      android:orderInCategory="30"
       android:title="@string/action_settings"
-      app:showAsAction="ifRoom" />
+      app:showAsAction="always" />
+  <item
+      android:id="@+id/action_stats"
+      android:orderInCategory="100"
+      android:title="@string/action_stats"
+      app:showAsAction="never" />
 </menu>

@@ -11,10 +11,22 @@
     -> monthPickerSheet   editMonthAction    (bottom sheet: new month, or change one)
          -> dayFragment      openMonthAction  (opens the month just created, or the existing one)
     -> settingsFragment   openSettingsAction
+    -> searchFragment     openSearchAction   (v5)
+    -> calendarFragment   openCalendarAction (v5)
+    -> statsFragment      openStatsAction    (v5)
+    -> dayViewFragment    viewEntryAction    (v5: "On this day" card)
+  dayViewFragment -> searchFragment  searchTagAction (v5: tap a #hashtag; query = the tag)
+  searchFragment  -> dayViewFragment viewEntryAction
+  calendarFragment -> dayViewFragment viewEntryAction (a day with entries)
+                   -> dayFragment     openMonthAction (the month's entry list)
+                   -> dayEditFragment addEntryAction  (new entry on a chosen day)
 
   Arguments: folderId = id of a month (a DiaryEntry folder row), entryId = id of a day entry.
   monthPickerSheet's folderId and dayEditFragment's entryId are nullable: null means "create".
-  All ids are java.util.UUID (Serializable).
+  All ids are java.util.UUID (Serializable). Months are 0-based (0 = January) everywhere.
+  v5: dayEditFragment's optional day (default 0 = the usual default date) presets the day of a
+  new entry; searchFragment's query (nullable) is the initial search text; calendarFragment's
+  year/month (default -1 = current month) choose the month shown.
 
   The Safe Args Gradle plugin generates <Fragment>Args / <Fragment>Directions classes from the
   <argument> and <action> elements below. Renaming an id, action or argument renames the
@@ -49,6 +61,35 @@
     <action
         android:id="@+id/openSettingsAction"
         app:destination="@id/settingsFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/openSearchAction"
+        app:destination="@id/searchFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/openCalendarAction"
+        app:destination="@id/calendarFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/openStatsAction"
+        app:destination="@id/statsFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <!-- "On this day" card: opens one entry. -->
+    <action
+        android:id="@+id/viewEntryAction"
+        app:destination="@id/dayViewFragment"
         app:enterAnim="@anim/nav_enter"
         app:exitAnim="@anim/nav_exit"
         app:popEnterAnim="@anim/nav_pop_enter"
@@ -128,6 +169,14 @@
         app:exitAnim="@anim/nav_exit"
         app:popEnterAnim="@anim/nav_pop_enter"
         app:popExitAnim="@anim/nav_pop_exit" />
+    <!-- Tap on a #hashtag: search for it. -->
+    <action
+        android:id="@+id/searchTagAction"
+        app:destination="@id/searchFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
   </fragment>
 
   <fragment
@@ -145,10 +194,79 @@
         android:defaultValue="@null"
         app:argType="java.util.UUID"
         app:nullable="true" />
+    <!-- New entry only: day of month (1-31) to preset, or 0 for the usual default date. -->
+    <argument
+        android:name="day"
+        android:defaultValue="0"
+        app:argType="integer" />
   </fragment>
 
   <fragment
       android:id="@+id/settingsFragment"
       android:name="io.github.satyanshs.digitaldiary.SettingsFragment"
       android:label="@string/title_settings" />
+
+  <!-- v5 (WP-C Discover). The classes start as stubs from phase 0. -->
+  <fragment
+      android:id="@+id/searchFragment"
+      android:name="io.github.satyanshs.digitaldiary.SearchFragment"
+      android:label="@string/title_search"
+      tools:layout="@layout/fragment_search">
+    <!-- Initial search text (e.g. "#trip" from a tapped hashtag), or null. -->
+    <argument
+        android:name="query"
+        android:defaultValue="@null"
+        app:argType="string"
+        app:nullable="true" />
+    <action
+        android:id="@+id/viewEntryAction"
+        app:destination="@id/dayViewFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+  </fragment>
+
+  <fragment
+      android:id="@+id/calendarFragment"
+      android:name="io.github.satyanshs.digitaldiary.CalendarFragment"
+      android:label="@string/title_calendar"
+      tools:layout="@layout/fragment_calendar">
+    <!-- Month to show: year and 0-based month; -1 = the current one. -->
+    <argument
+        android:name="year"
+        android:defaultValue="-1"
+        app:argType="integer" />
+    <argument
+        android:name="month"
+        android:defaultValue="-1"
+        app:argType="integer" />
+    <action
+        android:id="@+id/viewEntryAction"
+        app:destination="@id/dayViewFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/openMonthAction"
+        app:destination="@id/dayFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/addEntryAction"
+        app:destination="@id/dayEditFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+  </fragment>
+
+  <fragment
+      android:id="@+id/statsFragment"
+      android:name="io.github.satyanshs.digitaldiary.StatsFragment"
+      android:label="@string/title_stats"
+      tools:layout="@layout/fragment_stats" />
 </navigation>

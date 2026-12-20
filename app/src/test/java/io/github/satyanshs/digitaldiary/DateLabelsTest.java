@@ -3,8 +3,12 @@ package io.github.satyanshs.digitaldiary;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
+import org.junit.After;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 /** Local (JVM) tests for {@link DateLabels}, with a fixed locale. */
@@ -29,6 +33,56 @@ public class DateLabelsTest {
     assertEquals("Sunday, 20 December 2026", DateLabels.fullDate(2026, 11, 20, EN));
     assertEquals("Sun, 20 Dec 2026", DateLabels.mediumDate(2026, 11, 20, EN));
     assertEquals("20 Dec 2026", DateLabels.shortDate(2026, 11, 20, EN));
+  }
+
+  @Test
+  public void weekdayNamesAndDayMonth() {
+    assertEquals("Sun", DateLabels.shortWeekdayName(Calendar.SUNDAY, EN));
+    assertEquals("Tue", DateLabels.shortWeekdayName(Calendar.TUESDAY, EN));
+    assertEquals("Saturday", DateLabels.weekdayName(Calendar.SATURDAY, EN));
+    assertEquals("20 December", DateLabels.dayMonth(2026, 11, 20, EN));
+    assertEquals("Tuesday 3 March", DateLabels.weekdayDayMonth(2026, 2, 3, EN));
+  }
+
+  @After
+  public void resetPatterns() {
+    DateLabels.resetPatternSource();
+  }
+
+  @Test
+  public void combinedLabelsUseThePatternSource() {
+    List<String> skeletons = new ArrayList<>();
+    // A US-style source: month before day.
+    DateLabels.setPatternSource((skeleton, locale) -> {
+      skeletons.add(skeleton);
+      switch (skeleton) {
+        case "EEEEdMMMMy": return "EEEE, MMMM d, y";
+        case "dMMMy": return "MMM d, y";
+        case "MMMMy": return "MMMM y";
+        default: return DateLabels.FIXED.bestPattern(skeleton, locale);
+      }
+    });
+    assertEquals("Sunday, December 20, 2026", DateLabels.fullDate(2026, 11, 20, Locale.US));
+    assertEquals("Dec 20, 2026", DateLabels.shortDate(2026, 11, 20, Locale.US));
+    assertEquals("March 2026", DateLabels.monthYear(2, 2026, Locale.US));
+    assertEquals("EEEEdMMMMy", skeletons.get(0));
+    // Single fields don't ask.
+    int asked = skeletons.size();
+    DateLabels.monthName(2, Locale.US);
+    DateLabels.shortWeekday(2026, 11, 20, Locale.US);
+    assertEquals(asked, skeletons.size());
+  }
+
+  @Test
+  public void badPatternFallsBackToFixed() {
+    DateLabels.setPatternSource((skeleton, locale) -> "not a pattern q");
+    assertEquals("20 Dec 2026", DateLabels.shortDate(2026, 11, 20, EN));
+  }
+
+  @Test
+  public void jvmUsesFixedPatterns() {
+    DateLabels.resetPatternSource();
+    assertEquals("Sunday, 20 December 2026", DateLabels.fullDate(2026, 11, 20, Locale.US));
   }
 
   @Test

@@ -38,10 +38,6 @@
   <!-- %1$s = month and year, e.g. "March 2026" -->
   <string name="delete_month_title">Delete %1$s?</string>
   <string name="delete_month_message_empty">This month has no entries.</string>
-  <plurals name="delete_month_message">
-    <item quantity="one">The entry in it will be deleted too. This can\'t be undone.</item>
-    <item quantity="other">All %d entries in it will be deleted too. This can\'t be undone.</item>
-  </plurals>
   <!-- %1$s = month and year -->
   <string name="month_deleted">%1$s deleted</string>
 
@@ -107,6 +103,7 @@
   <!-- %1$s = e.g. "3 months", %2$s = e.g. "12 entries" -->
   <string name="delete_all_message">This permanently deletes %1$s and %2$s from this device. This can\'t be undone.\n\nExport a backup first if you might need them again.</string>
   <string name="delete_all_empty">Your diary is already empty</string>
+  <string name="delete_all_count_failed">Couldn\'t count your entries. Try again.</string>
   <string name="action_export_first">Export first</string>
   <string name="all_data_deleted">All data deleted</string>
 

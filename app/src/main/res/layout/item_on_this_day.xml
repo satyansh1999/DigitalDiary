@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "On this day" card at the top of the home list (MonthFragment.OnThisDayAdapter): entries dated
+  today's day and month in earlier years. Rows (item_on_this_day_row.xml) are added in code.
+-->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.DigitalDiary.ListCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:layout_marginBottom="8dp"
+    app:cardBackgroundColor="?attr/colorTertiaryContainer">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="16dp"
+      android:paddingTop="12dp"
+      android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/text_on_this_day_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:drawablePadding="8dp"
+        android:gravity="center_vertical"
+        android:text="@string/on_this_day_title"
+        android:textAppearance="?attr/textAppearanceTitleSmall"
+        android:textColor="?attr/colorOnTertiaryContainer"
+        app:drawableStartCompat="@drawable/ic_history"
+        app:drawableTint="?attr/colorOnTertiaryContainer"
+        tools:ignore="UnusedAttribute" />
+
+    <LinearLayout
+        android:id="@+id/rows_on_this_day"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="vertical" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_on_this_day_more"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:textColor="?attr/colorOnTertiaryContainer"
+        android:visibility="gone"
+        app:rippleColor="?attr/colorOnTertiaryContainer"
+        tools:text="Show 2 more"
+        tools:visibility="visible" />
+  </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

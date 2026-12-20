@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disguised launcher icon "Calculator" (LauncherAliases.Option.CALCULATOR): a display above a
+     grid of plain keys. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#CFD8DC"
+      android:pathData="M37,29h34a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-34a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z" />
+  <path
+      android:fillColor="#90A4AE"
+      android:pathData="M35,49h10v8h-10zM49,49h10v8h-10zM63,49h10v8h-10zM35,61h10v8h-10zM49,61h10v8h-10zM63,61h10v8h-10zM35,73h10v8h-10zM49,73h10v8h-10z" />
+  <path
+      android:fillColor="#FFB74D"
+      android:pathData="M63,73h10v8h-10z" />
+</vector>

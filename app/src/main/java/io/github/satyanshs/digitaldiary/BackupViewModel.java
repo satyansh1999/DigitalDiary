@@ -33,6 +33,8 @@ import java.util.List;
  * the process dies while the picker is open, the password is gone: the export is abandoned with
  * "The backup was interrupted" and the file the picker created is deleted.
  *
+ * <p>A verified export records its time in {@link PrivacyPrefs#setLastBackupAt(long)}.
+ *
  * <p>Threading: reading/decrypting runs on {@link SecurityExecutor}; the database part of export
  * and import (and the export's encryption, which needs the rows) runs on the repository executor
  * via {@link DiaryRepository#exportEntries} / {@link DiaryRepository#importEntries}. Results come
@@ -175,6 +177,8 @@ public class BackupViewModel extends AndroidViewModel {
     }, new DiaryRepository.ResultCallback<Integer>() {
       @Override
       public void onSuccess(Integer count) {
+        // The file was written and read back successfully: remember when (backup reminder).
+        PrivacyPrefs.get(getApplication()).setLastBackupAt(System.currentTimeMillis());
         finish(Message.plural(R.plurals.backup_export_done, count));
       }
 
@@ -247,7 +251,9 @@ public class BackupViewModel extends AndroidViewModel {
         data = BackupFiles.readAll(in, BackupFiles.MAX_FILE_BYTES);
       }
       if (BackupFiles.isEncrypted(data)) return data;
-      return BackupFiles.readPlain(data);
+      List<DiaryEntry> rows = BackupFiles.readPlain(data);
+      DiaryBackup.checkImportable(rows); // before "Import N entries?": fail early and clearly
+      return rows;
     }, new SecurityExecutor.Callback<Object>() {
       @Override
       @SuppressWarnings("unchecked")
@@ -280,7 +286,9 @@ public class BackupViewModel extends AndroidViewModel {
     mState.setValue(State.DECRYPTING);
     SecurityExecutor.execute(() -> {
       try {
-        return BackupFiles.readEncrypted(file, password);
+        List<DiaryEntry> rows = BackupFiles.readEncrypted(file, password);
+        DiaryBackup.checkImportable(rows);
+        return rows;
       } finally {
         Arrays.fill(password, '\0');
       }
@@ -334,7 +342,12 @@ public class BackupViewModel extends AndroidViewModel {
         new DiaryRepository.ResultCallback<DiaryRepository.ImportResult>() {
           @Override
           public void onSuccess(DiaryRepository.ImportResult result) {
-            finish(Message.text(R.string.backup_import_done, result.added, result.skipped));
+            if (result.monthsMerged > 0) {
+              finish(Message.text(R.string.backup_import_done_merged, result.added,
+                  result.skipped, result.monthsMerged));
+            } else {
+              finish(Message.text(R.string.backup_import_done, result.added, result.skipped));
+            }
           }
 
           @Override
@@ -367,6 +380,14 @@ public class BackupViewModel extends AndroidViewModel {
           return Message.text(R.string.backup_error_too_large);
         case VERIFY_FAILED:
           return Message.text(R.string.backup_error_verify);
+        case ENTRY_TOO_LONG:
+          java.text.NumberFormat n = java.text.NumberFormat.getIntegerInstance();
+          return Message.text(R.string.backup_error_entry_too_long,
+              ((BackupException) e).getDetail(),
+              n.format(DiaryEntry.MAX_TITLE_LENGTH), n.format(DiaryEntry.MAX_TEXT_LENGTH));
+        case INVALID_DATE:
+          return Message.text(R.string.backup_error_invalid_date,
+              ((BackupException) e).getDetail());
       }
     }
     return Message.text(fallback);

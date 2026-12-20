@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-C (Discover). Theme attributes only, so every colour palette works in light and dark. -->
+<resources>
+  <!-- Filter chip that opens a menu (Mood, Year on the search screen): shows a check when set. -->
+  <style name="Widget.DigitalDiary.Discover.MenuChip" parent="Widget.Material3.Chip.Filter">
+    <item name="android:checkable">true</item>
+  </style>
+
+  <!-- Big number of a statistics tile. -->
+  <style name="TextAppearance.DigitalDiary.Discover.StatValue" parent="TextAppearance.Material3.HeadlineSmall">
+    <item name="android:textColor">?attr/colorPrimary</item>
+  </style>
+
+  <!-- Day number of a calendar cell. -->
+  <style name="TextAppearance.DigitalDiary.Discover.CalendarDay" parent="TextAppearance.Material3.BodyLarge" />
+</resources>

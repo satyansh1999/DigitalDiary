@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-C (Discover): landscape. -->
+<resources>
+  <integer name="stats_tile_columns">3</integer>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!--
+    Android 12+ (API 31) draws a system splash screen from the launched activity's theme, by
+    default the app icon on the window background. For the stealth lock screen that would show
+    the Digital Diary icon before the black screen, so the splash is made plain black with no
+    icon. Keep the other items in step with values/themes.xml.
+  -->
+  <style name="Theme.DigitalDiary.Stealth" parent="Theme.Material3.Dark.NoActionBar">
+    <item name="android:windowBackground">@color/black</item>
+    <item name="android:colorBackground">@color/black</item>
+    <item name="android:statusBarColor">@color/black</item>
+    <item name="android:navigationBarColor">@color/black</item>
+    <item name="android:windowSplashScreenBackground">@color/black</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    <item name="android:windowSplashScreenIconBackgroundColor">@color/black</item>
+  </style>
+</resources>
