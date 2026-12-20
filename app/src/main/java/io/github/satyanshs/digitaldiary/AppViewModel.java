@@ -1,7 +1,7 @@
 package io.github.satyanshs.digitaldiary;
 
-import android.util.Log;
-
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Transformations;
@@ -11,11 +11,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The app's only ViewModel: a thin pass-through from the UI to {@link DiaryRepository}.
+ * The app's main ViewModel: a thin pass-through from the UI to {@link DiaryRepository}. See the
+ * repository for the details of every method (threading, timestamps, drafts).
  *
  * <p>Layer: {@link DiaryRepository} &rarr; <b>ViewModel</b> &rarr; {@link MonthFragment},
  * {@link MonthPickerSheet}, {@link DayFragment}, {@link DayViewFragment},
- * {@link DayEditFragment}, {@link SettingsFragment}.
+ * {@link DayEditFragment}, {@link SettingsFragment} and the v5 screens.
  *
  * <p>Every screen uses its own fragment-scoped instance ({@code new ViewModelProvider(this)})
  * and reads rows by id with {@link #getEntry(UUID)}. The older "selected entry" holder
@@ -23,9 +24,12 @@ import java.util.UUID;
  * screen uses it any more.
  *
  * <p>Write methods return immediately; the work runs on the repository's background executor.
+ * The overloads with a {@link DiaryRepository.ResultCallback} report the result or the error on
+ * the main thread; the others are fire-and-forget (errors are caught and logged, never thrown).
+ * Callbacks are not cancelled when the ViewModel is cleared, so check that the fragment is still
+ * added (e.g. {@code isAdded()}) before touching views in them.
  */
 public class AppViewModel extends ViewModel {
-    private static final String TAG = "AppViewModel";
     private final DiaryRepository mRepository;
     /** Id of the entry selected via {@link #loadEntry(UUID)}; drives {@link #getEntryLiveData()}. */
     private final MutableLiveData<UUID> entryIdLiveData = new MutableLiveData<>();
@@ -38,18 +42,93 @@ public class AppViewModel extends ViewModel {
         mRepository = DiaryRepository.getInstance();
     }
 
-    /** Async insert (background thread). */
+    // --- Writes ----------------------------------------------------------------------------------
+
+    /** Async insert, fire-and-forget. */
     public void insert(DiaryEntry entry) {
         mRepository.insert(entry);
     }
-    /** Async update (background thread). */
+    /** Async insert; {@code callback} gets the inserted entry. See {@link DiaryRepository#insert(DiaryEntry, DiaryRepository.ResultCallback)}. */
+    public void insert(@NonNull DiaryEntry entry,
+                       @NonNull DiaryRepository.ResultCallback<DiaryEntry> callback) {
+        mRepository.insert(entry, callback);
+    }
+    /** Async update, fire-and-forget. */
     public void update(DiaryEntry entry) {
         mRepository.update(entry);
     }
-    /** Async delete of a single row (background thread). */
+    /** Async update; {@code callback} gets false if the row no longer exists. */
+    public void update(@NonNull DiaryEntry entry,
+                       @NonNull DiaryRepository.ResultCallback<Boolean> callback) {
+        mRepository.update(entry, callback);
+    }
+    /** Async delete of a single row (and its drafts), fire-and-forget. */
     public void delete(DiaryEntry entry) {
         mRepository.delete(entry);
     }
+    /** Async delete of a single row (and its drafts); {@code callback} gets true if it existed. */
+    public void delete(@NonNull DiaryEntry entry,
+                       @NonNull DiaryRepository.ResultCallback<Boolean> callback) {
+        mRepository.delete(entry, callback);
+    }
+    /** Stars/un-stars an entry; {@code callback} gets true if it exists. */
+    public void setFavorite(@NonNull UUID entryId, boolean favorite,
+                            @NonNull DiaryRepository.ResultCallback<Boolean> callback) {
+        mRepository.setFavorite(entryId, favorite, callback);
+    }
+
+    /** Async delete of month folder {@code folderId}, its day entries and drafts, fire-and-forget. */
+    public void deleteFolder(UUID folderId) {
+        mRepository.deleteFolder(folderId);
+    }
+    /** As {@link #deleteFolder(UUID)}; {@code callback} gets the number of rows deleted. */
+    public void deleteFolder(@NonNull UUID folderId,
+                             @NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.deleteFolder(folderId, callback);
+    }
+    /**
+     * Deletes a month with its entries (and drafts) and hands the deleted rows to
+     * {@code callback}, for an undo with {@link #restore}.
+     */
+    public void deleteFolderForUndo(@NonNull UUID folderId,
+                                    @NonNull DiaryRepository.ResultCallback<List<DiaryEntry>> callback) {
+        mRepository.deleteFolderForUndo(folderId, callback);
+    }
+    /** Re-inserts rows from {@link #deleteFolderForUndo} in one transaction; {@code callback} gets the count. */
+    public void restore(@NonNull List<DiaryEntry> rows,
+                        @NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.restore(rows, callback);
+    }
+    /** Async delete of the entire table and all drafts, fire-and-forget. Irreversible. */
+    void deleteAll() {
+        mRepository.deleteAll();
+    }
+    /** Async delete of the entire table and all drafts. Irreversible. */
+    void deleteAll(@NonNull DiaryRepository.ResultCallback<Void> callback) {
+        mRepository.deleteAll(callback);
+    }
+
+    // --- Drafts ----------------------------------------------------------------------------------
+
+    /** Saves the editor's draft (replaces the previous one of the same entry/new entry). */
+    public void saveDraft(@NonNull EntryDraft draft) {
+        mRepository.saveDraft(draft);
+    }
+    /** Reads the draft of {@code entryId} (null = new entry) in {@code folderId}; null if none. */
+    public void getDraft(@NonNull UUID folderId, @Nullable UUID entryId,
+                         @NonNull DiaryRepository.ResultCallback<EntryDraft> callback) {
+        mRepository.getDraft(folderId, entryId, callback);
+    }
+    /** Reads the most recently saved draft; null if none. */
+    public void getLatestDraft(@NonNull DiaryRepository.ResultCallback<EntryDraft> callback) {
+        mRepository.getLatestDraft(callback);
+    }
+    /** Deletes the draft of {@code entryId} (null = new entry) in {@code folderId}. */
+    public void clearDraft(@NonNull UUID folderId, @Nullable UUID entryId) {
+        mRepository.clearDraft(folderId, entryId);
+    }
+
+    // --- Reads -----------------------------------------------------------------------------------
 
     /** @return LiveData of all month folders, unsorted. */
     public LiveData<List<DiaryEntry>> getAllFolders() {
@@ -70,13 +149,33 @@ public class AppViewModel extends ViewModel {
     public LiveData<DiaryEntry> getEntry(UUID id) {
         return mRepository.getEntry(id);
     }
-    /** @return LiveData of the day entries in month folder {@code folderId}, unsorted. */
+    /** @return LiveData of the day entries in month folder {@code folderId}, unsorted, full rows. */
     public LiveData<List<DiaryEntry>> getEntriesInFolder(UUID folderId) {
         return mRepository.getEntriesInFolder(folderId);
+    }
+    /** @return LiveData of entry previews in month folder {@code folderId}, oldest first. */
+    public LiveData<List<EntryPreview>> getEntryPreviewsInFolder(UUID folderId) {
+        return mRepository.getEntryPreviewsInFolder(folderId);
     }
     /** @return LiveData of every row in the table. */
     public LiveData<List<DiaryEntry>> getAllEntries() {
         return mRepository.getAllEntries();
+    }
+    /** @return LiveData of day-entry previews matching {@code query} and {@code filter}, newest first. */
+    public LiveData<List<EntryPreview>> search(@Nullable String query, @Nullable SearchFilter filter) {
+        return mRepository.search(query, filter);
+    }
+    /** @return LiveData of entries on {@code month} (0-based)/{@code day} in years before {@code currentYear}. */
+    public LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear) {
+        return mRepository.onThisDay(month, day, currentYear);
+    }
+    /** @return LiveData of the days of {@code month} (0-based) of {@code year} that have entries. */
+    public LiveData<List<Integer>> entryDaysInMonth(int year, int month) {
+        return mRepository.entryDaysInMonth(year, month);
+    }
+    /** @return LiveData of one stats row per day entry. */
+    public LiveData<List<EntryStat>> statsRows() {
+        return mRepository.statsRows();
     }
 
     /**
@@ -97,15 +196,7 @@ public class AppViewModel extends ViewModel {
         return Transformations.switchMap(entryIdLiveData, mRepository::getEntry);
     }
 
-    /** Async delete of month folder {@code folderId} and all its day entries. */
-    public void deleteFolder(UUID folderId) {
-        mRepository.deleteFolder(folderId);
-    }
-    /** Async delete of the entire table. Irreversible. */
-    void deleteAll() {
-        Log.d(TAG, "Deleting all data");
-        mRepository.deleteAll();
-    }
+    // --- Backup ----------------------------------------------------------------------------------
 
     /**
      * Async backup export; see {@link DiaryRepository#exportEntries}. {@code sink} runs on a

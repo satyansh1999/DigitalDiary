@@ -1,8 +1,10 @@
 package io.github.satyanshs.digitaldiary;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.room.ColumnInfo;
 import androidx.room.Entity;
+import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
 import java.util.UUID;
@@ -23,14 +25,21 @@ import java.util.UUID;
  *       belong to. Created/edited by {@link DayEditFragment}, listed by {@link DayFragment}.</li>
  * </ul>
  *
- * <p>UUID columns are persisted as TEXT via {@link DiaryTypeConverters}.
+ * <p>UUID columns are persisted as TEXT via {@link DiaryTypeConverters}. The {@code group} column
+ * is indexed ({@code index_diary_table_group}), since every list query filters on it.
+ *
+ * <p>Schema v2 (app v5.0) added {@code created_at}, {@code updated_at} (epoch milliseconds,
+ * {@code 0} = unknown, e.g. rows written before v5.0), {@code favorite} (0/1) and {@code mood}
+ * (nullable, {@link #MOOD_MIN}..{@link #MOOD_MAX}); see {@link Migrations#MIGRATION_1_2}.
+ * {@link DiaryRepository} stamps the timestamps: {@code insert} sets {@code created_at} (if still
+ * 0) and {@code updated_at}, {@code update} sets {@code updated_at}.
  *
  * <p>Any change to the fields/columns here changes the DB schema: bump the {@code version} in
  * {@link DiaryRoomDatabase} and add a Room {@code Migration}, otherwise existing installs will
  * crash on open. The backup format in {@link DiaryBackup} also serialises every field
  * positionally and must be updated together with this class.
  */
-@Entity(tableName = "diary_table")
+@Entity(tableName = "diary_table", indices = {@Index("group")})
 public class DiaryEntry {
     /**
      * Value of the {@code group} column that marks a row as a month folder (rather than a day
@@ -78,6 +87,33 @@ public class DiaryEntry {
     @ColumnInfo(name = "year")
     private int mYear;
 
+    /** Lowest mood value (1 = very bad). */
+    public static final int MOOD_MIN = 1;
+    /** Highest mood value (5 = very good). */
+    public static final int MOOD_MAX = 5;
+
+    /**
+     * {@code created_at} column: when the row was first inserted, epoch millis; {@code 0} if
+     * unknown (rows from before schema v2, or old backups). Tie-break for entries on the same day.
+     */
+    @ColumnInfo(name = "created_at", defaultValue = "0")
+    private long mCreatedAt;
+
+    /** {@code updated_at} column: last insert/update of the row, epoch millis; {@code 0} if unknown. */
+    @ColumnInfo(name = "updated_at", defaultValue = "0")
+    private long mUpdatedAt;
+
+    /** {@code favorite} column (0/1): the entry is starred. Always false for month folders. */
+    @ColumnInfo(name = "favorite", defaultValue = "0")
+    private boolean mFavorite;
+
+    /**
+     * {@code mood} column: {@link #MOOD_MIN}..{@link #MOOD_MAX}, or {@code null} when not set.
+     * Always null for month folders.
+     */
+    @ColumnInfo(name = "mood")
+    @Nullable
+    private Integer mMood;
 
     /**
      * Creates a new row with a fresh random id, empty text, and defaults of 1 January 2021.
@@ -145,5 +181,54 @@ public class DiaryEntry {
     }
     public void setYear(int mYear) {
         this.mYear = mYear;
+    }
+
+    /** @return creation time, epoch millis, or 0 if unknown. */
+    public long getCreatedAt() {
+        return mCreatedAt;
+    }
+    public void setCreatedAt(long createdAt) {
+        this.mCreatedAt = createdAt;
+    }
+
+    /** @return last-change time, epoch millis, or 0 if unknown. */
+    public long getUpdatedAt() {
+        return mUpdatedAt;
+    }
+    public void setUpdatedAt(long updatedAt) {
+        this.mUpdatedAt = updatedAt;
+    }
+
+    public boolean isFavorite() {
+        return mFavorite;
+    }
+    public void setFavorite(boolean favorite) {
+        this.mFavorite = favorite;
+    }
+
+    /** @return mood {@link #MOOD_MIN}..{@link #MOOD_MAX}, or null if not set. */
+    @Nullable
+    public Integer getMood() {
+        return mMood;
+    }
+    /**
+     * @param mood {@link #MOOD_MIN}..{@link #MOOD_MAX}, or null to clear it
+     * @throws IllegalArgumentException if out of range
+     */
+    public void setMood(@Nullable Integer mood) {
+        if (mood != null && !isValidMood(mood)) {
+            throw new IllegalArgumentException("mood out of range: " + mood);
+        }
+        this.mMood = mood;
+    }
+
+    /** @return true if {@code mood} is within {@link #MOOD_MIN}..{@link #MOOD_MAX}. */
+    public static boolean isValidMood(int mood) {
+        return mood >= MOOD_MIN && mood <= MOOD_MAX;
+    }
+
+    /** @return true if this row is a month folder rather than a day entry. */
+    public boolean isFolder() {
+        return FOLDER_GROUP.equals(mGroup);
     }
 }

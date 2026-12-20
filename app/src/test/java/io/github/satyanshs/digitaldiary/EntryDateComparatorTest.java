@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 /** Local (JVM) tests for {@link EntryDateComparator}. */
 public class EntryDateComparatorTest {
@@ -42,8 +43,52 @@ public class EntryDateComparatorTest {
   }
 
   @Test
-  public void sameDateComparesEqual() {
-    assertEquals(0, comparator.compare(entry(15, 3, 2022), entry(15, 3, 2022)));
+  public void sameRowComparesEqual() {
+    DiaryEntry e = entry(15, 3, 2022);
+    assertEquals(0, comparator.compare(e, e));
+  }
+
+  @Test
+  public void sameDayIsOrderedByCreationTime() {
+    DiaryEntry first = entry(15, 3, 2022);
+    first.setCreatedAt(1000);
+    first.setId(UUID.fromString("ffffffff-0000-0000-0000-000000000000"));
+    DiaryEntry second = entry(15, 3, 2022);
+    second.setCreatedAt(2000);
+    second.setId(UUID.fromString("00000000-0000-0000-0000-000000000000"));
+
+    assertTrue(comparator.compare(first, second) < 0);
+    assertTrue(comparator.compare(second, first) > 0);
+  }
+
+  @Test
+  public void sameDayAndCreationTimeIsOrderedByIdText() {
+    DiaryEntry a = entry(15, 3, 2022);
+    a.setId(UUID.fromString("0a000000-0000-0000-0000-000000000000"));
+    DiaryEntry b = entry(15, 3, 2022);
+    // UUID.compareTo would put this one first (signed most significant bits); text order does not.
+    b.setId(UUID.fromString("f0000000-0000-0000-0000-000000000000"));
+
+    assertTrue(comparator.compare(a, b) < 0);
+    assertTrue(comparator.compare(b, a) > 0);
+  }
+
+  @Test
+  public void previewsUseTheSameOrder() {
+    EntryPreview a = new EntryPreview();
+    a.year = 2022; a.month = 3; a.day = 15; a.createdAt = 5;
+    a.id = UUID.fromString("ffffffff-0000-0000-0000-000000000000");
+    EntryPreview b = new EntryPreview();
+    b.year = 2022; b.month = 3; b.day = 15; b.createdAt = 6;
+    b.id = UUID.fromString("00000000-0000-0000-0000-000000000000");
+    EntryPreview c = new EntryPreview();
+    c.year = 2022; c.month = 3; c.day = 14; c.createdAt = 9;
+    c.id = UUID.randomUUID();
+    List<EntryPreview> list = new ArrayList<>(Arrays.asList(b, a, c));
+
+    Collections.sort(list, EntryDateComparator.PREVIEWS);
+
+    assertEquals(Arrays.asList(c, a, b), list);
   }
 
   @Test
