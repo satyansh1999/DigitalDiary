@@ -1,5 +1,5 @@
 <resources>
-  <style name="Theme.DigitalDiary" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+  <style name="Theme.DigitalDiary" parent="Theme.Material3.DayNight">
     <item name="colorPrimary">@color/fragment_text</item>
     <item name="colorPrimaryVariant">@color/fragment_text</item>
     <item name="colorOnPrimary">@color/fragment_text</item>

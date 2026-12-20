@@ -13,6 +13,9 @@ import androidx.annotation.Nullable;
  * <p>Activities call {@link #apply(Window)} before {@code setContentView}. Dialog and bottom-sheet
  * windows do NOT inherit the flag from their Activity, so every DialogFragment /
  * BottomSheetDialogFragment calls {@link #apply(Dialog)} (e.g. from {@code onStart()}).
+ *
+ * <p>Debug builds made with {@code ./gradlew assembleDebug -PallowScreenshots} skip the flag so
+ * screenshots can be taken while testing; release builds always set it.
  */
 public final class SecureWindows {
 
@@ -20,7 +23,8 @@ public final class SecureWindows {
 
   /** Marks an Activity window as secure. */
   public static void apply(@Nullable Window window) {
-    if (window != null) {
+    // Always true in release builds; debug builds made with -PallowScreenshots skip it for UI testing.
+    if (window != null && BuildConfig.SECURE_WINDOWS) {
       window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
     }
   }

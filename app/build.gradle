@@ -19,10 +19,20 @@ android {
   }
 
   buildTypes {
+    debug {
+      // FLAG_SECURE (see SecureWindows) blanks screenshots, which also blocks screenshot-based UI
+      // testing. Debug builds made with `./gradlew assembleDebug -PallowScreenshots` skip it.
+      buildConfigField "boolean", "SECURE_WINDOWS", project.hasProperty('allowScreenshots') ? "false" : "true"
+    }
     release {
+      // Release builds always protect diary content from screenshots and Recents.
+      buildConfigField "boolean", "SECURE_WINDOWS", "true"
       minifyEnabled = false
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
+  }
+  buildFeatures {
+    buildConfig = true
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
