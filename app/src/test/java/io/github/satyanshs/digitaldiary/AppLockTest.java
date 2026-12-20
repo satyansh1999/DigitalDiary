@@ -82,4 +82,40 @@ public class AppLockTest {
     AppLock.onAppBackgrounded();
     assertTrue(AppLock.isLocked());
   }
+  @Test
+  public void launchExternal_runsWithSkipPending() {
+    AppLock.markUnlocked();
+    final boolean[] ran = {false};
+    assertTrue(AppLock.launchExternal(() -> {
+      ran[0] = true;
+      assertTrue(AppLock.isSkipNextLockPending());
+    }));
+    assertTrue(ran[0]);
+
+    // The picker is open: going to the background does not lock.
+    AppLock.onAppBackgrounded();
+    assertFalse(AppLock.isLocked());
+  }
+
+  @Test
+  public void launchExternal_failureWithdrawsTheSkip() {
+    AppLock.markUnlocked();
+    assertFalse(AppLock.launchExternal(() -> {
+      throw new IllegalStateException("no activity found");
+    }));
+    assertFalse(AppLock.isSkipNextLockPending());
+    AppLock.onAppBackgrounded();
+    assertTrue(AppLock.isLocked());
+  }
+
+  @Test
+  public void pickerReturningQuickly_cancelInCallbackRestoresLocking() {
+    // The picker returned before ProcessLifecycleOwner reported a stop: no background/foreground
+    // events happened, so the result callback must cancel the skip itself.
+    AppLock.markUnlocked();
+    AppLock.launchExternal(() -> { });
+    AppLock.cancelSkipNextLock(); // first thing in the result callback
+    AppLock.onAppBackgrounded();
+    assertTrue(AppLock.isLocked());
+  }
 }

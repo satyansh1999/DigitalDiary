@@ -14,7 +14,8 @@ import androidx.lifecycle.ProcessLifecycleOwner;
  * <ul>
  *   <li>A new process starts <b>locked</b>. This covers a normal launch and also Android
  *       recreating {@link MainActivity} directly from Recents after the process was killed.</li>
- *   <li>{@link LockScreenActivity} calls {@link #markUnlocked()} when the correct PIN is entered.</li>
+ *   <li>{@link LockScreenActivity} calls {@link #markUnlocked()} when the correct PIN is entered (and
+ *       {@link PinSetupActivity} after first-run setup).</li>
  *   <li>{@link #init()} (called from {@link DiaryApplication#onCreate()}) registers an observer on
  *       {@link ProcessLifecycleOwner}. When the whole app goes to the background (its last
  *       visible Activity stops; ProcessLifecycleOwner waits ~700 ms, so rotations don't count),
@@ -24,15 +25,21 @@ import androidx.lifecycle.ProcessLifecycleOwner;
  *       same screen after entering the PIN.</li>
  * </ul>
  *
- * <p>{@link #skipNextLock()} lets code deliberately send the user to another app's screen (for
- * example the system "All files access" settings page, from {@link MonthFragment}) without
- * being asked for the PIN on return. The request is consumed the next time the app comes to the
- * foreground. If the user stays away longer than {@link #SKIP_LOCK_MAX_AWAY_MS} the skip is
- * ignored and the app locks anyway, so a trip to Settings followed by leaving the phone does not
- * leave the diary open. {@link #cancelSkipNextLock()} withdraws a request whose screen never opened.
+ * <p>{@link #launchExternal(Runnable)} (built on {@link #skipNextLock()}) lets code deliberately
+ * send the user to another app's screen, for example the system file picker used by backup
+ * export/import ({@link BackupController}), without being asked for the PIN on return. The request
+ * is consumed the next time the app comes to the foreground. If the user stays away longer than
+ * {@link #SKIP_LOCK_MAX_AWAY_MS} the skip is ignored and the app locks anyway, so opening the
+ * picker and then leaving the phone does not leave the diary open.
+ *
+ * <p>{@link #cancelSkipNextLock()} withdraws a request. Call it first thing in every result
+ * callback of such a screen: a picker can return in under ~700 ms, before ProcessLifecycleOwner
+ * reported the app as stopped, and the unused skip would then exempt the user's next real trip
+ * to the background from locking.
  *
  * <p>All methods are called on the main thread; the fields are {@code volatile} only as a
- * precaution. Nothing is persisted.
+ * precaution. Nothing is persisted here (the PIN itself and the persistent wrong-guess lockout
+ * live in {@link PinManager}).
  */
 public final class AppLock {
 
@@ -85,11 +92,38 @@ public final class AppLock {
   }
 
   /**
-   * Withdraws a {@link #skipNextLock()} request, e.g. when the other app's screen failed to open.
-   * Without this the next ordinary trip to the background would not lock the app.
+   * Withdraws a {@link #skipNextLock()} request, e.g. when the other app's screen failed to open,
+   * or as soon as its result arrives. Without this the next ordinary trip to the background
+   * would not lock the app.
    */
   public static void cancelSkipNextLock() {
     sSkipNextLock = false;
+  }
+
+  /**
+   * Runs {@code launch} (which starts another app's screen, e.g.
+   * {@code launcher.launch(...)} for a system file picker) with {@link #skipNextLock()} in effect,
+   * so returning from that screen does not ask for the PIN.
+   *
+   * @return true if {@code launch} ran; false if it threw a RuntimeException (for example
+   *         {@code ActivityNotFoundException} when no app can handle the request), in which case
+   *         the skip has been withdrawn again
+   */
+  public static boolean launchExternal(@NonNull Runnable launch) {
+    skipNextLock();
+    try {
+      launch.run();
+      return true;
+    } catch (RuntimeException e) {
+      cancelSkipNextLock();
+      return false;
+    }
+  }
+
+  /** @return true while a {@link #skipNextLock()} request is pending. For unit tests. */
+  @VisibleForTesting
+  static boolean isSkipNextLockPending() {
+    return sSkipNextLock;
   }
 
   /** The app's last visible Activity stopped: lock, unless {@link #skipNextLock()} was requested. */
