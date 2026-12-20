@@ -29,10 +29,14 @@ import java.util.Locale;
  * recogniser), audio is never stored, and recognised text is never logged; it is only handed to
  * the {@link Listener}.
  *
- * <p>Session limit: the intent asks the recogniser to end the session after 5 minutes of silence
- * ({@link RecognizerIntent#EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS}, also the
- * segmented-session type). Recognisers may ignore that value, so the controller also stops on its
- * own after {@link #IDLE_LIMIT_MS} without any recognised speech.
+ * <p>Session length: the segmented session is of the
+ * {@link RecognizerIntent#EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS} type with 5 minutes, so the
+ * recogniser keeps listening across pauses. (The
+ * {@link RecognizerIntent#EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS} type would end the
+ * session after a silence, but Google's on-device service caps that silence at 10 seconds.)
+ * Recognisers may ignore these values, so the controller also stops on its own after
+ * {@link #IDLE_LIMIT_MS} without any recognised speech, and treats an early end of the session
+ * like a stop.
  *
  * <p>API 33+ only (segmented sessions, {@link RecognitionListener#onSegmentResults},
  * {@link SpeechRecognizer#triggerModelDownload}): callers guard every use with
@@ -80,7 +84,10 @@ public final class DictationController {
     void onStopped(@NonNull StopReason reason, int errorCode);
   }
 
-  /** Stop after this long without any recognised speech (the "session limit"). */
+  /**
+   * Session length asked of the recogniser, and the app's own stop after this long without any
+   * recognised speech (the "session limit").
+   */
   static final long IDLE_LIMIT_MS = 5 * 60 * 1000;
   /** How long {@link #stop} waits for the last segment before giving up. */
   private static final long STOP_TIMEOUT_MS = 3000;
@@ -196,10 +203,13 @@ public final class DictationController {
     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
     intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
     intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-    // Segmented session: the extra's value names the extra that defines when the session ends.
+    // Segmented session: the extra's value names the extra that defines the session's length,
+    // which must be set too.
     intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,
-        RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS);
-    intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, IDLE_LIMIT_MS);
+        RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS);
+    // Must be an int: Google's on-device service reads these lengths with getInt(); a long reads
+    // as 0 and the segmented session is then ignored (seen in logcat on an API 35 emulator).
+    intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, (int) IDLE_LIMIT_MS);
     return intent;
   }
 
