@@ -34,8 +34,8 @@ public abstract class SecureBottomSheet extends BottomSheetDialogFragment {
   @Override
   public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
     // Dark sheets use Material's complete dark bottom-sheet theme rather than an overlay on the
-    // app theme: the app's colorPrimary/colorOnPrimary are tuned for its light screens and made
-    // the filled buttons and the keypad's check key unreadable on the dark sheet.
+    // app theme: the app's colour resources follow the app's own light/dark setting, so in light
+    // mode they would put light-theme buttons and check key on the dark sheet.
     int theme = useDarkTheme()
         ? com.google.android.material.R.style.Theme_Material3_Dark_BottomSheetDialog
         : getTheme();

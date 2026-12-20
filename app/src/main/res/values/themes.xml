@@ -59,6 +59,11 @@
          red-ish secondary stays reserved for the FABs and destructive actions stay distinct. -->
     <item name="colorAccent">@color/md_theme_primary</item>
 
+    <!-- Progress indicators: indigo track (Material 3's default track is colorSecondaryContainer,
+         the brick palette, which looks like an error bar, especially in dark mode). -->
+    <item name="linearProgressIndicatorStyle">@style/Widget.DigitalDiary.LinearProgressIndicator</item>
+    <item name="circularProgressIndicatorStyle">@style/Widget.DigitalDiary.CircularProgressIndicator</item>
+
     <!-- Dialogs and bottom sheets. -->
     <item name="materialAlertDialogTheme">@style/ThemeOverlay.DigitalDiary.MaterialAlertDialog</item>
     <item name="bottomSheetDialogTheme">@style/ThemeOverlay.DigitalDiary.BottomSheetDialog</item>
@@ -101,6 +106,15 @@
     <item name="android:textColor">?attr/colorOnPrimaryContainer</item>
     <item name="iconTint">?attr/colorOnPrimaryContainer</item>
     <item name="rippleColor">?attr/colorOnPrimaryContainer</item>
+  </style>
+
+  <!-- Progress indicators (setup steps, "working" bars in sheets, backup progress dialog). -->
+  <style name="Widget.DigitalDiary.LinearProgressIndicator" parent="Widget.Material3.LinearProgressIndicator">
+    <item name="trackColor">?attr/colorPrimaryContainer</item>
+  </style>
+
+  <style name="Widget.DigitalDiary.CircularProgressIndicator" parent="Widget.Material3.CircularProgressIndicator">
+    <item name="trackColor">?attr/colorPrimaryContainer</item>
   </style>
 
   <!-- Rows of the month and entry lists. -->

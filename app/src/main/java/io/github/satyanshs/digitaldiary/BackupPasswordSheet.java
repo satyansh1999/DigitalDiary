@@ -94,7 +94,6 @@ public class BackupPasswordSheet extends SecureBottomSheet {
     mConfirm = view.findViewById(R.id.bp_confirm);
     mProgress = view.findViewById(R.id.bp_progress);
     mPrimary = view.findViewById(R.id.bp_primary);
-    SecurityText.ensureReadable(mPrimary);
 
     if (mImport) {
       title.setText(R.string.backup_import_title);

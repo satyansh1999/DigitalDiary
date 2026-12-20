@@ -1,19 +1,12 @@
 package io.github.satyanshs.digitaldiary;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.content.res.Resources;
-import android.graphics.Color;
-import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.core.graphics.ColorUtils;
-import androidx.core.view.ViewCompat;
-
-import com.google.android.material.color.MaterialColors;
 
 /** User-facing text shared by the security screens. */
 final class SecurityText {
@@ -51,27 +44,6 @@ final class SecurityText {
       default:
         return R.string.security_pin_sequence;
     }
-  }
-
-  /**
-   * Makes a filled button's label readable if the theme gives it a text colour too close to its
-   * fill (the app theme currently sets colorOnPrimary to the same colour as colorPrimary, which
-   * hides the label of every filled button). Falls back to black or white; does nothing when the
-   * theme's colours already contrast, so it stops mattering once the theme is fixed.
-   */
-  static void ensureReadable(@NonNull Button button) {
-    ColorStateList fill = ViewCompat.getBackgroundTintList(button);
-    if (fill == null) return;
-    int[] enabled = {android.R.attr.state_enabled};
-    int bg = fill.getColorForState(enabled, fill.getDefaultColor());
-    if (Color.alpha(bg) != 255) return; // only solid fills
-    ColorStateList text = button.getTextColors();
-    int fg = text.getColorForState(enabled, text.getDefaultColor());
-    if (ColorUtils.calculateContrast(fg, bg) >= 3) return;
-    int disabled = text.getColorForState(new int[] {-android.R.attr.state_enabled}, fg);
-    int readable = MaterialColors.isColorLight(bg) ? Color.BLACK : Color.WHITE;
-    button.setTextColor(new ColorStateList(
-        new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {disabled, readable}));
   }
 
   /** The last toast shown, cancelled before the next one so repeated messages do not queue. */

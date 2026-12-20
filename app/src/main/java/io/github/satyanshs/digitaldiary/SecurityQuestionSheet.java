@@ -136,7 +136,6 @@ public class SecurityQuestionSheet extends SecureBottomSheet {
     mPinPart = view.findViewById(R.id.sq_pin_entry);
     mProgress = view.findViewById(R.id.sq_progress);
     mPrimary = view.findViewById(R.id.sq_primary);
-    SecurityText.ensureReadable(mPrimary);
     view.findViewById(R.id.sq_cancel).setOnClickListener(v -> dismiss());
 
     if (mRecover) {

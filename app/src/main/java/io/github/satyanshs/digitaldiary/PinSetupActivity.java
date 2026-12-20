@@ -138,7 +138,6 @@ public class PinSetupActivity extends AppCompatActivity {
     mStepDone = findViewById(R.id.setup_step_done);
     mBack = findViewById(R.id.setup_back);
     mNext = findViewById(R.id.setup_next);
-    SecurityText.ensureReadable(mNext);
     mStepProgress = findViewById(R.id.setup_step_progress);
     mBusy = findViewById(R.id.setup_busy);
 
