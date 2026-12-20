@@ -37,6 +37,7 @@ import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.preference.PreferenceManager;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
@@ -413,6 +414,12 @@ public class DayEditFragment extends Fragment {
     }
   }
 
+  /**
+   * Set once the user has really denied the mic (the system then offers a rationale). Without it,
+   * "no rationale after a denial" can't tell "Don't ask again" from a dialog dismissed with Back.
+   */
+  private static final String KEY_MIC_DENIED_ONCE = "dictation_mic_denied_once";
+
   private void requestMicPermission() {
     if (!AppLock.launchExternal(() -> mMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO))) {
       showDictationMessage(getString(R.string.dictation_permission_denied), null, null);
@@ -429,9 +436,18 @@ public class DayEditFragment extends Fragment {
         mStartDictationOnResume = true;
       }
     } else if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+      // An ordinary denial: the system will ask again next time.
+      PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()
+          .putBoolean(KEY_MIC_DENIED_ONCE, true).apply();
+      showDictationMessage(getString(R.string.dictation_permission_denied), null, null);
+    } else if (!PreferenceManager.getDefaultSharedPreferences(requireContext())
+        .getBoolean(KEY_MIC_DENIED_ONCE, false)) {
+      // No rationale and never denied before: the system dialog was dismissed (Back or outside),
+      // which is not a refusal. The next tap asks again.
       showDictationMessage(getString(R.string.dictation_permission_denied), null, null);
     } else {
-      // "Don't ask again" (or denied twice): only the settings page can grant it now.
+      // Denied before and now no rationale: "Don't ask again" (or denied twice), so only the
+      // settings page can grant it.
       Dialogs.show(Dialogs.builder(requireContext())
           .setTitle(R.string.dictation_permission_settings_title)
           .setMessage(R.string.dictation_permission_settings_message)
@@ -521,6 +537,9 @@ public class DayEditFragment extends Fragment {
     Snackbar snackbar = NavHelper.snackbar(this, view, message,
         action == null ? Snackbar.LENGTH_LONG : 8000);
     if (action != null && onAction != null) snackbar.setAction(action, v -> onAction.run());
+    // Some messages (language not downloaded) need more than Material's default two lines.
+    TextView text = snackbar.getView().findViewById(com.google.android.material.R.id.snackbar_text);
+    if (text != null) text.setMaxLines(5);
     snackbar.show();
   }
 
@@ -574,6 +593,9 @@ public class DayEditFragment extends Fragment {
         case LANGUAGE_NOT_DOWNLOADED:
           showDictationMessage(getString(R.string.dictation_language_not_downloaded, languageName()),
               getString(R.string.dictation_action_download), () -> {
+                // Not wrapped in AppLock.launchExternal: the download prompt is a dialog that only
+                // pauses this Activity, so a skip would stay pending and let a later short trip out
+                // pass without the PIN. If it does cover the app, the PIN is asked on return.
                 if (mDictation != null) mDictation.triggerModelDownload();
               });
           break;
