@@ -1,4 +1,132 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by WP-B (Writing: day list, entry view and editor, mood picker, drafts UI). Only that package edits this file. -->
 <resources>
+  <!-- ===== Favourite (star) ===== -->
+  <string name="action_favorite_add">Add to favourites</string>
+  <string name="action_favorite_remove">Remove from favourites</string>
+  <string name="favorite_added">Added to favourites</string>
+  <string name="favorite_removed">Removed from favourites</string>
+
+  <!-- ===== Mood (1 = awful … 5 = great) ===== -->
+  <string name="mood_label">Mood</string>
+  <string name="mood_1">Awful</string>
+  <string name="mood_2">Bad</string>
+  <string name="mood_3">Okay</string>
+  <string name="mood_4">Good</string>
+  <string name="mood_5">Great</string>
+  <!-- TalkBack: one mood button, e.g. "Mood: Good". -->
+  <string name="mood_button_description">Mood: %1$s</string>
+  <string name="mood_state_selected">Selected</string>
+  <string name="mood_state_not_selected">Not selected</string>
+  <!-- Shown on entry cards and the entry view, e.g. "Mood: Good". -->
+  <string name="mood_value_description">Mood: %1$s</string>
+  <string name="mood_picker_description">Mood, optional. Tap the selected face again to clear it</string>
+
+  <!-- ===== Word count and reading time ===== -->
+  <plurals name="word_count">
+    <item quantity="one">%1$s word</item>
+    <item quantity="other">%1$s words</item>
+  </plurals>
+  <plurals name="reading_time">
+    <item quantity="one">%1$d min read</item>
+    <item quantity="other">%1$d min read</item>
+  </plurals>
+  <!-- "1,234 words · 7 min read" -->
+  <string name="entry_meta_separator">%1$s · %2$s</string>
+  <!-- Near the length limit: "1,234 words · 312 characters left" -->
+  <plurals name="characters_left">
+    <item quantity="one">%1$s character left</item>
+    <item quantity="other">%1$s characters left</item>
+  </plurals>
+  <string name="length_limit_reached">Length limit reached</string>
+
+  <!-- ===== Saving (B2, B9) ===== -->
+  <string name="save_failed">Couldn\'t save. Your text is kept as a draft.</string>
+  <string name="action_retry">Retry</string>
+  <string name="save_entry_gone_title">This entry was deleted</string>
+  <string name="save_entry_gone_message">It was deleted while you were editing. Save your text as a new entry instead?</string>
+  <string name="action_save_as_new">Save as new</string>
+  <string name="save_month_gone_title">This month was deleted</string>
+  <string name="save_month_gone_message">The month of this entry was deleted while you were editing, so the entry can\'t be saved. Keep editing to copy your text, or discard it.</string>
+
+  <!-- ===== Drafts (autosave) ===== -->
+  <string name="draft_restore_title">Restore unsaved draft?</string>
+  <!-- %1$s = when the draft was saved, e.g. "20 Dec, 14:05" -->
+  <string name="draft_restore_message_new">You started an entry here on %1$s and didn\'t save it.</string>
+  <string name="draft_restore_message_edit">You changed this entry on %1$s and didn\'t save the changes.</string>
+  <string name="action_restore">Restore</string>
+  <string name="draft_banner_new">Unsaved draft from %1$s</string>
+  <string name="draft_banner_edit">Unsaved changes to “%1$s” from %2$s</string>
+  <string name="action_continue">Continue</string>
+  <string name="draft_discard_title">Discard this draft?</string>
+  <string name="draft_discard_message">The unsaved text will be deleted.</string>
+  <string name="draft_discarded">Draft discarded</string>
+
+  <!-- ===== Month delete undo ===== -->
+  <!-- Delete-month confirmation in the month screen (Undo is offered afterwards). -->
+  <plurals name="delete_month_undoable_message">
+    <item quantity="one">The entry in it will be deleted too.</item>
+    <item quantity="other">All %d entries in it will be deleted too.</item>
+  </plurals>
+  <string name="month_delete_failed">Couldn\'t delete the month</string>
+
+  <!-- ===== Entry delete ===== -->
+  <string name="entry_delete_failed">Couldn\'t delete the entry</string>
+
+  <!-- ===== Hashtags ===== -->
+  <!-- TalkBack: a tag chip, e.g. "Search for #trip". -->
+  <string name="tag_search_description">Search for %1$s</string>
+
+  <!-- ===== Writing prompts ===== -->
+  <string name="prompt_chip">Need inspiration?</string>
+  <string name="prompt_use">Use</string>
+  <string name="prompt_another">Another prompt</string>
+  <string name="prompt_close">Close prompt</string>
+  <string-array name="writing_prompts">
+    <item>What made you smile today?</item>
+    <item>What is one thing you learned today?</item>
+    <item>Describe a moment today you want to remember.</item>
+    <item>What are three things you are grateful for right now?</item>
+    <item>What drained your energy today, and what restored it?</item>
+    <item>Who did you think about today, and why?</item>
+    <item>What would you tell yourself from a year ago?</item>
+    <item>What is something you are looking forward to?</item>
+    <item>What is worrying you, and what is in your control?</item>
+    <item>Describe where you are right now using all five senses.</item>
+    <item>What did you do today that your future self will thank you for?</item>
+    <item>What surprised you recently?</item>
+    <item>Which conversation stayed with you today?</item>
+    <item>What is a small win you had this week?</item>
+    <item>What would make tomorrow a good day?</item>
+    <item>What are you avoiding, and why?</item>
+    <item>Write about a place that feels like home.</item>
+    <item>What song, book or film is on your mind lately?</item>
+    <item>What did you notice today that you usually overlook?</item>
+    <item>How did you take care of yourself today?</item>
+    <item>What is a decision you are trying to make?</item>
+    <item>Describe someone who made your day better.</item>
+    <item>What does a perfect ordinary day look like for you?</item>
+    <item>What is something you changed your mind about?</item>
+    <item>What challenged you today, and how did you respond?</item>
+    <item>Write about a childhood memory that came back to you.</item>
+    <item>What are you proud of this month?</item>
+    <item>If today had a title, what would it be?</item>
+    <item>What do you need more of in your life? Less of?</item>
+    <item>What made you laugh recently?</item>
+    <item>What is a goal you are quietly working towards?</item>
+    <item>Write a short letter to someone you miss.</item>
+    <item>What emotion did you feel most strongly today?</item>
+    <item>What habit would you like to build, and what is the first tiny step?</item>
+    <item>Describe the weather today and how it matched your mood.</item>
+    <item>What is something kind you did or saw today?</item>
+    <item>What would you do if you knew you couldn\'t fail?</item>
+    <item>What is taking up the most space in your mind right now?</item>
+    <item>What did today teach you about yourself?</item>
+    <item>What are you letting go of?</item>
+    <item>Write about a meal you enjoyed recently.</item>
+    <item>What does rest look like for you this week?</item>
+  </string-array>
+
+  <!-- ===== Accessibility ===== -->
+  <string name="entry_favorite_description">Favourite</string>
 </resources>

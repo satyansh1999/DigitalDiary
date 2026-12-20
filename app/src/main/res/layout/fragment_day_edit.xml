@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Entry editor (DayEditFragment): date button (with the dictation mic button at the end of its
-  row), borderless title and body. The body fills all remaining height, so tapping anywhere below
-  the text focuses it. The mic sits in the top row so it stays visible above the keyboard and
-  never covers text; it dictates into whichever field has focus. While dictating, the live text
-  line above the body shows the phrase being recognised.
+  row), the optional mood picker, borderless title and body, and a bottom bar with the
+  "Need inspiration?" prompt chip (only while the body is empty) and the live word count.
+  The body fills all remaining height, so tapping anywhere below the text focuses it. The mic
+  sits in the top row so it stays visible above the keyboard and never covers text; it dictates
+  into whichever field has focus. While dictating, the live text line above the body shows the
+  phrase being recognised. The star (favourite) is in the toolbar (menu_day_edit.xml).
+  layout-land/fragment_day_edit.xml puts the mood picker into the date row.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -48,58 +51,12 @@
         tools:visibility="visible" />
   </LinearLayout>
 
-  <EditText
-      android:id="@+id/edit_entry_title"
-      style="@style/Widget.DigitalDiary.EditorField"
-      android:layout_width="match_parent"
+  <!-- Optional mood: five faces, tap again to clear. -->
+  <io.github.satyanshs.digitaldiary.MoodPicker
+      android:id="@+id/mood_picker"
+      android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:layout_marginTop="8dp"
-      android:hint="@string/hint_title"
-      android:imeOptions="actionNext|flagNoExtractUi"
-      android:privateImeOptions="nm,com.google.android.inputmethod.latin.noMicrophoneKey"
-      android:importantForAutofill="no"
-      android:inputType="text|textCapSentences"
-      android:minHeight="48dp"
-      android:nextFocusDown="@+id/edit_entry_body"
-      android:textAppearance="?attr/textAppearanceTitleLarge" />
+      android:layout_marginStart="8dp" />
 
-  <com.google.android.material.divider.MaterialDivider
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      app:dividerInsetEnd="@dimen/screen_padding"
-      app:dividerInsetStart="@dimen/screen_padding" />
-
-  <!-- Live (not yet final) dictated text; gone unless dictating. -->
-  <TextView
-      android:id="@+id/dictation_partial"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="8dp"
-      android:maxLines="2"
-      android:paddingStart="@dimen/screen_padding"
-      android:paddingEnd="@dimen/screen_padding"
-      android:textAppearance="?attr/textAppearanceBodyMedium"
-      android:textColor="?attr/colorPrimary"
-      android:textStyle="italic"
-      android:visibility="gone"
-      tools:text="and then we walked along the river"
-      tools:visibility="visible" />
-
-  <EditText
-      android:id="@+id/edit_entry_body"
-      style="@style/Widget.DigitalDiary.EditorField"
-      android:layout_width="match_parent"
-      android:layout_height="0dp"
-      android:layout_weight="1"
-      android:gravity="top|start"
-      android:hint="@string/hint_body"
-      android:imeOptions="flagNoExtractUi"
-      android:privateImeOptions="nm,com.google.android.inputmethod.latin.noMicrophoneKey"
-      android:importantForAutofill="no"
-      android:inputType="textMultiLine|textCapSentences"
-      android:lineSpacingMultiplier="1.2"
-      android:paddingTop="12dp"
-      android:paddingBottom="24dp"
-      android:scrollbars="vertical"
-      android:textAppearance="?attr/textAppearanceBodyLarge" />
+  <include layout="@layout/view_editor_fields" />
 </LinearLayout>

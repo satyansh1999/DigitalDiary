@@ -10,9 +10,13 @@ import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.TextWatcher;
+import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -29,48 +33,79 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.MenuProvider;
+import androidx.core.view.inputmethod.EditorInfoCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavBackStackEntry;
+import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.preference.PreferenceManager;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.MaterialDatePicker;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.Random;
 import java.util.UUID;
 
 /**
- * Editor for a new or existing entry: a date button, a single-line title and a body that fills
- * the rest of the screen (tapping anywhere below the text focuses it). The toolbar has Save (✓)
- * and, when editing, Delete in the overflow.
+ * Editor for a new or existing entry: a date button, the optional mood, a single-line title and a
+ * body that fills the rest of the screen (tapping anywhere below the text focuses it). The
+ * toolbar has the star (favourite), Save (✓) and, when editing, Delete in the overflow.
  *
  * <p>Safe Args (nav_graph.xml): {@code folderId} = the month the entry belongs to;
- * {@code entryId} = the entry to edit, or {@code null} for a new entry. Opened from
- * {@link DayFragment} ({@code addEntryAction}, {@code editEntryAction}) and
- * {@link DayViewFragment} ({@code editEntryAction}).
+ * {@code entryId} = the entry to edit, or {@code null} for a new entry; {@code day} = for a new
+ * entry, the day of the month to preset (0 = the usual default). Opened from {@link DayFragment}
+ * ({@code addEntryAction}, {@code editEntryAction}), {@link DayViewFragment}
+ * ({@code editEntryAction}) and the calendar ({@code addEntryAction}).
  *
  * <ul>
  *   <li><b>Date:</b> the button opens a {@link MaterialDatePicker} on the current date. A new
- *       entry defaults to today if today is in the month, otherwise the 1st of the month
- *       ({@link DateLabels#defaultEntryDate}). The picker works in UTC milliseconds; see
- *       {@link DateLabels#toUtcMillis}. The date lives in instance fields saved in the instance
- *       state. The entry stays in its month even if a date in another month is picked; the
- *       month screen then shows its full date.</li>
- *   <li><b>Save:</b> inserts or updates the row (background thread), goes back and leaves
- *       "Entry added" / "Entry updated" for the previous screen ({@link NavHelper#postMessage}).
- *       A new entry with no title and no text is simply discarded.</li>
+ *       entry defaults to the {@code day} argument, else today if today is in the month, otherwise
+ *       the 1st of the month ({@link DateLabels#defaultEntryDate}). The picker works in UTC
+ *       milliseconds; see {@link DateLabels#toUtcMillis}. The entry stays in its month even if a
+ *       date in another month is picked; the month screen then shows its full date.</li>
+ *   <li><b>Mood and star:</b> {@link MoodPicker} (tap again to clear) and the toolbar star; both
+ *       are saved with the entry.</li>
+ *   <li><b>Save</b> (B2, B9): inserts or updates the row and waits for the result. Save is
+ *       disabled while the write is in flight. On success the draft is deleted and the editor goes
+ *       back with "Entry added" / "Entry updated" ({@link NavHelper#postMessage}). On failure it
+ *       stays, keeps the text (and the draft) and shows a Snackbar with Retry. If the entry was
+ *       deleted meanwhile it offers "Save as new"; if its month was deleted it explains that the
+ *       entry can't be saved. A new entry with no title, text, mood or star is simply discarded.
+ *       The result is kept in {@link EditorState} (a ViewModel), so it is not lost on rotation.</li>
+ *   <li><b>Draft autosave</b> (I1): while the form differs from what was loaded, an
+ *       {@link EntryDraft} is saved 1.5 s after the last change and in {@link #onStop} (Home, the
+ *       re-lock screen, rotation, process kill afterwards). It is deleted after a successful save
+ *       or delete, and on "Discard". When the editor opens and a draft for the same target is
+ *       worth restoring ({@link DraftPolicy}), a non-cancelable dialog asks "Restore unsaved
+ *       draft?" (Restore / Discard). {@link DayFragment}'s "Unsaved draft" card opens the editor
+ *       with {@link #KEY_RESTORE_DRAFT}, which restores without asking.</li>
  *   <li><b>Unsaved changes:</b> while the form differs from what was loaded, Back and the
  *       toolbar Up arrow (which {@link MainActivity} routes through Back) ask "Discard
- *       changes?".</li>
+ *       changes?" ({@link ConfirmDialogFragment}, survives rotation).</li>
+ *   <li><b>Limits and privacy</b> (B5, I3): the title and body have length limits
+ *       ({@link #MAX_TITLE_LENGTH}, {@link #MAX_TEXT_LENGTH}; an older, longer entry keeps its
+ *       length). Unless turned off in Settings ({@link PrivacyPrefs#isKeyboardLearningOff()}),
+ *       both fields ask the keyboard not to learn from what is typed
+ *       ({@code IME_FLAG_NO_PERSONALIZED_LEARNING}); both also hide Gboard's mic key.</li>
+ *   <li><b>Word count</b> under the body ({@link WordCount}), with the characters left when the
+ *       body is close to its limit.</li>
+ *   <li><b>Writing prompts:</b> while the body is empty, a "Need inspiration?" chip shows a
+ *       random prompt ({@code R.array.writing_prompts}); "Use" puts it in the title if that is
+ *       empty, otherwise at the start of the body.</li>
  *   <li><b>Loading:</b> the form is filled once, when the entry (edit) or the month (new, for the
  *       default date) has loaded; later DB emissions never overwrite what the user is typing.
  *       Until then Save is ignored and the date and mic buttons are disabled.</li>
@@ -82,35 +117,111 @@ import java.util.UUID;
  *       permanently denied, a dialog offers the app's settings page (opened under
  *       {@link AppLock#launchExternal}, so returning does not ask for the PIN). Dictation is
  *       cancelled in {@link #onPause} (navigation, rotation, background, re-lock): phrases already
- *       inserted stay, the phrase in progress is dropped. Nothing is saved until Save.</li>
+ *       inserted stay, the phrase in progress is dropped.</li>
  * </ul>
  */
 public class DayEditFragment extends Fragment {
+  // TODO(v5 WP-A): use DiaryEntry.MAX_TITLE_LENGTH / DiaryEntry.MAX_TEXT_LENGTH once WP-A adds
+  //  them (same values); import enforces the same limits.
+  /** Longest title, in chars (B5). */
+  @VisibleForTesting
+  static final int MAX_TITLE_LENGTH = 500;
+  /** Longest body, in chars (B5). */
+  @VisibleForTesting
+  static final int MAX_TEXT_LENGTH = 200_000;
+  /** The word count shows the characters left once fewer than this many remain. */
+  private static final int CHARS_LEFT_WARNING = 2_000;
+
+  /**
+   * Boolean left in the <b>previous</b> back-stack entry's SavedStateHandle by
+   * {@link DayFragment}'s "Continue" on the draft card: restore the draft without asking.
+   */
+  static final String KEY_RESTORE_DRAFT = "restore_draft";
+
+  /** Autosave delay after the last change. */
+  private static final long AUTOSAVE_DELAY_MS = 1500;
+  /** Word count refresh delay (the body can be long). */
+  private static final long WORD_COUNT_DELAY_MS = 250;
+
   private static final String STATE_DAY = "day", STATE_MONTH = "month", STATE_YEAR = "year";
   private static final String STATE_LOADED = "loaded";
   private static final String STATE_INITIAL_TITLE = "initialTitle", STATE_INITIAL_BODY = "initialBody";
   private static final String STATE_INITIAL_DATE = "initialDate";
+  private static final String STATE_MOOD = "mood", STATE_INITIAL_MOOD = "initialMood";
+  private static final String STATE_FAVORITE = "favorite", STATE_INITIAL_FAVORITE = "initialFavorite";
+  private static final String STATE_DRAFT_CHECKED = "draftChecked";
+  private static final String STATE_AUTO_RESTORE = "autoRestore";
+  private static final String STATE_TITLE_LIMIT = "titleLimit", STATE_BODY_LIMIT = "bodyLimit";
+  private static final String STATE_PROMPT = "prompt";
   private static final String TAG_DATE_PICKER = "datePicker";
 
+  private static final String REQUEST_RESTORE_DRAFT = "editor_restore_draft";
+  private static final String REQUEST_DISCARD = "editor_discard";
+  private static final String REQUEST_DELETE = "editor_delete";
+  private static final String REQUEST_ENTRY_GONE = "editor_entry_gone";
+  private static final String REQUEST_MONTH_GONE = "editor_month_gone";
+
   private AppViewModel mViewModel;
+  /** Save state that must survive rotation (a write in flight, its result). */
+  private EditorState mState;
   private UUID mFolderId;
   /** Entry being edited; null for a new entry. */
   @Nullable
   private UUID mEntryId;
-  /** Latest copy of the entry being edited; null for a new entry or until loaded. */
+  /** Day argument for a new entry (0 = default). */
+  private int mDayArg;
+  /** Latest copy of the entry being edited; null for a new entry, until loaded, or if deleted. */
   @Nullable
   private DiaryEntry mEntry;
+  /** True once the entry's LiveData has emitted (so a null {@link #mEntry} means "deleted"). */
+  private boolean mEntryLoaded;
+  /** True once the month's LiveData emitted null: the month was deleted. */
+  private boolean mFolderGone;
 
   /** Selected date (month 0-based). */
   private int mDay, mMonth, mYear;
+  /** Mood 1-5 or null, and the star. */
+  @Nullable
+  private Integer mMood;
+  private boolean mFavorite;
   /** True once the form holds its starting values (loaded from the DB or restored). */
   private boolean mLoaded;
   /** What the form started with, to detect unsaved changes. */
   private String mInitialTitle = "", mInitialBody = "";
   private long mInitialDate;
+  @Nullable
+  private Integer mInitialMood;
+  private boolean mInitialFavorite;
+  /**
+   * True once a stored draft has been dealt with (none, restored, or discarded). Autosave waits
+   * for it, so a fresh form never overwrites an older draft before the user has chosen.
+   */
+  private boolean mDraftChecked;
+  /** True while a draft lookup is running. */
+  private boolean mDraftCheckRunning;
+  /** Restore the draft without asking (the user chose "Continue" on the month's draft card). */
+  private boolean mAutoRestore;
+  /** Length limits of the fields: the maximum, or a longer loaded text's length. */
+  private int mTitleLimit = MAX_TITLE_LENGTH, mBodyLimit = MAX_TEXT_LENGTH;
+  /** Index of the shown writing prompt, or -1 if the prompt card is hidden. */
+  private int mPromptIndex = -1;
+  /** Set when the editor is leaving: no more autosaves. */
+  private boolean mClosing;
+
+  private final Handler mHandler = new Handler(Looper.getMainLooper());
+  private final Runnable mAutosave = this::autosaveNow;
+  private final Runnable mWordCountUpdate = this::updateWordCount;
+  private final Random mRandom = new Random();
+  /** R.array.writing_prompts, read once per view. */
+  private String[] mPrompts = new String[0];
 
   private EditText mTitle, mBody;
   private MaterialButton mDateButton;
+  private MoodPicker mMoodPicker;
+  private TextView mWordCount;
+  private Chip mPromptChip;
+  private View mPromptCard;
+  private TextView mPromptText;
   /** Dictation mic button; gone when dictation is unavailable. */
   private MaterialButton mDictateButton;
   /** Live (partial) dictated text. */
@@ -132,10 +243,14 @@ public class DayEditFragment extends Fragment {
    * so dictation begins in {@link #onResume}.
    */
   private boolean mStartDictationOnResume;
-  /** Enabled while there are unsaved changes: Back then asks "Discard changes?". */
+  /**
+   * Enabled while there are unsaved changes (Back then asks "Discard changes?") or a save is in
+   * flight (Back is ignored until it finishes).
+   */
   private final OnBackPressedCallback mDiscardCallback = new OnBackPressedCallback(false) {
     @Override
     public void handleOnBackPressed() {
+      if (mState.saving) return;
       confirmDiscard();
     }
   };
@@ -144,9 +259,11 @@ public class DayEditFragment extends Fragment {
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
+    mState = new ViewModelProvider(this).get(EditorState.class);
     DayEditFragmentArgs args = DayEditFragmentArgs.fromBundle(requireArguments());
     mFolderId = args.getFolderId();
     mEntryId = args.getEntryId();
+    mDayArg = args.getDay();
     if (savedInstanceState != null) {
       mDay = savedInstanceState.getInt(STATE_DAY);
       mMonth = savedInstanceState.getInt(STATE_MONTH);
@@ -155,6 +272,17 @@ public class DayEditFragment extends Fragment {
       mInitialTitle = savedInstanceState.getString(STATE_INITIAL_TITLE, "");
       mInitialBody = savedInstanceState.getString(STATE_INITIAL_BODY, "");
       mInitialDate = savedInstanceState.getLong(STATE_INITIAL_DATE);
+      mMood = moodFrom(savedInstanceState, STATE_MOOD);
+      mInitialMood = moodFrom(savedInstanceState, STATE_INITIAL_MOOD);
+      mFavorite = savedInstanceState.getBoolean(STATE_FAVORITE);
+      mInitialFavorite = savedInstanceState.getBoolean(STATE_INITIAL_FAVORITE);
+      mDraftChecked = savedInstanceState.getBoolean(STATE_DRAFT_CHECKED);
+      mAutoRestore = savedInstanceState.getBoolean(STATE_AUTO_RESTORE);
+      mTitleLimit = savedInstanceState.getInt(STATE_TITLE_LIMIT, MAX_TITLE_LENGTH);
+      mBodyLimit = savedInstanceState.getInt(STATE_BODY_LIMIT, MAX_TEXT_LENGTH);
+      mPromptIndex = savedInstanceState.getInt(STATE_PROMPT, -1);
+    } else {
+      mAutoRestore = takeRestoreRequest();
     }
     // The date picker's window must be marked secure before it is first shown. MaterialDatePicker
     // is final (no onCreateDialog override), but its dialog already exists when its view has been
@@ -168,6 +296,7 @@ public class DayEditFragment extends Fragment {
             if (f instanceof DialogFragment) SecureWindows.apply(((DialogFragment) f).getDialog());
           }
         }, false);
+    registerDialogResults();
 
     // Dictation permission. The system permission dialog can stop the Activity on some versions,
     // so the request runs under AppLock.launchExternal and the result withdraws the skip.
@@ -179,6 +308,57 @@ public class DayEditFragment extends Fragment {
     mAppSettingsLauncher = registerForActivityResult(
         new ActivityResultContracts.StartActivityForResult(),
         result -> AppLock.cancelSkipNextLock());
+  }
+
+  /** Reads (and removes) {@link #KEY_RESTORE_DRAFT} from the screen that opened the editor. */
+  private boolean takeRestoreRequest() {
+    try {
+      NavBackStackEntry previous = NavHostFragment.findNavController(this).getPreviousBackStackEntry();
+      if (previous == null) return false;
+      Boolean restore = previous.getSavedStateHandle().remove(KEY_RESTORE_DRAFT);
+      return restore != null && restore;
+    } catch (IllegalStateException noNavController) {
+      return false;
+    }
+  }
+
+  @Nullable
+  private static Integer moodFrom(@NonNull Bundle state, @NonNull String key) {
+    int mood = state.getInt(key, 0);
+    return DiaryEntry.isValidMood(mood) ? mood : null;
+  }
+
+  /** Answers of the rotation-safe confirmation dialogs. */
+  private void registerDialogResults() {
+    FragmentManager fm = getChildFragmentManager();
+    fm.setFragmentResultListener(REQUEST_RESTORE_DRAFT, this, (key, result) -> {
+      if (ConfirmDialogFragment.isConfirmed(result)) {
+        restoreDraft();
+      } else {
+        mViewModel.clearDraft(mFolderId, mEntryId);
+        mDraftChecked = true;
+        if (getView() != null && mEntryId == null) {
+          mTitle.requestFocus();
+          showKeyboard(mTitle);
+        }
+      }
+    });
+    fm.setFragmentResultListener(REQUEST_DISCARD, this, (key, result) -> {
+      if (ConfirmDialogFragment.isConfirmed(result)) discardAndLeave();
+    });
+    fm.setFragmentResultListener(REQUEST_DELETE, this, (key, result) -> {
+      if (ConfirmDialogFragment.isConfirmed(result)) deleteEntry();
+    });
+    fm.setFragmentResultListener(REQUEST_ENTRY_GONE, this, (key, result) -> {
+      if (ConfirmDialogFragment.isConfirmed(result)) {
+        saveAsNew();
+      } else {
+        discardAndLeave();
+      }
+    });
+    fm.setFragmentResultListener(REQUEST_MONTH_GONE, this, (key, result) -> {
+      if (ConfirmDialogFragment.isConfirmed(result)) discardAndLeave();
+    });
   }
 
   @Nullable
@@ -193,16 +373,28 @@ public class DayEditFragment extends Fragment {
     super.onViewCreated(view, savedInstanceState);
     boolean isNew = mEntryId == null;
     NavHelper.setTitle(this, getString(isNew ? R.string.title_new_entry : R.string.title_edit_entry));
+    mClosing = false;
 
     mTitle = view.findViewById(R.id.edit_entry_title);
     mBody = view.findViewById(R.id.edit_entry_body);
     mDateButton = view.findViewById(R.id.button_entry_date);
     mDateButton.setOnClickListener(v -> showDatePicker());
+    mMoodPicker = view.findViewById(R.id.mood_picker);
+    mWordCount = view.findViewById(R.id.text_word_count);
+    setUpPrompts(view);
+    applyFieldLimits();
+    applyKeyboardPrivacy();
+
+    mMoodPicker.setMood(mMood);
+    mMoodPicker.setOnMoodChangedListener(mood -> {
+      mMood = mood;
+      onFormChanged();
+    });
 
     TextWatcher watcher = new TextWatcher() {
       @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-      @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-      @Override public void afterTextChanged(Editable s) { updateDiscardCallback(); }
+      @Override public void onTextChanged(CharSequence s, int start, int count, int after) {}
+      @Override public void afterTextChanged(Editable s) { onFormChanged(); }
     };
     mTitle.addTextChangedListener(watcher);
     mBody.addTextChangedListener(watcher);
@@ -220,25 +412,26 @@ public class DayEditFragment extends Fragment {
     } else {
       mDateButton.setEnabled(false);
       mDictateButton.setEnabled(false);
-      if (isNew) {
-        // Wait for the month to pick the default date, then focus the title.
-        mViewModel.getEntry(mFolderId).observe(getViewLifecycleOwner(), folder -> {
-          if (folder == null || mLoaded) return;
-          Calendar today = Calendar.getInstance();
-          int[] date = DateLabels.defaultEntryDate(folder.getYear(), folder.getMonth(),
-              today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
-          fillForm("", "", date[0], date[1], date[2]);
-          mTitle.requestFocus();
-          showKeyboard(mTitle);
-        });
-      }
+      mMoodPicker.setEnabled(false);
     }
+    // The month: default date of a new entry, and whether it still exists (B9).
+    mViewModel.getEntry(mFolderId).observe(getViewLifecycleOwner(), folder -> {
+      mFolderGone = folder == null;
+      if (folder == null || mLoaded || !isNew) return;
+      int[] date = defaultDate(folder);
+      fillForm("", "", date[0], date[1], date[2], null, false);
+      // The keyboard opens once the draft check is done (not behind "Restore unsaved draft?").
+      mTitle.requestFocus();
+    });
     if (!isNew) {
       mViewModel.getEntry(mEntryId).observe(getViewLifecycleOwner(), entry -> {
         mEntry = entry;
+        mEntryLoaded = true;
         if (entry != null && !mLoaded) {
-          fillForm(entry.getText(), entry.getDesc(), entry.getYear(), entry.getMonth(), entry.getDay());
+          fillForm(entry.getText(), entry.getDesc(), entry.getYear(), entry.getMonth(),
+              entry.getDay(), entry.getMood(), entry.isFavorite());
         }
+        maybeCheckDraft();
         requireActivity().invalidateMenu();
       });
     }
@@ -252,6 +445,12 @@ public class DayEditFragment extends Fragment {
       @Override
       public void onPrepareMenu(@NonNull Menu menu) {
         menu.findItem(R.id.action_delete_entry).setVisible(mEntryId != null);
+        menu.findItem(R.id.action_delete_entry).setEnabled(!mState.saving);
+        menu.findItem(R.id.action_save_entry).setEnabled(!mState.saving);
+        MenuItem star = menu.findItem(R.id.action_toggle_favorite);
+        star.setIcon(mFavorite ? R.drawable.ic_star : R.drawable.ic_star_border);
+        star.setTitle(mFavorite ? R.string.action_favorite_remove : R.string.action_favorite_add);
+        star.setEnabled(mLoaded && !mState.saving);
       }
 
       @Override
@@ -262,11 +461,39 @@ public class DayEditFragment extends Fragment {
         } else if (item.getItemId() == R.id.action_delete_entry) {
           confirmDelete();
           return true;
+        } else if (item.getItemId() == R.id.action_toggle_favorite) {
+          if (mLoaded && !mState.saving) {
+            mFavorite = !mFavorite;
+            requireActivity().invalidateMenu();
+            onFormChanged();
+          }
+          return true;
         }
         return false;
       }
     }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+
+    // Result of a save that finished while this view was gone (rotation) or is still to come.
+    mState.outcome.observe(getViewLifecycleOwner(), this::onSaveOutcome);
     updateDiscardCallback();
+    updateWordCount();
+    updatePromptViews();
+    maybeCheckDraft();
+  }
+
+  /** Default date of a new entry: the {@code day} argument in the month, else the usual default. */
+  @NonNull
+  private int[] defaultDate(@NonNull DiaryEntry folder) {
+    if (mDayArg > 0) {
+      Calendar c = Calendar.getInstance();
+      c.clear();
+      c.set(folder.getYear(), folder.getMonth(), 1);
+      int day = Math.min(mDayArg, c.getActualMaximum(Calendar.DAY_OF_MONTH));
+      return new int[]{folder.getYear(), folder.getMonth(), day};
+    }
+    Calendar today = Calendar.getInstance();
+    return DateLabels.defaultEntryDate(folder.getYear(), folder.getMonth(),
+        today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
   }
 
   @Override
@@ -288,8 +515,19 @@ public class DayEditFragment extends Fragment {
   }
 
   @Override
+  public void onStop() {
+    super.onStop();
+    // Home, the re-lock screen, rotation: keep what was typed (I1). The process may be killed
+    // from here on.
+    mHandler.removeCallbacks(mAutosave);
+    autosaveNow();
+  }
+
+  @Override
   public void onDestroyView() {
     super.onDestroyView();
+    mHandler.removeCallbacks(mAutosave);
+    mHandler.removeCallbacks(mWordCountUpdate);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && mDictation != null) {
       mDictation.release();
     }
@@ -307,41 +545,121 @@ public class DayEditFragment extends Fragment {
     outState.putString(STATE_INITIAL_TITLE, mInitialTitle);
     outState.putString(STATE_INITIAL_BODY, mInitialBody);
     outState.putLong(STATE_INITIAL_DATE, mInitialDate);
+    outState.putInt(STATE_MOOD, mMood == null ? 0 : mMood);
+    outState.putInt(STATE_INITIAL_MOOD, mInitialMood == null ? 0 : mInitialMood);
+    outState.putBoolean(STATE_FAVORITE, mFavorite);
+    outState.putBoolean(STATE_INITIAL_FAVORITE, mInitialFavorite);
+    outState.putBoolean(STATE_DRAFT_CHECKED, mDraftChecked);
+    outState.putBoolean(STATE_AUTO_RESTORE, mAutoRestore);
+    outState.putInt(STATE_TITLE_LIMIT, mTitleLimit);
+    outState.putInt(STATE_BODY_LIMIT, mBodyLimit);
+    outState.putInt(STATE_PROMPT, mPromptIndex);
   }
 
+  // ===== Form =====
+
   /** Puts the starting values into the form and remembers them for change detection. */
-  private void fillForm(@Nullable String body, @Nullable String title, int year, int month, int day) {
+  private void fillForm(@Nullable String body, @Nullable String title, int year, int month, int day,
+                        @Nullable Integer mood, boolean favorite) {
     mInitialTitle = title == null ? "" : title;
     mInitialBody = body == null ? "" : body;
     mYear = year;
     mMonth = month;
     mDay = day;
     mInitialDate = DateLabels.toUtcMillis(year, month, day);
-    mTitle.setText(mInitialTitle);
-    mBody.setText(mInitialBody);
+    mMood = mood;
+    mInitialMood = mood;
+    mFavorite = favorite;
+    mInitialFavorite = favorite;
+    setFieldText(mInitialTitle, mInitialBody);
+    mMoodPicker.setMood(mood);
     mLoaded = true;
     showDate();
+    requireActivity().invalidateMenu();
     updateDiscardCallback();
+    updatePromptViews();
+    maybeCheckDraft();
   }
 
-  /** Shows the selected date on the button ("Sun, 20 Dec 2026") and enables it (and the mic). */
+  /**
+   * Sets both fields, first widening their length limits if a stored text is longer than the
+   * limit (an entry from before v5), so nothing is cut off.
+   */
+  private void setFieldText(@NonNull String title, @NonNull String body) {
+    mTitleLimit = Math.max(mTitleLimit, title.length());
+    mBodyLimit = Math.max(mBodyLimit, body.length());
+    applyFieldLimits();
+    mTitle.setText(title);
+    mBody.setText(body);
+  }
+
+  private void applyFieldLimits() {
+    mTitle.setFilters(new InputFilter[]{new InputFilter.LengthFilter(mTitleLimit)});
+    mBody.setFilters(new InputFilter[]{new InputFilter.LengthFilter(mBodyLimit)});
+  }
+
+  /** Asks the keyboard not to learn from the diary (I3), unless turned off in Settings. */
+  private void applyKeyboardPrivacy() {
+    if (!PrivacyPrefs.get(requireContext()).isKeyboardLearningOff()) return;
+    for (EditText field : new EditText[]{mTitle, mBody}) {
+      field.setImeOptions(field.getImeOptions() | EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING);
+    }
+  }
+
+  /** Shows the selected date on the button ("Sun, 20 Dec 2026") and enables the controls. */
   private void showDate() {
     String label = DateLabels.mediumDate(mYear, mMonth, mDay, Locale.getDefault());
     mDateButton.setText(label);
     mDateButton.setContentDescription(getString(R.string.entry_date_description, label));
     mDateButton.setEnabled(true);
     mDictateButton.setEnabled(true);
+    mMoodPicker.setEnabled(true);
   }
 
-  /** @return true if the title, body or date differ from what the form started with. */
+  /** @return true if the title, body, date, mood or star differ from what the form started with. */
   private boolean hasUnsavedChanges() {
     return mLoaded && (!mTitle.getText().toString().equals(mInitialTitle)
         || !mBody.getText().toString().equals(mInitialBody)
-        || DateLabels.toUtcMillis(mYear, mMonth, mDay) != mInitialDate);
+        || DateLabels.toUtcMillis(mYear, mMonth, mDay) != mInitialDate
+        || !(mMood == null ? mInitialMood == null : mMood.equals(mInitialMood))
+        || mFavorite != mInitialFavorite);
   }
 
   private void updateDiscardCallback() {
-    mDiscardCallback.setEnabled(hasUnsavedChanges());
+    mDiscardCallback.setEnabled(mState.saving || hasUnsavedChanges());
+  }
+
+  /** Any edit: Back protection, word count, prompt chip and the debounced autosave. */
+  private void onFormChanged() {
+    updateDiscardCallback();
+    mHandler.removeCallbacks(mWordCountUpdate);
+    mHandler.postDelayed(mWordCountUpdate, WORD_COUNT_DELAY_MS);
+    updatePromptViews();
+    scheduleAutosave();
+  }
+
+  /** "120 words", plus "312 characters left" near the limit. */
+  private void updateWordCount() {
+    if (mWordCount == null || getView() == null) return;
+    Editable body = mBody.getText();
+    int words = WordCount.count(body);
+    String count = getResources().getQuantityString(R.plurals.word_count, words,
+        String.format(Locale.getDefault(), "%,d", words));
+    int left = Math.max(0, MAX_TEXT_LENGTH - body.length());
+    if (left < CHARS_LEFT_WARNING) {
+      String leftText = left == 0 ? getString(R.string.length_limit_reached)
+          : getResources().getQuantityString(R.plurals.characters_left, left,
+              String.format(Locale.getDefault(), "%,d", left));
+      mWordCount.setText(getString(R.string.entry_meta_separator, count, leftText));
+      mWordCount.setTextColor(MaterialColors.getColor(mWordCount,
+          left == 0 ? androidx.appcompat.R.attr.colorError
+              : com.google.android.material.R.attr.colorOnSurfaceVariant));
+    } else {
+      mWordCount.setText(count);
+      mWordCount.setTextColor(MaterialColors.getColor(mWordCount,
+          com.google.android.material.R.attr.colorOnSurfaceVariant));
+    }
+    mWordCount.setVisibility(words == 0 && left >= CHARS_LEFT_WARNING ? View.INVISIBLE : View.VISIBLE);
   }
 
   /** Opens the date picker on the selected date (once; ignores repeated taps). */
@@ -367,8 +685,198 @@ public class DayEditFragment extends Fragment {
       mMonth = date[1];
       mDay = date[2];
       showDate();
-      updateDiscardCallback();
+      onFormChanged();
     });
+  }
+
+  // ===== Writing prompts =====
+
+  private void setUpPrompts(@NonNull View view) {
+    mPromptChip = view.findViewById(R.id.chip_prompt);
+    mPromptCard = view.findViewById(R.id.card_prompt);
+    mPromptText = view.findViewById(R.id.text_prompt);
+    mPrompts = getResources().getStringArray(R.array.writing_prompts);
+    mPromptChip.setOnClickListener(v -> showPrompt(randomPromptIndex()));
+    view.findViewById(R.id.button_prompt_another).setOnClickListener(v -> showPrompt(randomPromptIndex()));
+    view.findViewById(R.id.button_prompt_close).setOnClickListener(v -> showPrompt(-1));
+    view.findViewById(R.id.button_prompt_use).setOnClickListener(v -> usePrompt());
+  }
+
+  /** A random prompt, different from the one shown. */
+  private int randomPromptIndex() {
+    int count = mPrompts.length;
+    if (count <= 1) return 0;
+    int index;
+    do {
+      index = mRandom.nextInt(count);
+    } while (index == mPromptIndex);
+    return index;
+  }
+
+  private void showPrompt(int index) {
+    mPromptIndex = index;
+    updatePromptViews();
+    if (index >= 0) mPromptText.announceForAccessibility(mPromptText.getText());
+  }
+
+  /** Card while a prompt is chosen and the body is empty; otherwise the chip if the body is empty. */
+  private void updatePromptViews() {
+    if (mPromptChip == null) return;
+    boolean bodyEmpty = mBody.getText().toString().trim().isEmpty();
+    if (!bodyEmpty) mPromptIndex = -1;
+    boolean showCard = mLoaded && mPromptIndex >= 0 && mPromptIndex < mPrompts.length;
+    if (showCard) mPromptText.setText(mPrompts[mPromptIndex]);
+    mPromptCard.setVisibility(showCard ? View.VISIBLE : View.GONE);
+    mPromptChip.setVisibility(mLoaded && bodyEmpty && !showCard ? View.VISIBLE : View.GONE);
+  }
+
+  /** Puts the prompt into the empty title, or else at the start of the body. */
+  private void usePrompt() {
+    if (mPromptIndex < 0) return;
+    String prompt = mPromptText.getText().toString();
+    mPromptIndex = -1;
+    if (mTitle.getText().toString().trim().isEmpty()) {
+      mTitle.setText(prompt);
+    } else {
+      mBody.getText().insert(0, prompt + "\n");
+    }
+    mBody.requestFocus();
+    mBody.setSelection(mBody.getText().length());
+    showKeyboard(mBody);
+    updatePromptViews();
+  }
+
+  // ===== Drafts =====
+
+  private void scheduleAutosave() {
+    mHandler.removeCallbacks(mAutosave);
+    if (!mLoaded || !mDraftChecked || mClosing) return;
+    mHandler.postDelayed(mAutosave, AUTOSAVE_DELAY_MS);
+  }
+
+  /** Saves the form as a draft if it has unsaved changes, else deletes any draft. */
+  private void autosaveNow() {
+    if (!mLoaded || !mDraftChecked || mClosing || mTitle == null) return;
+    if (hasUnsavedChanges()) {
+      mViewModel.saveDraft(buildDraft());
+    } else {
+      mViewModel.clearDraft(mFolderId, mEntryId);
+    }
+  }
+
+  @NonNull
+  private EntryDraft buildDraft() {
+    EntryDraft draft = new EntryDraft(mFolderId, mEntryId);
+    draft.title = mTitle.getText().toString();
+    draft.text = mBody.getText().toString();
+    draft.year = mYear;
+    draft.month = mMonth;
+    draft.day = mDay;
+    draft.mood = mMood;
+    draft.favorite = mFavorite;
+    return draft;
+  }
+
+  /**
+   * Once the form is filled (and, when editing, the entry is known), looks for a stored draft of
+   * this entry (or of a new entry in this month) and offers it back.
+   */
+  private void maybeCheckDraft() {
+    if (!mLoaded || mDraftChecked || mDraftCheckRunning || getView() == null) return;
+    if (mEntryId != null && !mEntryLoaded) return;
+    if (getChildFragmentManager().findFragmentByTag(REQUEST_RESTORE_DRAFT) != null) return;
+    mDraftCheckRunning = true;
+    mViewModel.getDraft(mFolderId, mEntryId, new DiaryRepository.ResultCallback<EntryDraft>() {
+      @Override
+      public void onSuccess(@Nullable EntryDraft draft) {
+        mDraftCheckRunning = false;
+        if (getView() == null || mDraftChecked) return;
+        boolean offer = mEntryId == null
+            ? DraftPolicy.hasContent(draft)
+            : mEntry != null && DraftPolicy.shouldOfferForEntry(draft, mEntry);
+        if (!offer || draft == null) {
+          mDraftChecked = true;
+          if (draft != null) mViewModel.clearDraft(mFolderId, mEntryId); // stale
+          if (mEntryId == null) showKeyboard(mTitle);
+          return;
+        }
+        if (mAutoRestore) {
+          applyDraft(draft);
+        } else {
+          offerDraft(draft);
+        }
+      }
+
+      @Override
+      public void onError(@NonNull Exception e) {
+        mDraftCheckRunning = false;
+        mDraftChecked = true; // nothing to offer; autosave may start
+        if (getView() != null && mEntryId == null) showKeyboard(mTitle);
+      }
+    });
+  }
+
+  /** "Restore unsaved draft?" (Restore / Discard; Back does not dismiss it). */
+  private void offerDraft(@NonNull EntryDraft draft) {
+    String when = DateUtils.formatDateTime(requireContext(), draft.updatedAt,
+        DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH);
+    hideKeyboard();
+    ConfirmDialogFragment dialog = ConfirmDialogFragment.builder(REQUEST_RESTORE_DRAFT)
+        .title(R.string.draft_restore_title)
+        .message(getString(mEntryId == null ? R.string.draft_restore_message_new
+            : R.string.draft_restore_message_edit, when))
+        .positiveButton(R.string.action_restore)
+        .negativeButton(R.string.action_discard)
+        .build();
+    dialog.setCancelable(false);
+    FragmentManager fm = getChildFragmentManager();
+    if (!fm.isStateSaved() && fm.findFragmentByTag(REQUEST_RESTORE_DRAFT) == null) {
+      dialog.show(fm, REQUEST_RESTORE_DRAFT);
+    }
+  }
+
+  /** "Restore": reads the draft again (the dialog may have outlived the first read) and applies it. */
+  private void restoreDraft() {
+    mViewModel.getDraft(mFolderId, mEntryId, new DiaryRepository.ResultCallback<EntryDraft>() {
+      @Override
+      public void onSuccess(@Nullable EntryDraft draft) {
+        if (getView() == null) return;
+        if (draft != null) {
+          applyDraft(draft);
+        } else {
+          mDraftChecked = true;
+        }
+      }
+
+      @Override
+      public void onError(@NonNull Exception e) {
+        mDraftChecked = true;
+      }
+    });
+  }
+
+  /**
+   * Puts the draft into the form. The starting values stay those of the saved entry (or the empty
+   * new entry), so the form counts as changed: Back asks, Save writes it.
+   */
+  private void applyDraft(@NonNull EntryDraft draft) {
+    String title = draft.title == null ? "" : draft.title;
+    String body = draft.text == null ? "" : draft.text;
+    setFieldText(title, body);
+    mYear = draft.year;
+    mMonth = draft.month;
+    mDay = draft.day;
+    mMood = draft.mood != null && DiaryEntry.isValidMood(draft.mood) ? draft.mood : null;
+    mFavorite = draft.favorite;
+    mMoodPicker.setMood(mMood);
+    mDraftChecked = true;
+    mAutoRestore = false;
+    showDate();
+    requireActivity().invalidateMenu();
+    mBody.requestFocus();
+    mBody.setSelection(mBody.getText().length());
+    showKeyboard(mBody);
+    onFormChanged();
   }
 
   // ===== Dictation =====
@@ -612,29 +1120,163 @@ public class DayEditFragment extends Fragment {
     }
   }
 
-  /** Toolbar Save: inserts or updates, then goes back with "Entry added" / "Entry updated". */
-  private void save() {
-    if (!mLoaded) return;
+  // ===== Save, discard, delete =====
+
+  /** Toolbar Save: inserts or updates, waits for the result (see {@link #onSaveOutcome}). */
+  @VisibleForTesting
+  void save() {
+    if (!mLoaded || mState.saving) return;
+    if (mEntryId != null && !mEntryLoaded) return;
+    if (mFolderGone) {
+      showMonthGone();
+      return;
+    }
     String title = mTitle.getText().toString();
     String body = mBody.getText().toString();
-    String message;
     if (mEntryId == null) {
-      if (title.trim().isEmpty() && body.trim().isEmpty()) {
-        leave(null); // nothing written: nothing to save
+      if (title.trim().isEmpty() && body.trim().isEmpty() && mMood == null && !mFavorite) {
+        discardAndLeave(); // nothing written: nothing to save
         return;
       }
       DiaryEntry entry = new DiaryEntry();
       entry.setGroup(mFolderId);
       copyFormInto(entry, title, body);
-      mViewModel.insert(entry);
-      message = getString(R.string.entry_added);
+      insert(entry, null);
     } else {
-      if (mEntry == null) return; // deleted elsewhere meanwhile
-      copyFormInto(mEntry, title, body);
-      mViewModel.update(mEntry);
-      message = getString(R.string.entry_updated);
+      if (mEntry == null) { // deleted elsewhere meanwhile (B9)
+        showEntryGone();
+        return;
+      }
+      DiaryEntry entry = mEntry;
+      copyFormInto(entry, title, body);
+      startSaving();
+      UUID folderId = mFolderId, entryId = mEntryId;
+      AppViewModel viewModel = mViewModel;
+      EditorState state = mState;
+      mViewModel.update(entry, new DiaryRepository.ResultCallback<Boolean>() {
+        @Override
+        public void onSuccess(@Nullable Boolean updated) {
+          if (updated != null && updated) {
+            viewModel.clearDraft(folderId, entryId);
+            state.finish(EditorState.SAVED_UPDATE);
+          } else {
+            state.finish(EditorState.ENTRY_GONE);
+          }
+        }
+
+        @Override
+        public void onError(@NonNull Exception e) {
+          state.finish(EditorState.FAILED);
+        }
+      });
     }
-    leave(message);
+  }
+
+  /**
+   * Inserts {@code entry} as a new entry; on success deletes the new-entry draft (and the draft of
+   * {@code replacedEntryId}, the deleted entry it replaces after "Save as new").
+   */
+  private void insert(@NonNull DiaryEntry entry, @Nullable UUID replacedEntryId) {
+    startSaving();
+    UUID folderId = mFolderId;
+    AppViewModel viewModel = mViewModel;
+    EditorState state = mState;
+    mViewModel.insert(entry, new DiaryRepository.ResultCallback<DiaryEntry>() {
+      @Override
+      public void onSuccess(@Nullable DiaryEntry inserted) {
+        viewModel.clearDraft(folderId, null);
+        if (replacedEntryId != null) viewModel.clearDraft(folderId, replacedEntryId);
+        state.finish(EditorState.SAVED_NEW);
+      }
+
+      @Override
+      public void onError(@NonNull Exception e) {
+        state.finish(EditorState.FAILED);
+      }
+    });
+  }
+
+  /** "Save as new" after the entry was deleted while editing. */
+  private void saveAsNew() {
+    if (!mLoaded || mState.saving) return;
+    if (mFolderGone) {
+      showMonthGone();
+      return;
+    }
+    DiaryEntry entry = new DiaryEntry();
+    entry.setGroup(mFolderId);
+    copyFormInto(entry, mTitle.getText().toString(), mBody.getText().toString());
+    insert(entry, mEntryId);
+  }
+
+  private void startSaving() {
+    mState.saving = true;
+    mHandler.removeCallbacks(mAutosave);
+    hideKeyboard();
+    requireActivity().invalidateMenu();
+    updateDiscardCallback();
+  }
+
+  /** Handles the result of a save (also one that finished during a rotation). */
+  private void onSaveOutcome(@Nullable Integer outcome) {
+    if (outcome == null || outcome == EditorState.NONE) return;
+    mState.outcome.setValue(EditorState.NONE);
+    requireActivity().invalidateMenu();
+    updateDiscardCallback();
+    switch (outcome) {
+      case EditorState.SAVED_NEW:
+        leave(getString(R.string.entry_added));
+        break;
+      case EditorState.SAVED_UPDATE:
+        leave(getString(R.string.entry_updated));
+        break;
+      case EditorState.ENTRY_GONE:
+        if (mFolderGone) {
+          showMonthGone();
+        } else {
+          showEntryGone();
+        }
+        break;
+      case EditorState.FAILED:
+      default:
+        // Keep everything; make sure the text is in a draft too.
+        autosaveNow();
+        View view = getView();
+        if (view != null) {
+          NavHelper.snackbar(this, view, getString(R.string.save_failed), Snackbar.LENGTH_LONG)
+              .setAction(R.string.action_retry, v -> save())
+              .show();
+        }
+        break;
+    }
+  }
+
+  /** B9: the entry was deleted while editing: "Save as new" or "Discard". */
+  private void showEntryGone() {
+    hideKeyboard();
+    ConfirmDialogFragment dialog = ConfirmDialogFragment.builder(REQUEST_ENTRY_GONE)
+        .title(R.string.save_entry_gone_title)
+        .message(R.string.save_entry_gone_message)
+        .positiveButton(R.string.action_save_as_new)
+        .negativeButton(R.string.action_discard)
+        .build();
+    dialog.setCancelable(false);
+    FragmentManager fm = getChildFragmentManager();
+    if (!fm.isStateSaved() && fm.findFragmentByTag(REQUEST_ENTRY_GONE) == null) {
+      dialog.show(fm, REQUEST_ENTRY_GONE);
+    }
+  }
+
+  /** B9: the month was deleted while editing: nothing can be saved; "Discard" or keep editing. */
+  private void showMonthGone() {
+    hideKeyboard();
+    ConfirmDialogFragment.builder(REQUEST_MONTH_GONE)
+        .title(R.string.save_month_gone_title)
+        .message(R.string.save_month_gone_message)
+        .positiveButton(R.string.action_discard)
+        .negativeButton(R.string.action_keep_editing)
+        .destructive(true)
+        .show(getChildFragmentManager(), REQUEST_MONTH_GONE);
   }
 
   private void copyFormInto(@NonNull DiaryEntry entry, @NonNull String title, @NonNull String body) {
@@ -643,38 +1285,79 @@ public class DayEditFragment extends Fragment {
     entry.setDay(mDay);
     entry.setMonth(mMonth);
     entry.setYear(mYear);
+    entry.setMood(mMood);
+    entry.setFavorite(mFavorite);
   }
 
   /** Back/Up with unsaved changes. */
   private void confirmDiscard() {
     hideKeyboard();
-    Dialogs.show(Dialogs.destructive(requireContext())
-        .setTitle(R.string.discard_title)
-        .setMessage(R.string.discard_message)
-        .setNegativeButton(R.string.action_keep_editing, null)
-        .setPositiveButton(R.string.action_discard, (dialog, which) -> leave(null)));
+    ConfirmDialogFragment.builder(REQUEST_DISCARD)
+        .title(R.string.discard_title)
+        .message(R.string.discard_message)
+        .positiveButton(R.string.action_discard)
+        .negativeButton(R.string.action_keep_editing)
+        .destructive(true)
+        .show(getChildFragmentManager(), REQUEST_DISCARD);
   }
 
-  /** Toolbar Delete (editing only): asks, deletes and returns to the month. */
+  /** Deletes the draft and closes the editor. */
+  private void discardAndLeave() {
+    mViewModel.clearDraft(mFolderId, mEntryId);
+    leave(null);
+  }
+
+  /** Toolbar Delete (editing only): asks first. */
   private void confirmDelete() {
-    if (mEntry == null) return;
+    if (mEntry == null || mState.saving) return;
+    hideKeyboard();
+    ConfirmDialogFragment.builder(REQUEST_DELETE)
+        .title(R.string.delete_entry_title)
+        .message(R.string.delete_entry_message)
+        .positiveButton(R.string.action_delete)
+        .destructive(true)
+        .show(getChildFragmentManager(), REQUEST_DELETE);
+  }
+
+  /** Deletes the entry (and its drafts), then returns to the month (skipping its entry view). */
+  private void deleteEntry() {
     DiaryEntry entry = mEntry;
-    Dialogs.show(Dialogs.destructive(requireContext())
-        .setTitle(R.string.delete_entry_title)
-        .setMessage(R.string.delete_entry_message)
-        .setNegativeButton(R.string.action_cancel, null)
-        .setPositiveButton(R.string.action_delete, (dialog, which) -> {
-          mViewModel.delete(entry);
-          hideKeyboard();
-          mDiscardCallback.setEnabled(false);
-          // Skip the (now deleted) entry's view and return to the month.
-          NavHelper.postMessage(this, R.id.dayFragment, getString(R.string.entry_deleted));
-          NavHostFragment.findNavController(this).popBackStack(R.id.dayFragment, false);
-        }));
+    if (entry == null) { // already gone
+      discardAndLeave();
+      return;
+    }
+    mViewModel.delete(entry, new DiaryRepository.ResultCallback<Boolean>() {
+      @Override
+      public void onSuccess(@Nullable Boolean deleted) {
+        if (!isAdded() || getView() == null) return;
+        mClosing = true;
+        hideKeyboard();
+        mDiscardCallback.setEnabled(false);
+        NavController nav = NavHostFragment.findNavController(DayEditFragment.this);
+        NavHelper.postMessage(DayEditFragment.this, R.id.dayFragment, getString(R.string.entry_deleted));
+        // Back to the month if it is on the back stack; else (opened from search or the calendar)
+        // close the editor and the deleted entry's view.
+        if (!nav.popBackStack(R.id.dayFragment, false)
+            && !nav.popBackStack(R.id.dayViewFragment, true)) {
+          nav.popBackStack();
+        }
+      }
+
+      @Override
+      public void onError(@NonNull Exception e) {
+        View view = getView();
+        if (view != null) {
+          NavHelper.snackbar(DayEditFragment.this, view, getString(R.string.entry_delete_failed),
+              Snackbar.LENGTH_LONG).show();
+        }
+      }
+    });
   }
 
   /** Closes the editor without asking again, optionally leaving a message for the previous screen. */
   private void leave(@Nullable String message) {
+    mClosing = true;
+    mHandler.removeCallbacks(mAutosave);
     hideKeyboard();
     mDiscardCallback.setEnabled(false);
     if (message != null) NavHelper.postMessage(this, message);
@@ -693,5 +1376,24 @@ public class DayEditFragment extends Fragment {
     if (view == null) return;
     InputMethodManager imm = (InputMethodManager) view.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
     if (imm != null) imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+  }
+
+  /**
+   * Editor state that survives rotation: whether a save is in flight and its result, delivered
+   * once to whichever view is current.
+   */
+  public static class EditorState extends ViewModel {
+    static final int NONE = 0, SAVED_NEW = 1, SAVED_UPDATE = 2, ENTRY_GONE = 3, FAILED = 4;
+
+    /** True while an insert/update is running. */
+    boolean saving;
+    /** The last result ({@link #NONE} once handled). */
+    final MutableLiveData<Integer> outcome = new MutableLiveData<>(NONE);
+
+    /** Called on the main thread by the repository callbacks. */
+    void finish(int result) {
+      saving = false;
+      outcome.setValue(result);
+    }
   }
 }

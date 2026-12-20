@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The writing part of the entry editor (DayEditFragment), merged into fragment_day_edit.xml (both
+  orientations): title, divider, live dictation line, body, the writing-prompt card and the bottom
+  bar (prompt chip + word count). The parent is a vertical LinearLayout; the body takes the
+  remaining height.
+-->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:orientation="vertical"
+    tools:parentTag="android.widget.LinearLayout">
+
+  <EditText
+      android:id="@+id/edit_entry_title"
+      style="@style/Widget.DigitalDiary.EditorField"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="@string/hint_title"
+      android:imeOptions="actionNext|flagNoExtractUi"
+      android:importantForAutofill="no"
+      android:inputType="text|textCapSentences"
+      android:minHeight="48dp"
+      android:nextFocusDown="@+id/edit_entry_body"
+      android:privateImeOptions="nm,com.google.android.inputmethod.latin.noMicrophoneKey"
+      android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+  <com.google.android.material.divider.MaterialDivider
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      app:dividerInsetEnd="@dimen/screen_padding"
+      app:dividerInsetStart="@dimen/screen_padding" />
+
+  <!-- Live (not yet final) dictated text; gone unless dictating. -->
+  <TextView
+      android:id="@+id/dictation_partial"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:maxLines="2"
+      android:paddingStart="@dimen/screen_padding"
+      android:paddingEnd="@dimen/screen_padding"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorPrimary"
+      android:textStyle="italic"
+      android:visibility="gone"
+      tools:text="and then we walked along the river"
+      tools:visibility="visible" />
+
+  <EditText
+      android:id="@+id/edit_entry_body"
+      style="@style/Widget.DigitalDiary.EditorField"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:gravity="top|start"
+      android:hint="@string/hint_body"
+      android:imeOptions="flagNoExtractUi"
+      android:importantForAutofill="no"
+      android:inputType="textMultiLine|textCapSentences"
+      android:lineSpacingMultiplier="1.2"
+      android:paddingTop="12dp"
+      android:paddingBottom="24dp"
+      android:privateImeOptions="nm,com.google.android.inputmethod.latin.noMicrophoneKey"
+      android:scrollbars="vertical"
+      android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+  <!-- A writing prompt, shown after tapping "Need inspiration?". -->
+  <com.google.android.material.card.MaterialCardView
+      android:id="@+id/card_prompt"
+      style="@style/Widget.DigitalDiary.ListCard"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginHorizontal="@dimen/screen_padding"
+      android:layout_marginBottom="4dp"
+      android:visibility="gone"
+      tools:visibility="visible">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp">
+
+      <TextView
+          android:id="@+id/text_prompt"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:paddingVertical="12dp"
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurface"
+          tools:text="What made you smile today?" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_prompt_another"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="48dp"
+          android:layout_height="48dp"
+          android:contentDescription="@string/prompt_another"
+          app:icon="@drawable/ic_refresh"
+          app:iconTint="?attr/colorOnSurfaceVariant" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_prompt_use"
+          style="@style/Widget.Material3.Button.TextButton"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:minWidth="48dp"
+          android:text="@string/prompt_use" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_prompt_close"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="48dp"
+          android:layout_height="48dp"
+          android:contentDescription="@string/prompt_close"
+          app:icon="@drawable/ic_close"
+          app:iconTint="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
+
+  <!-- Bottom bar: prompt chip (empty body only) and the live word count. -->
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:minHeight="32dp"
+      android:orientation="horizontal"
+      android:paddingBottom="4dp"
+      android:paddingStart="12dp"
+      android:paddingEnd="@dimen/screen_padding">
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/chip_prompt"
+        style="@style/Widget.Material3.Chip.Assist"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/prompt_chip"
+        android:visibility="gone"
+        app:chipIcon="@drawable/ic_lightbulb"
+        app:chipIconTint="?attr/colorPrimary"
+        tools:visibility="visible" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/text_word_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingVertical="4dp"
+        android:textAppearance="?attr/textAppearanceLabelMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:text="120 words" />
+  </LinearLayout>
+</merge>

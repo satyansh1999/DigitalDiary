@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Entry editor (DayEditFragment), landscape: as layout/fragment_day_edit.xml, but the mood
+  picker shares the date row, which leaves more height for writing above the keyboard.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="@dimen/screen_padding"
+      android:paddingEnd="8dp">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_entry_date"
+        style="@style/Widget.DigitalDiary.Button.Tonal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:icon="@drawable/ic_event"
+        tools:text="Sun, 20 Dec 2026" />
+
+    <io.github.satyanshs.digitaldiary.MoodPicker
+        android:id="@+id/mood_picker"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_dictate"
+        style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/dictation_start"
+        android:visibility="gone"
+        app:icon="@drawable/ic_mic"
+        tools:visibility="visible" />
+  </LinearLayout>
+
+  <include layout="@layout/view_editor_fields" />
+</LinearLayout>

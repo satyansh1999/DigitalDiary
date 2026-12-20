@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by WP-B (Writing). -->
+<resources>
+  <!-- Mood face and star on entry cards. -->
+  <dimen name="entry_badge_icon_size">18dp</dimen>
+</resources>
