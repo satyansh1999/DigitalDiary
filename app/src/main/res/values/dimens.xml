@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Horizontal padding of screens and sheets. -->
+  <dimen name="screen_padding">16dp</dimen>
+  <!-- Space between list cards. -->
+  <dimen name="list_spacing">8dp</dimen>
+  <!-- Bottom padding of lists so the last row can scroll clear of the extended FAB. -->
+  <dimen name="list_bottom_padding_for_fab">96dp</dimen>
+  <!-- Round month badge on the home list ("MAR"). -->
+  <dimen name="month_badge_size">48dp</dimen>
+  <!-- Width of the day-number column of entry cards. -->
+  <dimen name="entry_day_column_width">56dp</dimen>
+  <!-- Icon of the empty states. -->
+  <dimen name="empty_state_icon_size">72dp</dimen>
+</resources>

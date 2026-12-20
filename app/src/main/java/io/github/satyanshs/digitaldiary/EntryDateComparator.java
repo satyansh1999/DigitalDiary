@@ -5,9 +5,9 @@ import java.util.Comparator;
 /**
  * Orders {@link DiaryEntry} rows chronologically, oldest first (year, then month, then day).
  *
- * <p>The DAO queries have no {@code ORDER BY}, so the RecyclerView adapters in
- * {@link MonthFragment} and {@link DayFragment} sort the lists Room delivers with this
- * comparator before displaying them.
+ * <p>{@link DayFragment} sorts a month's entries with it before showing them (the DAO's entry
+ * queries have no {@code ORDER BY}). The home list is sorted by its query instead, newest first
+ * (see {@link DiaryEntryDAO#getFolderSummaries}).
  */
 public class EntryDateComparator implements Comparator<DiaryEntry> {
 

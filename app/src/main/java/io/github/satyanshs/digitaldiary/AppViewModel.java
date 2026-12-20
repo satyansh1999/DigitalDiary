@@ -11,20 +11,16 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The app's only ViewModel: a thin pass-through from the UI to {@link DiaryRepository}, plus
- * a "currently selected entry" holder.
+ * The app's only ViewModel: a thin pass-through from the UI to {@link DiaryRepository}.
  *
  * <p>Layer: {@link DiaryRepository} &rarr; <b>ViewModel</b> &rarr; {@link MonthFragment},
- * {@link MonthPicker}, {@link DayFragment}, {@link DayViewFragment}, {@link DayEditFragment}.
+ * {@link MonthPickerSheet}, {@link DayFragment}, {@link DayViewFragment},
+ * {@link DayEditFragment}, {@link SettingsFragment}.
  *
- * <p>Scoping varies by caller, which matters for {@link #loadEntry(UUID)}:
- * <ul>
- *   <li>{@link MonthFragment} and {@link DayFragment}: fragment-scoped ({@code ViewModelProvider(this)}).</li>
- *   <li>{@link DayViewFragment} and {@link DayEditFragment}: activity-scoped
- *       ({@code ViewModelProvider(requireActivity())}), so they share one instance and one
- *       selected-entry id.</li>
- *   <li>{@link MonthPicker}: fragment-scoped via {@code new ViewModelProvider(this)}.</li>
- * </ul>
+ * <p>Every screen uses its own fragment-scoped instance ({@code new ViewModelProvider(this)})
+ * and reads rows by id with {@link #getEntry(UUID)}. The older "selected entry" holder
+ * ({@link #loadEntry(UUID)} / {@link #getEntryLiveData()}) is kept for compatibility but no
+ * screen uses it any more.
  *
  * <p>Write methods return immediately; the work runs on the repository's background executor.
  */
@@ -58,6 +54,21 @@ public class AppViewModel extends ViewModel {
     /** @return LiveData of all month folders, unsorted. */
     public LiveData<List<DiaryEntry>> getAllFolders() {
         return mRepository.getAllFolders();
+    }
+    /**
+     * @return LiveData of all month folders with their entry counts, newest first (home list,
+     *         Settings).
+     */
+    public LiveData<List<FolderSummary>> getFolderSummaries() {
+        return mRepository.getFolderSummaries();
+    }
+    /**
+     * @return LiveData of the row (day entry or month folder) with this id; emits {@code null}
+     *         if it does not exist or is deleted. Each call returns a new LiveData, so call it
+     *         once (e.g. in {@code onCreate}) and keep the result.
+     */
+    public LiveData<DiaryEntry> getEntry(UUID id) {
+        return mRepository.getEntry(id);
     }
     /** @return LiveData of the day entries in month folder {@code folderId}, unsorted. */
     public LiveData<List<DiaryEntry>> getEntriesInFolder(UUID folderId) {

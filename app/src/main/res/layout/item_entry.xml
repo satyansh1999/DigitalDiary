@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One row of the month screen (DayFragment.EntryViewHolder): day + weekday, title, preview. -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.DigitalDiary.ListCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginVertical="4dp">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:minHeight="72dp"
+      android:orientation="horizontal"
+      android:paddingVertical="12dp"
+      android:paddingStart="8dp"
+      android:paddingEnd="16dp">
+
+    <LinearLayout
+        android:layout_width="@dimen/entry_day_column_width"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/text_entry_day"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:textAppearance="?attr/textAppearanceHeadlineMedium"
+          android:textColor="?attr/colorPrimary"
+          tools:text="20" />
+
+      <TextView
+          android:id="@+id/text_entry_weekday"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:textAppearance="?attr/textAppearanceLabelMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="Sun" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/text_entry_full_date"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginBottom="2dp"
+          android:textAppearance="?attr/textAppearanceLabelMedium"
+          android:textColor="?attr/colorTertiary"
+          android:visibility="gone"
+          tools:text="20 Dec 2026"
+          tools:visibility="visible" />
+
+      <TextView
+          android:id="@+id/text_entry_title"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:textAppearance="?attr/textAppearanceTitleMedium"
+          tools:text="Trip to the hills" />
+
+      <TextView
+          android:id="@+id/text_entry_preview"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="4dp"
+          android:ellipsize="end"
+          android:maxLines="3"
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="Woke early and took the train. The weather was cold but clear, and we walked for hours." />
+    </LinearLayout>
+  </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

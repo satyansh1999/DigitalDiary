@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 colour roles for the DARK theme; same names as values/colors.xml. -->
+<resources>
+  <color name="md_theme_primary">#BFC1EA</color>
+  <color name="md_theme_on_primary">#282A4C</color>
+  <color name="md_theme_primary_container">#3F4163</color>
+  <color name="md_theme_on_primary_container">#DFE0FF</color>
+  <color name="md_theme_secondary">#FFB3AD</color>
+  <color name="md_theme_on_secondary">#680A11</color>
+  <color name="md_theme_secondary_container">#8C1D20</color>
+  <color name="md_theme_on_secondary_container">#FFDAD6</color>
+  <color name="md_theme_tertiary">#ECBE91</color>
+  <color name="md_theme_on_tertiary">#452B08</color>
+  <color name="md_theme_tertiary_container">#5F411D</color>
+  <color name="md_theme_on_tertiary_container">#FFDDB8</color>
+  <color name="md_theme_error">#FFB4AB</color>
+  <color name="md_theme_on_error">#690005</color>
+  <color name="md_theme_error_container">#93000A</color>
+  <color name="md_theme_on_error_container">#FFDAD6</color>
+  <color name="md_theme_surface">#15161F</color>
+  <color name="md_theme_on_surface">#E5E1E9</color>
+  <color name="md_theme_surface_variant">#45464F</color>
+  <color name="md_theme_on_surface_variant">#C6C5D0</color>
+  <color name="md_theme_outline">#90909A</color>
+  <color name="md_theme_outline_variant">#45464F</color>
+  <color name="md_theme_surface_container_lowest">#0F1019</color>
+  <color name="md_theme_surface_container_low">#1D1E28</color>
+  <color name="md_theme_surface_container">#21222C</color>
+  <color name="md_theme_surface_container_high">#2B2C37</color>
+  <color name="md_theme_surface_container_highest">#363742</color>
+  <color name="md_theme_inverse_surface">#E5E1E9</color>
+  <color name="md_theme_inverse_on_surface">#2F3038</color>
+  <color name="md_theme_inverse_primary">#3A3D5C</color>
+</resources>

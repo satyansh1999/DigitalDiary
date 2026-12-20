@@ -18,7 +18,7 @@ import java.util.UUID;
  *   <li><b>Month folders</b>: rows whose {@code group} equals the sentinel UUID
  *       {@link #FOLDER_GROUP}. Only their
  *       {@code month}/{@code year} are meaningful; {@code text}/{@code desc} stay empty. They are
- *       created/edited by {@link MonthPicker} and listed by {@link MonthFragment}.</li>
+ *       created/edited by {@link MonthPickerSheet} and listed by {@link MonthFragment}.</li>
  *   <li><b>Day entries</b>: rows whose {@code group} is the {@code id} of the month folder they
  *       belong to. Created/edited by {@link DayEditFragment}, listed by {@link DayFragment}.</li>
  * </ul>

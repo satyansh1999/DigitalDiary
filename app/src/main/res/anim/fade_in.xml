@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="470">
-    <alpha
-        android:fromAlpha="0"
-        android:toAlpha="1"/>
-</set>
+<!-- Plain fade in (250 ms). Also used by LockScreenActivity when it unlocks the diary. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="250"
+    android:fromAlpha="0"
+    android:interpolator="@android:interpolator/fast_out_slow_in"
+    android:toAlpha="1" />
