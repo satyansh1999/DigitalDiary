@@ -1,18 +1,17 @@
 package io.github.satyanshs.digitaldiary;
 
-import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AppCompatDelegate;
 import androidx.navigation.NavController;
-import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.navigation.ui.AppBarConfiguration;
+import androidx.navigation.ui.NavigationUI;
 
-import java.util.HashMap;
-import java.util.UUID;
+import com.google.android.material.appbar.MaterialToolbar;
 
 /**
  * Single host Activity for all diary screens, started by {@link LockScreenActivity} after the
@@ -20,73 +19,50 @@ import java.util.UUID;
  * start it directly. Whenever it starts while {@link AppLock} reports the app as locked, it puts
  * {@link LockScreenActivity} on top of itself again (see {@link #onStart()}).
  *
- * <p>Its layout ({@code activity_main.xml}) contains a {@link NavHostFragment} driven by
- * {@code res/navigation/nav_graph.xml}: {@link MonthFragment} (start) &rarr;
- * {@link MonthPicker} / {@link DayFragment} &rarr; {@link DayViewFragment} &rarr;
- * {@link DayEditFragment} &rarr; {@link DatePickerFragment}.
+ * <p>Its layout ({@code activity_main.xml}) is a {@link MaterialToolbar} (the support action bar)
+ * above a {@link NavHostFragment} driven by {@code res/navigation/nav_graph.xml}:
+ * {@link MonthFragment} (start) &rarr; {@link DayFragment} &rarr; {@link DayViewFragment} /
+ * {@link DayEditFragment}, plus the {@link MonthPickerSheet} bottom sheet and
+ * {@link SettingsFragment}. The toolbar shows each destination's label and an Up arrow on every
+ * screen except the start destination ({@link NavigationUI}). Fragments navigate themselves
+ * through {@link NavHelper}; this Activity holds no navigation logic.
  *
- * <p>It implements the fragments' callback interfaces ({@link MonthFragment.GroupCallbacks},
- * {@link DayFragment.Callbacks}) and performs those navigations with Safe Args
- * {@code *Directions} classes (generated at build time from nav_graph.xml).
- *
- * <p>It also exposes a few static helpers/fields used across the UI: {@link #navController},
- * {@link #getMonthYear(int, int)} and {@link #getOrdinalSuffix(int)}. The month-folder sentinel
- * UUID lives on {@link DiaryEntry#FOLDER_GROUP}.
+ * <p>It also hosts the backup flows ({@link BackupHost}): {@link BackupFlows} reaches the
+ * {@link BackupController} created here.
  */
-public class MainActivity extends AppCompatActivity implements MonthFragment.GroupCallbacks, DayFragment.Callbacks,
-    BackupHost {
+public class MainActivity extends AppCompatActivity implements BackupHost {
 
   // Security hooks (owned by the security team; keep when restyling this Activity):
   // FLAG_SECURE before setContentView, and the BackupController created in onCreate.
   private BackupController mBackupController;
 
   private static final String TAG = "MainActivity";
-  /**
-   * The NavController of the NavHostFragment, stored statically so fragments, view holders and
-   * click listeners can navigate with {@code MainActivity.navController.navigate(...)}.
-   * Re-assigned on every {@link #onCreate}.
-   */
-  // NOTE: a static reference to a NavController holds the Activity/Context (hence the
-  //  StaticFieldLeak suppression) and couples every fragment to this Activity, which also
-  //  defeats TestNavHostController in tests. Prefer NavHostFragment.findNavController(fragment).
-  @SuppressLint("StaticFieldLeak")
-  public static NavController navController;
-  /** 0-based month index &rarr; English month name; filled in {@link #onCreate}. */
-  private static HashMap<Integer, String> monthMap = new HashMap<>();
 
   /**
-   * Inflates the NavHost layout, captures its {@link NavController} into {@link #navController},
-   * forces light theme, and populates the month-name map.
+   * Marks the window secure, creates the {@link BackupController}, inflates the layout and wires
+   * the toolbar to the NavController. The light/dark theme is applied app-wide by
+   * {@link ThemePrefs} (from {@link DiaryApplication}).
    */
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     Log.d(TAG, "Entered MainActivity");
-    // Dark mode is not supported by the colour resources, so always use the light theme.
-    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
     SecureWindows.apply(getWindow());
     mBackupController = new BackupController(this);
     setContentView(R.layout.activity_main);
+    // The editor's body field shrinks above the keyboard instead of being covered by it.
+    getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
-    NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
-    assert navHostFragment != null;
-    navController = navHostFragment.getNavController();
+    MaterialToolbar toolbar = findViewById(R.id.toolbar);
+    setSupportActionBar(toolbar);
 
-    // NOTE: getMonthYear() returns "null, <year>" if called before this runs (e.g. a fragment
-    //  launched in isolation by a test). A static initializer or a string-array resource
-    //  would be safer, and localisable.
-    monthMap.put(0,"January");
-    monthMap.put(1,"February");
-    monthMap.put(2,"March");
-    monthMap.put(3,"April");
-    monthMap.put(4,"May");
-    monthMap.put(5,"June");
-    monthMap.put(6,"July");
-    monthMap.put(7,"August");
-    monthMap.put(8,"September");
-    monthMap.put(9,"October");
-    monthMap.put(10,"November");
-    monthMap.put(11,"December");
+    NavHostFragment navHostFragment =
+        (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    if (navHostFragment == null) throw new IllegalStateException("activity_main has no NavHostFragment");
+    NavController navController = navHostFragment.getNavController();
+    // The home screen is the only top-level destination (no Up arrow there).
+    AppBarConfiguration appBarConfiguration = new AppBarConfiguration.Builder(R.id.monthFragment).build();
+    NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
   }
 
   /**
@@ -106,52 +82,15 @@ public class MainActivity extends AppCompatActivity implements MonthFragment.Gro
     }
   }
 
-  /** {@link DayFragment.Callbacks}: opens the read-only {@link DayViewFragment} for a day entry. */
-  @Override
-  public void onEntrySelected(UUID entryId) {
-    Log.d(TAG, "Entry selected: " + entryId);
-    NavDirections action = DayFragmentDirections.actionDayFragmentToDayViewFragment(entryId);
-    navController.navigate(action);
-  }
-
   /**
-   * {@link MonthFragment.GroupCallbacks}: opens {@link MonthPicker} to create a month folder
-   * ({@code edit == false}, {@code id} unused) or to change an existing one ({@code edit == true}).
+   * Toolbar Up arrow: handled exactly like the system Back button, so screens that intercept
+   * Back (the editor's "Discard changes?" dialog) also intercept Up. Within this single-activity
+   * graph, Up and Back always lead to the same screen.
    */
   @Override
-  public void onMonthAdded(UUID id, boolean edit) {
-    Log.d(TAG, "Group added: " + id);
-    NavDirections action = MonthFragmentDirections.monthAddedAction(id,edit);
-    MainActivity.navController.navigate(action);
-  }
-
-  /** {@link MonthFragment.GroupCallbacks}: opens {@link DayFragment} listing a folder's entries. */
-  @Override
-  public void onMonthSelected(UUID id) {
-    Log.d(TAG, "Group selected: " + id);
-    NavDirections action = MonthFragmentDirections.groupSelectedAction(id);
-    navController.navigate(action);
-  }
-
-  /**
-   * @param day day of month (1-31)
-   * @return the English ordinal suffix shown after the day number: "st", "nd", "rd" or "th"
-   *         (11, 12 and 13 correctly get "th").
-   */
-  public static String getOrdinalSuffix(int day){
-    if(day == 1 || day == 21 || day == 31) return "st";
-    if(day == 2 || day == 22) return "nd";
-    if(day == 3 || day == 23) return "rd";
-    return "th";
-  }
-
-  /**
-   * @param month 0-based month (0 = January)
-   * @param year  four-digit year
-   * @return e.g. {@code "March, 2021"}; used as the title of month folders and day entries.
-   */
-  public static String getMonthYear(int month, int year){
-    return monthMap.get(month) + ", " + year;
+  public boolean onSupportNavigateUp() {
+    getOnBackPressedDispatcher().onBackPressed();
+    return true;
   }
 
   @NonNull

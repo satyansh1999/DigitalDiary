@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Settings screen (SettingsFragment). Only "theme" stores a value (default SharedPreferences,
+  read by ThemePrefs); every other item is an action handled in SettingsFragment.
+-->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <PreferenceCategory
+      android:title="@string/pref_category_security"
+>
+    <Preference
+        android:icon="@drawable/ic_password"
+        android:key="@string/pref_key_change_pin"
+        android:persistent="false"
+        android:summary="@string/pref_change_pin_summary"
+        android:title="@string/pref_change_pin" />
+    <Preference
+        android:icon="@drawable/ic_quiz"
+        android:key="@string/pref_key_security_question"
+        android:persistent="false"
+        android:summary="@string/pref_security_question_summary"
+        android:title="@string/pref_security_question" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/pref_category_backup">
+    <Preference
+        android:icon="@drawable/ic_file_upload"
+        android:key="@string/pref_key_export"
+        android:persistent="false"
+        android:summary="@string/pref_export_summary"
+        android:title="@string/pref_export" />
+    <Preference
+        android:icon="@drawable/ic_file_download"
+        android:key="@string/pref_key_import"
+        android:persistent="false"
+        android:summary="@string/pref_import_summary"
+        android:title="@string/pref_import" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/pref_category_appearance">
+    <ListPreference
+        android:defaultValue="system"
+        android:entries="@array/theme_entries"
+        android:entryValues="@array/theme_values"
+        android:icon="@drawable/ic_palette"
+        android:key="@string/pref_key_theme"
+        android:title="@string/pref_theme"
+        app:useSimpleSummaryProvider="true" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/pref_category_data">
+    <!-- No android:title: SettingsFragment sets it in red (@string/pref_delete_all). -->
+    <Preference
+        android:icon="@drawable/ic_delete_forever"
+        android:key="@string/pref_key_delete_all"
+        android:persistent="false"
+        android:summary="@string/pref_delete_all_summary" />
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="@string/pref_category_about">
+    <Preference
+        android:icon="@drawable/ic_info"
+        android:key="@string/pref_key_version"
+        android:persistent="false"
+        android:selectable="false"
+        android:title="@string/app_name" />
+  </PreferenceCategory>
+</PreferenceScreen>

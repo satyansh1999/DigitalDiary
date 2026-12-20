@@ -10,10 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Local (JVM) tests for {@link EntryDateComparator} and the date-label helper
- * {@link MainActivity#getOrdinalSuffix(int)}.
- */
+/** Local (JVM) tests for {@link EntryDateComparator}. */
 public class EntryDateComparatorTest {
 
   private final EntryDateComparator comparator = new EntryDateComparator();
@@ -60,20 +57,5 @@ public class EntryDateComparatorTest {
     Collections.sort(list, comparator);
 
     assertEquals(Arrays.asList(a, b, c, d), list);
-  }
-
-  @Test
-  public void ordinalSuffix() {
-    assertEquals("st", MainActivity.getOrdinalSuffix(1));
-    assertEquals("nd", MainActivity.getOrdinalSuffix(2));
-    assertEquals("rd", MainActivity.getOrdinalSuffix(3));
-    assertEquals("th", MainActivity.getOrdinalSuffix(4));
-    assertEquals("th", MainActivity.getOrdinalSuffix(11));
-    assertEquals("th", MainActivity.getOrdinalSuffix(12));
-    assertEquals("th", MainActivity.getOrdinalSuffix(13));
-    assertEquals("st", MainActivity.getOrdinalSuffix(21));
-    assertEquals("nd", MainActivity.getOrdinalSuffix(22));
-    assertEquals("rd", MainActivity.getOrdinalSuffix(23));
-    assertEquals("st", MainActivity.getOrdinalSuffix(31));
   }
 }

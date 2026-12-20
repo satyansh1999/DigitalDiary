@@ -2,19 +2,28 @@
 <!--
   Navigation graph for MainActivity's NavHostFragment (single-activity app).
 
-  Flow:
-    monthFragment (start: list of month folders)
-      -> monthPicker      (monthAddedAction: add or edit a month folder)
-      -> DayFragment      (groupSelectedAction: entries inside one folder)
-           -> DayEditFragment (addEntryAction: new entry)
-           -> dayViewFragment (read-only entry)
-                -> DayEditFragment (edit existing entry)
-                     -> DatePickerFragment (dialog)
+  monthFragment (start: list of months)
+    -> dayFragment        openMonthAction    (entries of one month)
+         -> dayEditFragment  addEntryAction / editEntryAction
+         -> dayViewFragment  viewEntryAction  (read-only entry)
+              -> dayEditFragment  editEntryAction
+         -> monthPickerSheet editMonthAction  (bottom sheet: change this month)
+    -> monthPickerSheet   editMonthAction    (bottom sheet: new month, or change one)
+         -> dayFragment      openMonthAction  (opens the month just created, or the existing one)
+    -> settingsFragment   openSettingsAction
+
+  Arguments: folderId = id of a month (a DiaryEntry folder row), entryId = id of a day entry.
+  monthPickerSheet's folderId and dayEditFragment's entryId are nullable: null means "create".
+  All ids are java.util.UUID (Serializable).
 
   The Safe Args Gradle plugin generates <Fragment>Args / <Fragment>Directions classes from the
-  <argument> and <action> elements below. Renaming an id, action or argument here renames the
-  generated Java methods, so update the callers (MainActivity, the fragments) at the same time.
-  All UUID arguments are passed as java.util.UUID (Serializable).
+  <argument> and <action> elements below. Renaming an id, action or argument renames the
+  generated Java methods, so update the fragments at the same time. Fragments navigate through
+  Navigation#navigateSafely, which ignores an action the current destination does not have
+  (double taps, a sheet already open).
+
+  Labels become the toolbar title (NavigationUI). Screens whose title depends on data
+  (dayFragment: the month; dayEditFragment: new/edit) set it in code once loaded.
 -->
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -23,109 +32,123 @@
     app:startDestination="@id/monthFragment">
 
   <fragment
-      android:id="@+id/DayFragment"
+      android:id="@+id/monthFragment"
+      android:name="io.github.satyanshs.digitaldiary.MonthFragment"
+      android:label="@string/app_name"
+      tools:layout="@layout/fragment_month">
+    <action
+        android:id="@+id/openMonthAction"
+        app:destination="@id/dayFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/editMonthAction"
+        app:destination="@id/monthPickerSheet" />
+    <action
+        android:id="@+id/openSettingsAction"
+        app:destination="@id/settingsFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+  </fragment>
+
+  <dialog
+      android:id="@+id/monthPickerSheet"
+      android:name="io.github.satyanshs.digitaldiary.MonthPickerSheet"
+      tools:layout="@layout/sheet_month_picker">
+    <!-- Month to change, or null to create a new one. -->
+    <argument
+        android:name="folderId"
+        android:defaultValue="@null"
+        app:argType="java.util.UUID"
+        app:nullable="true" />
+    <!-- Closes the sheet and opens a month (the new one, or the one that already exists). -->
+    <action
+        android:id="@+id/openMonthAction"
+        app:destination="@id/dayFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit"
+        app:popUpTo="@id/monthPickerSheet"
+        app:popUpToInclusive="true" />
+  </dialog>
+
+  <fragment
+      android:id="@+id/dayFragment"
       android:name="io.github.satyanshs.digitaldiary.DayFragment"
       android:label=""
       tools:layout="@layout/fragment_day">
-    <!-- New entry: args (entryId = placeholder UUID, edit = false, group = this folder). -->
+    <!-- Month whose entries are listed. -->
+    <argument
+        android:name="folderId"
+        app:argType="java.util.UUID" />
     <action
         android:id="@+id/addEntryAction"
-        app:destination="@id/DayEditFragment"
-        app:enterAnim="@anim/slide_in_right"
-        app:exitAnim="@anim/slide_out_left"
-        app:popEnterAnim="@anim/slide_in_left"
-        app:popExitAnim="@anim/slide_out_right" />
-    <!-- Required: id of the month-folder row whose entries are listed. -->
-    <argument
-        android:name="group"
-        app:argType="java.util.UUID" />
+        app:destination="@id/dayEditFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
     <action
-        android:id="@+id/action_DayFragment_to_dayViewFragment"
+        android:id="@+id/editEntryAction"
+        app:destination="@id/dayEditFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/viewEntryAction"
         app:destination="@id/dayViewFragment"
-        app:enterAnim="@anim/fade_in"
-        app:exitAnim="@anim/fade_out"
-        app:popEnterAnim="@anim/fade_in"
-        app:popExitAnim="@anim/fade_out" />
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/editMonthAction"
+        app:destination="@id/monthPickerSheet" />
   </fragment>
 
-  <fragment
-      android:id="@+id/DayEditFragment"
-      android:name="io.github.satyanshs.digitaldiary.DayEditFragment"
-      android:label=""
-      tools:layout="@layout/fragment_day_edit">
-    <!-- entryId: entry to edit (ignored when edit = false); edit: update vs insert;
-         group: id of the month folder the entry belongs to. -->
-    <argument
-        android:name="entryId"
-        app:argType="java.util.UUID" />
-    <argument
-        android:name="edit"
-        app:argType="boolean" />
-    <argument
-        android:name="group"
-        app:argType="java.util.UUID" />
-    <!-- The picked date is passed back via DayEditFragment's static day/month/year fields. -->
-    <action
-        android:id="@+id/datePickerAction"
-        app:destination="@id/DatePickerFragment" />
-  </fragment>
-
-  <fragment
-      android:id="@+id/monthFragment"
-      android:name="io.github.satyanshs.digitaldiary.MonthFragment"
-      android:label=""
-      tools:layout="@layout/fragment_month">
-    <action
-        android:id="@+id/groupSelectedAction"
-        app:destination="@id/DayFragment"
-        app:enterAnim="@anim/slide_in_right"
-        app:exitAnim="@anim/slide_out_left"
-        app:popEnterAnim="@anim/slide_in_left"
-        app:popExitAnim="@anim/slide_out_right" />
-    <action
-        android:id="@+id/monthAddedAction"
-        app:destination="@id/monthPicker"
-        app:enterAnim="@anim/slide_in_right"
-        app:exitAnim="@anim/slide_out_left"
-        app:popEnterAnim="@anim/slide_in_left"
-        app:popExitAnim="@anim/slide_out_right" />
-  </fragment>
-  <!-- "edit" is passed but currently not read by DatePickerFragment. -->
-  <dialog
-      android:id="@+id/DatePickerFragment"
-      android:name="io.github.satyanshs.digitaldiary.DatePickerFragment">
-    <argument
-        android:name="edit"
-        app:argType="boolean" />
-  </dialog>
-  <fragment
-      android:id="@+id/monthPicker"
-      android:name="io.github.satyanshs.digitaldiary.MonthPicker"
-      android:label=""
-      tools:layout="@layout/fragment_month_picker">
-    <!-- id: month folder to edit (random/unused when adding); edit: update vs insert. -->
-    <argument
-        android:name="id"
-        app:argType="java.util.UUID" />
-    <argument
-        android:name="edit"
-        app:argType="boolean" />
-  </fragment>
   <fragment
       android:id="@+id/dayViewFragment"
       android:name="io.github.satyanshs.digitaldiary.DayViewFragment"
       android:label=""
       tools:layout="@layout/fragment_day_view">
-    <action
-        android:id="@+id/action_dayViewFragment_to_DayEditFragment"
-        app:destination="@id/DayEditFragment"
-        app:enterAnim="@anim/slide_in_right"
-        app:exitAnim="@anim/slide_out_left"
-        app:popEnterAnim="@anim/slide_in_left"
-        app:popExitAnim="@anim/slide_out_right" />
-    <!-- id of the day entry to display. -->
+    <!-- Entry to show. -->
     <argument
-        android:name="id"
+        android:name="entryId"
         app:argType="java.util.UUID" />
+    <action
+        android:id="@+id/editEntryAction"
+        app:destination="@id/dayEditFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
   </fragment>
+
+  <fragment
+      android:id="@+id/dayEditFragment"
+      android:name="io.github.satyanshs.digitaldiary.DayEditFragment"
+      android:label=""
+      tools:layout="@layout/fragment_day_edit">
+    <!-- Month the entry belongs to (also decides the default date of a new entry). -->
+    <argument
+        android:name="folderId"
+        app:argType="java.util.UUID" />
+    <!-- Entry to edit, or null to write a new one. -->
+    <argument
+        android:name="entryId"
+        android:defaultValue="@null"
+        app:argType="java.util.UUID"
+        app:nullable="true" />
+  </fragment>
+
+  <fragment
+      android:id="@+id/settingsFragment"
+      android:name="io.github.satyanshs.digitaldiary.SettingsFragment"
+      android:label="@string/title_settings" />
 </navigation>

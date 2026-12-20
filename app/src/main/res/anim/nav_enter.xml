@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigating forward: the new screen fades in while sliding up a little (nav_graph.xml). -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="250"
+    android:interpolator="@android:interpolator/fast_out_slow_in">
+  <alpha android:fromAlpha="0" android:toAlpha="1" />
+  <translate android:fromYDelta="4%" android:toYDelta="0" />
+</set>

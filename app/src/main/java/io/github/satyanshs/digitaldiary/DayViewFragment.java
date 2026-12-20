@@ -1,7 +1,6 @@
 package io.github.satyanshs.digitaldiary;
 
 import android.os.Bundle;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -12,100 +11,111 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.NavDirections;
+import androidx.navigation.fragment.NavHostFragment;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Read-only view of a single day entry (date header, description and full text), with an
- * "Edit" menu action that opens {@link DayEditFragment}.
+ * Read-only view of one entry: full date ("Sunday, 20 December 2026"), title and body (both
+ * selectable, so text can be copied). The toolbar has an Edit icon ({@link DayEditFragment},
+ * {@code editEntryAction}) and Delete in the overflow (asks first, then returns to the month).
  *
- * <p>Reached from {@link DayFragment} (via {@link MainActivity#onEntrySelected}) with the Safe
- * Args argument {@code id}. Uses the <b>Activity-scoped</b> {@link AppViewModel}, shared with
- * {@link DayEditFragment}, so the selected entry id survives the hop to the edit screen and the
- * view refreshes automatically when the edit is saved (Room LiveData re-emits).
+ * <p>Reached from {@link DayFragment} via {@code viewEntryAction} with the Safe Args argument
+ * {@code entryId}. Uses a fragment-scoped {@link AppViewModel}; the Room LiveData re-emits after
+ * an edit is saved, so returning from the editor shows the new text (plus an "Entry updated"
+ * Snackbar left by the editor).
  */
 public class DayViewFragment extends Fragment {
-    private static final String TAG = "DayViewFragment";
-    /** mTitle = day number, mTitle2 = ordinal suffix ("st"/"nd"/...), mTitle3 = "Month, Year". */
-    private TextView mText, mDesc, mTitle, mTitle2, mTitle3;
-    private AppViewModel appViewModel;
-    /** Latest copy of the entry from the DB; null until loaded (or after deletion). */
-    private DiaryEntry mEntry;
-    private UUID entryId;
+  private AppViewModel mViewModel;
+  private UUID mEntryId;
+  private LiveData<DiaryEntry> mEntryLiveData;
+  /** Latest copy of the entry; null until loaded (or after it is deleted). */
+  @Nullable
+  private DiaryEntry mEntry;
+  private TextView mDate, mTitle, mBody;
 
-    /** Reads the {@code id} argument and selects that entry in the shared ViewModel. */
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setHasOptionsMenu(true);
+  @Override
+  public void onCreate(@Nullable Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
+    mEntryId = DayViewFragmentArgs.fromBundle(requireArguments()).getEntryId();
+    mEntryLiveData = mViewModel.getEntry(mEntryId);
+  }
 
-        appViewModel = new ViewModelProvider(requireActivity()).get(AppViewModel.class);
-        entryId = DayViewFragmentArgs.fromBundle(getArguments()).getId();
-        Log.d(TAG, "Loading entry: " + entryId);
-        appViewModel.loadEntry(entryId);
-    }
+  @Nullable
+  @Override
+  public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                           @Nullable Bundle savedInstanceState) {
+    return inflater.inflate(R.layout.fragment_day_view, container, false);
+  }
 
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_day_view, container, false);
-        mText = view.findViewById(R.id.diary_item_view_text);
-        mDesc = view.findViewById(R.id.diary_item_view_desc);
-        mTitle = view.findViewById(R.id.diary_item_view_title);
-        mTitle2 = view.findViewById(R.id.diary_item_view_title2);
-        mTitle3 = view.findViewById(R.id.diary_item_view_title3);
-        return view;
-    }
+  /** Observes the entry (redraws on every change) and adds the Edit/Delete toolbar menu. */
+  @Override
+  public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+    super.onViewCreated(view, savedInstanceState);
+    mDate = view.findViewById(R.id.text_entry_date);
+    mTitle = view.findViewById(R.id.text_entry_title);
+    mBody = view.findViewById(R.id.text_entry_body);
 
-    /**
-     * Observes the selected entry and redraws whenever it changes in the DB. The observer is tied
-     * to the view's lifecycle, so it stops when the view is destroyed (e.g. while
-     * {@link DayEditFragment} is shown) and never touches stale views.
-     */
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-        appViewModel.getEntryLiveData().observe(getViewLifecycleOwner(),
-                entry -> {
-                    this.mEntry = entry;
-                    if (entry != null) updateUI();
-                });
-    }
+    mEntryLiveData.observe(getViewLifecycleOwner(), entry -> {
+      if (entry == null) return; // not loaded yet, or just deleted (this screen is closing)
+      mEntry = entry;
+      showEntry(entry);
+    });
 
-    @Override
-    public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
-        super.onCreateOptionsMenu(menu, inflater);
-        inflater.inflate(R.menu.fragment_day_view, menu);
-    }
+    requireActivity().addMenuProvider(new MenuProvider() {
+      @Override
+      public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
+        menuInflater.inflate(R.menu.menu_day_view, menu);
+      }
 
-    /**
-     * "Edit" menu item: opens {@link DayEditFragment} in edit mode with Safe Args
-     * {@code (entryId, edit = true, group = this entry's folder)}. Ignored until the entry has
-     * loaded ({@link #mEntry} is still null), because its folder id is needed.
-     */
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.menu_edit_entry) {
-            Log.d(TAG, "Edit button clicked");
-            if (mEntry == null) {
-                Log.d(TAG, "Entry not loaded yet; ignoring edit");
-                return true;
-            }
-            NavDirections action = DayViewFragmentDirections.actionDayViewFragmentToDayEditFragment(entryId, true, mEntry.getGroup());
-            MainActivity.navController.navigate(action);
+      @Override
+      public boolean onMenuItemSelected(@NonNull MenuItem item) {
+        // Both actions are ignored until the entry has loaded.
+        if (item.getItemId() == R.id.action_edit_entry) {
+          if (mEntry != null) {
+            DayViewFragmentDirections.EditEntryAction action =
+                DayViewFragmentDirections.editEntryAction(mEntry.getGroup());
+            action.setEntryId(mEntryId);
+            NavHelper.navigate(DayViewFragment.this, action);
+          }
+          return true;
+        } else if (item.getItemId() == R.id.action_delete_entry) {
+          if (mEntry != null) confirmDelete(mEntry);
+          return true;
         }
-        return super.onOptionsItemSelected(item);
-    }
+        return false;
+      }
+    }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
 
-    /** Copies {@link #mEntry} into the text views (day, ordinal suffix, "Month, Year", desc, text). */
-    private void updateUI() {
-        mText.setText(mEntry.getText());
-        mDesc.setText(mEntry.getDesc());
-        mTitle.setText(String.valueOf(mEntry.getDay()));
-        mTitle2.setText(MainActivity.getOrdinalSuffix(mEntry.getDay()));
-        mTitle3.setText(MainActivity.getMonthYear(mEntry.getMonth(),mEntry.getYear()));
-    }
+    // "Entry updated" from the editor.
+    NavHelper.showMessages(this, view);
+  }
+
+  private void showEntry(@NonNull DiaryEntry entry) {
+    mDate.setText(DateLabels.fullDate(entry.getYear(), entry.getMonth(), entry.getDay(), Locale.getDefault()));
+    String title = entry.getDesc() == null ? "" : entry.getDesc().trim();
+    mTitle.setText(title.isEmpty() ? getString(R.string.entry_untitled) : title);
+    mBody.setText(entry.getText());
+    mBody.setVisibility(entry.getText() == null || entry.getText().isEmpty() ? View.GONE : View.VISIBLE);
+  }
+
+  /** Asks, then deletes the entry and returns to the month, which shows "Entry deleted". */
+  private void confirmDelete(@NonNull DiaryEntry entry) {
+    Dialogs.show(Dialogs.destructive(requireContext())
+        .setTitle(R.string.delete_entry_title)
+        .setMessage(R.string.delete_entry_message)
+        .setNegativeButton(R.string.action_cancel, null)
+        .setPositiveButton(R.string.action_delete, (dialog, which) -> {
+          mViewModel.delete(entry);
+          NavHelper.postMessage(this, getString(R.string.entry_deleted));
+          NavHostFragment.findNavController(this).popBackStack();
+        }));
+  }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- True when the system bars sit on a light surface and need dark icons. The night variant
+       (values-night/bools.xml) is false. Used by the API 23+/27+ theme overlays. -->
+  <bool name="light_system_bars">true</bool>
+</resources>

@@ -1,272 +1,344 @@
 package io.github.satyanshs.digitaldiary;
 
-import android.annotation.SuppressLint;
-import android.app.AlertDialog;
-import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;
+import androidx.appcompat.widget.PopupMenu;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.graphics.drawable.DrawableCompat;
+import androidx.core.view.MenuProvider;
+import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.NavDirections;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.navigation.fragment.NavHostFragment;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.google.android.material.snackbar.Snackbar;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Lists the day entries inside one month folder, oldest first, with a FAB to add an entry and
- * an options-menu action to delete the whole folder.
+ * Month screen: the entries of one month folder, oldest first. The toolbar title is the month
+ * ("March 2026") and its overflow has "Change month" ({@link MonthPickerSheet}) and
+ * "Delete month".
  *
- * <p>Reached from {@link MonthFragment} via nav_graph action {@code groupSelectedAction} with
- * the Safe Args argument {@code group} (the folder's {@link DiaryEntry} id). Navigates to
- * {@link DayViewFragment} through {@link Callbacks} (implemented by {@link MainActivity}) and to
- * {@link DayEditFragment} through the static {@link MainActivity#navController}.
+ * <p>Reached from {@link MonthFragment} or {@link MonthPickerSheet} via {@code openMonthAction}
+ * with the Safe Args argument {@code folderId}. Tapping an entry opens {@link DayViewFragment}
+ * ({@code viewEntryAction}); the "New entry" extended FAB and the empty state's "Write first
+ * entry" open {@link DayEditFragment} ({@code addEntryAction}).
  *
- * <p>Uses a fragment-scoped {@link AppViewModel}: {@code loadEntry(group)} loads the folder row
- * itself (for the "Month, Year" header) while {@code getEntriesInFolder(group)} supplies the
- * list.
+ * <p>Deleting an entry: swipe it left or right, or long-press it and pick Delete (Edit is there
+ * too). It is deleted at once and a Snackbar offers Undo, which inserts the same row again. The
+ * same actions are offered to TalkBack as custom accessibility actions.
+ *
+ * <p>Each card ({@code item_entry.xml}) shows the day number and weekday, the title (or
+ * "Untitled") and up to three lines of the body; an entry dated outside this month also shows its
+ * full date. Uses a fragment-scoped {@link AppViewModel}.
  */
 public class DayFragment extends Fragment {
-  private static final String TAG = "DayFragment";
-  private AppViewModel mAppViewModel;
-  /** The host Activity, set in {@link #onAttach} and cleared in {@link #onDetach}. */
-  private Callbacks mCallbacks = null;
-  /** Id of the month folder being shown (Safe Args {@code group}). */
-  private UUID group;
-  /** Header showing the folder's "Month, Year". */
-  private TextView tv;
-  /** The month-folder row itself (not a day entry); null until its LiveData emits. */
-  private DiaryEntry mEntry;
-  /** Adapter of the entry list; created with the view in {@link #onCreateView}. */
+  private AppViewModel mViewModel;
+  /** Id of the month folder being shown (Safe Args {@code folderId}). */
+  private UUID mFolderId;
+  private LiveData<DiaryEntry> mFolderLiveData;
+  /** The month folder row; null until loaded (and after it is deleted). */
+  @Nullable
+  private DiaryEntry mFolder;
   private EntryListAdapter mAdapter;
+  private TextView mEmptyTitle;
 
-  /**
-   * Reads the required {@code group} argument and selects the folder row in the ViewModel.
-   * Throws if the fragment is created without arguments (see DayEditFragmentTest).
-   */
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    setHasOptionsMenu(true);
-    mAppViewModel = new ViewModelProvider(this).get(AppViewModel.class);
-    group = DayFragmentArgs.fromBundle(getArguments()).getGroup();
-    mAppViewModel.loadEntry(group);
+    mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
+    mFolderId = DayFragmentArgs.fromBundle(requireArguments()).getFolderId();
+    mFolderLiveData = mViewModel.getEntry(mFolderId);
   }
 
-  /** Inflates the list and wires the "add entry" FAB. Data is observed in {@link #onViewCreated}. */
   @Nullable
   @Override
-  public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-    View view = inflater.inflate(R.layout.fragment_day, container, false);
-
-    tv = view.findViewById(R.id.txt_grp);
-
-    FloatingActionButton fab = view.findViewById(R.id.btn_add_day);
-    fab.setOnClickListener(this::addNewEntry);
-
-    RecyclerView entriesList = view.findViewById(R.id.recyclerView);
-    entriesList.setLayoutManager(new LinearLayoutManager(getActivity()));
-    mAdapter = new EntryListAdapter(getActivity());
-    entriesList.setAdapter(mAdapter);
-    return view;
+  public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                           @Nullable Bundle savedInstanceState) {
+    return inflater.inflate(R.layout.fragment_day, container, false);
   }
 
-  /**
-   * Observes this folder's entries (fills the list) and the folder row itself (header shows its
-   * "Month, Year"). Both observers are tied to the view's lifecycle, so they are removed when
-   * the view is destroyed (e.g. when navigating to another screen).
-   */
+  /** Wires the list, swipe-to-delete, the FAB, the empty state and the toolbar menu. */
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    mAppViewModel.getEntriesInFolder(group).observe(getViewLifecycleOwner(), mAdapter::setEntries);
-    mAppViewModel.getEntryLiveData().observe(getViewLifecycleOwner(),
-            entry -> {
-              this.mEntry = entry;
-              if(entry != null) tv.setText(MainActivity.getMonthYear(mEntry.getMonth(), mEntry.getYear()));
-            });
-  }
+    RecyclerView list = view.findViewById(R.id.list_entries);
+    View emptyState = view.findViewById(R.id.empty_entries);
+    mEmptyTitle = view.findViewById(R.id.text_empty_entries_title);
+    ExtendedFloatingActionButton fab = view.findViewById(R.id.fab_new_entry);
 
-  /**
-   * FAB handler: opens {@link DayEditFragment} in "add" mode for this folder. The random
-   * {@code entryId} is a placeholder; DayEditFragment replaces it with the new entry's own id.
-   */
-  public void addNewEntry(View view) {
-    NavDirections action = DayFragmentDirections.addEntryAction(UUID.randomUUID(), false, group);
-    MainActivity.navController.navigate(action);
-  }
+    mAdapter = new EntryListAdapter();
+    list.setAdapter(mAdapter);
+    new ItemTouchHelper(new SwipeToDelete()).attachToRecyclerView(list);
+    MonthFragment.shrinkFabOnScroll(list, fab);
+    fab.setOnClickListener(v -> addEntry());
+    view.findViewById(R.id.button_write_first_entry).setOnClickListener(v -> addEntry());
 
-  /** Captures the host as {@link Callbacks}; throws ClassCastException if it is not one. */
-  @Override
-  public void onAttach(@NonNull Context context) {
-    super.onAttach(context);
-    mCallbacks = (Callbacks) context;
-  }
+    mFolderLiveData.observe(getViewLifecycleOwner(), folder -> {
+      if (folder == null) return; // not loaded yet, or just deleted (this screen is closing)
+      mFolder = folder;
+      String title = DateLabels.monthYear(folder.getMonth(), folder.getYear(), Locale.getDefault());
+      NavHelper.setTitle(this, title);
+      mEmptyTitle.setText(getString(R.string.empty_entries_title, title));
+      // "Outside this month" labels depend on the folder's month.
+      mAdapter.notifyItemRangeChanged(0, mAdapter.getItemCount());
+    });
+    mViewModel.getEntriesInFolder(mFolderId).observe(getViewLifecycleOwner(), entries -> {
+      List<DiaryEntry> sorted = new ArrayList<>(entries);
+      Collections.sort(sorted, new EntryDateComparator());
+      mAdapter.submitList(sorted);
+      emptyState.setVisibility(sorted.isEmpty() ? View.VISIBLE : View.GONE);
+    });
 
-  @Override
-  public void onDetach() {
-    super.onDetach();
-    mCallbacks = null;
-  }
-
-  @Override
-  public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
-    super.onCreateOptionsMenu(menu, inflater);
-    inflater.inflate(R.menu.fragment_entry_list, menu);
-  }
-
-  /**
-   * "Delete" menu item: confirms, then deletes this folder and every entry in it (async), and
-   * navigates back to the folder list. Ignored until the folder row has loaded ({@link #mEntry}
-   * is still null), because the confirmation message needs its month and year.
-   */
-  @Override
-  public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-    if (item.getItemId() == R.id.menu_delete_group) {
-      Log.d(TAG, "Group Delete button clicked");
-      if (mEntry == null) {
-        Log.d(TAG, "Folder not loaded yet; ignoring delete");
-        return true;
+    requireActivity().addMenuProvider(new MenuProvider() {
+      @Override
+      public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
+        menuInflater.inflate(R.menu.menu_day, menu);
       }
 
-      AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
-      alert.setTitle("Delete Folder");
-      alert.setMessage("Are you sure you want to delete " + MainActivity.getMonthYear(mEntry.getMonth(),mEntry.getYear()) + "?");
-      alert.setPositiveButton(android.R.string.yes, (dialog, which) -> {
-        mAppViewModel.deleteFolder(group);
-        Toast.makeText(getContext(), group + " deleted", Toast.LENGTH_SHORT).show();
-        requireActivity().onBackPressed();
-      });
-      alert.setNegativeButton(android.R.string.no, (dialog, which) -> dialog.dismiss());
-      alert.show();
-    }
-    return super.onOptionsItemSelected(item);
+      @Override
+      public boolean onMenuItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_change_month) {
+          DayFragmentDirections.EditMonthAction action = DayFragmentDirections.editMonthAction();
+          action.setFolderId(mFolderId);
+          NavHelper.navigate(DayFragment.this, action);
+          return true;
+        } else if (item.getItemId() == R.id.action_delete_month) {
+          confirmDeleteMonth();
+          return true;
+        }
+        return false;
+      }
+    }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+
+    // "Entry added" / "Entry updated" / "Entry deleted" from the editor or the entry view.
+    NavHelper.showMessages(this, view);
   }
 
-  /** Navigation callback implemented by the host Activity ({@link MainActivity}). */
-  interface Callbacks {
-    /** Open {@link DayViewFragment} for the day entry with this id. */
-    void onEntrySelected(UUID id);
+  /** Opens the editor for a new entry in this month. */
+  private void addEntry() {
+    NavHelper.navigate(this, DayFragmentDirections.addEntryAction(mFolderId));
+  }
+
+  /** Opens the editor for an existing entry. */
+  private void editEntry(@NonNull DiaryEntry entry) {
+    DayFragmentDirections.EditEntryAction action = DayFragmentDirections.editEntryAction(mFolderId);
+    action.setEntryId(entry.getId());
+    NavHelper.navigate(this, action);
+  }
+
+  /** Deletes {@code entry} at once and offers Undo (re-inserts the same row, same id). */
+  private void deleteWithUndo(@NonNull DiaryEntry entry) {
+    mViewModel.delete(entry);
+    View view = getView();
+    if (view == null) return;
+    NavHelper.snackbar(this, view, getString(R.string.entry_deleted), Snackbar.LENGTH_LONG)
+        .setAction(R.string.action_undo, v -> mViewModel.insert(entry))
+        .show();
   }
 
   /**
-   * One row of the entry list ({@code fragment_entry.xml}): day number + ordinal suffix,
-   * "Month, Year", a truncated description and body, and a delete button. Tapping the row opens
-   * the entry. Non-static inner class so it can use the fragment's ViewModel and callbacks.
+   * Toolbar "Delete month": asks (naming the number of entries), then deletes the folder and its
+   * entries and returns to the home screen, which shows "March 2026 deleted".
    */
+  private void confirmDeleteMonth() {
+    if (mFolder == null) return; // not loaded yet
+    String title = DateLabels.monthYear(mFolder.getMonth(), mFolder.getYear(), Locale.getDefault());
+    int count = mAdapter.getItemCount();
+    String message = count == 0
+        ? getString(R.string.delete_month_message_empty)
+        : getResources().getQuantityString(R.plurals.delete_month_message, count, count);
+    Dialogs.show(Dialogs.destructive(requireContext())
+        .setTitle(getString(R.string.delete_month_title, title))
+        .setMessage(message)
+        .setNegativeButton(R.string.action_cancel, null)
+        .setPositiveButton(R.string.action_delete, (dialog, which) -> {
+          mViewModel.deleteFolder(mFolderId);
+          NavHelper.postMessage(this, getString(R.string.month_deleted, title));
+          NavHostFragment.findNavController(this).popBackStack();
+        }));
+  }
+
+  /** Long-press menu of an entry: Edit / Delete. */
+  private void showEntryMenu(@NonNull View anchor, @NonNull DiaryEntry entry) {
+    PopupMenu popup = new PopupMenu(requireContext(), anchor, Gravity.END);
+    popup.inflate(R.menu.menu_entry_row);
+    popup.setOnMenuItemClickListener(item -> {
+      if (item.getItemId() == R.id.action_edit_entry) {
+        editEntry(entry);
+        return true;
+      } else if (item.getItemId() == R.id.action_delete_entry) {
+        deleteWithUndo(entry);
+        return true;
+      }
+      return false;
+    });
+    popup.show();
+  }
+
+  /** One entry card ({@code item_entry.xml}). */
   private class EntryViewHolder extends RecyclerView.ViewHolder {
-    /** Entry currently bound to this holder (shadows the outer fragment's folder {@code mEntry}). */
+    private final TextView mDay;
+    private final TextView mWeekday;
+    private final TextView mFullDate;
+    private final TextView mTitle;
+    private final TextView mPreview;
+    /** Entry currently bound to this holder; read by the listeners at click time. */
     private DiaryEntry mEntry;
-    private final TextView mTxtTitle;
-    private final TextView mSuper;
-    private final TextView mMonthYear;
-    private final TextView mDesc;
-    private final TextView mText;
-    private final LinearLayout mDel;
 
-    /** Listeners are set once here and read {@link #mEntry} at click time. */
-    public EntryViewHolder(@NonNull View itemView) {
+    EntryViewHolder(@NonNull View itemView) {
       super(itemView);
+      mDay = itemView.findViewById(R.id.text_entry_day);
+      mWeekday = itemView.findViewById(R.id.text_entry_weekday);
+      mFullDate = itemView.findViewById(R.id.text_entry_full_date);
+      mTitle = itemView.findViewById(R.id.text_entry_title);
+      mPreview = itemView.findViewById(R.id.text_entry_preview);
 
-      mTxtTitle = itemView.findViewById(R.id.diary_item_title);
-      mSuper = itemView.findViewById(R.id.diary_item_title2);
-      mMonthYear = itemView.findViewById(R.id.diary_item_title3);
-      mDesc = itemView.findViewById(R.id.diary_item_desc);
-      mText = itemView.findViewById(R.id.diary_item_text);
-      mDel = itemView.findViewById(R.id.diary_item_delete);
-
-      itemView.setOnClickListener(this::openEntry);
-      mDel.setOnClickListener(this:: deleteView);
-    }
-
-    /** Opens the read-only view of this entry via the host Activity. */
-    private void openEntry(View v) {
-      mCallbacks.onEntrySelected(mEntry.getId());
-    }
-
-    /** Confirms, then deletes this single entry (async). */
-    private void deleteView(View v) {
-      AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
-      alert.setTitle("Delete entry");
-      alert.setMessage("Are you sure you want to delete?");
-      alert.setPositiveButton(android.R.string.yes, (dialog, which) -> {
-        mAppViewModel.delete(mEntry);
-        Toast.makeText(getContext(), "Entry deleted", Toast.LENGTH_SHORT).show();
+      itemView.setOnClickListener(v -> NavHelper.navigate(DayFragment.this,
+          DayFragmentDirections.viewEntryAction(mEntry.getId())));
+      itemView.setOnLongClickListener(v -> {
+        showEntryMenu(v, mEntry);
+        return true;
       });
-      alert.setNegativeButton(android.R.string.no, (dialog, which) -> dialog.dismiss());
-      alert.show();
+      // TalkBack users cannot swipe a row; offer the same actions explicitly.
+      ViewCompat.addAccessibilityAction(itemView, getString(R.string.action_edit), (v, args) -> {
+        editEntry(mEntry);
+        return true;
+      });
+      ViewCompat.addAccessibilityAction(itemView, getString(R.string.action_delete), (v, args) -> {
+        deleteWithUndo(mEntry);
+        return true;
+      });
     }
 
-    /** Shows {@code entry}; description is truncated to 100 chars and body to 350 chars, with "...". */
-    @SuppressLint("SetTextI18n")
-    void bind(DiaryEntry entry) {
+    void bind(@NonNull DiaryEntry entry) {
       mEntry = entry;
-      this.mTxtTitle.setText(String.valueOf(mEntry.getDay()));
-      this.mSuper.setText(MainActivity.getOrdinalSuffix(mEntry.getDay()));
-      this.mMonthYear.setText(MainActivity.getMonthYear(mEntry.getMonth(),mEntry.getYear()));
-      String desc = mEntry.getDesc();
-      String text = mEntry.getText();
-      if(desc.length() > 100) this.mDesc.setText(mEntry.getDesc().substring(0,100)+"...");
-      else this.mDesc.setText(mEntry.getDesc());
-      if(text.length() > 350) this.mText.setText(mEntry.getText().substring(0,350)+"...");
-      else this.mText.setText(mEntry.getText());
+      Locale locale = Locale.getDefault();
+      mDay.setText(String.valueOf(entry.getDay()));
+      mWeekday.setText(DateLabels.shortWeekday(entry.getYear(), entry.getMonth(), entry.getDay(), locale));
+
+      boolean outsideMonth = mFolder != null
+          && (entry.getMonth() != mFolder.getMonth() || entry.getYear() != mFolder.getYear());
+      mFullDate.setVisibility(outsideMonth ? View.VISIBLE : View.GONE);
+      if (outsideMonth) {
+        mFullDate.setText(DateLabels.shortDate(entry.getYear(), entry.getMonth(), entry.getDay(), locale));
+      }
+
+      String title = entry.getDesc() == null ? "" : entry.getDesc().trim();
+      mTitle.setText(title.isEmpty() ? getString(R.string.entry_untitled) : title);
+      String body = entry.getText() == null ? "" : entry.getText().trim();
+      mPreview.setText(body);
+      mPreview.setVisibility(body.isEmpty() ? View.GONE : View.VISIBLE);
     }
   }
 
-  /** RecyclerView adapter over this folder's day entries; fed by the LiveData observer in {@link #onViewCreated}. */
-  private class EntryListAdapter extends RecyclerView.Adapter<EntryViewHolder> {
-    private final LayoutInflater mInflater;
-    private List<DiaryEntry> mEntries;
+  /** Entry list adapter; {@link DiffUtil} animates inserts, deletes (swipe/undo) and edits. */
+  private class EntryListAdapter extends ListAdapter<DiaryEntry, EntryViewHolder> {
+    EntryListAdapter() {
+      super(new DiffUtil.ItemCallback<DiaryEntry>() {
+        @Override
+        public boolean areItemsTheSame(@NonNull DiaryEntry a, @NonNull DiaryEntry b) {
+          return a.getId().equals(b.getId());
+        }
 
-    public EntryListAdapter(Context context) {
-      mInflater = LayoutInflater.from(context);
+        @Override
+        public boolean areContentsTheSame(@NonNull DiaryEntry a, @NonNull DiaryEntry b) {
+          return a.getDay() == b.getDay() && a.getMonth() == b.getMonth() && a.getYear() == b.getYear()
+              && a.getDesc().equals(b.getDesc()) && a.getText().equals(b.getText());
+        }
+      });
     }
 
     @NonNull
     @Override
     public EntryViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-      View itemView = mInflater.inflate(R.layout.fragment_entry, parent, false);
-      return new EntryViewHolder(itemView);
+      return new EntryViewHolder(LayoutInflater.from(parent.getContext())
+          .inflate(R.layout.item_entry, parent, false));
     }
 
     @Override
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
-      if (mEntries != null) {
-        DiaryEntry current = mEntries.get(position);
-        holder.bind(current);
-      }
+      holder.bind(getItem(position));
+    }
+  }
+
+  /**
+   * Swipe a card left or right to delete it. While swiping, the uncovered area is painted in the
+   * error-container colour with a delete icon on the side being uncovered.
+   */
+  private class SwipeToDelete extends ItemTouchHelper.SimpleCallback {
+    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF mRect = new RectF();
+    private Drawable mIcon;
+
+    SwipeToDelete() {
+      super(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT);
     }
 
     @Override
-    public int getItemCount() {
-      return (mEntries == null) ? 0 : mEntries.size();
+    public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder,
+                          @NonNull RecyclerView.ViewHolder target) {
+      return false;
     }
 
-    /**
-     * Replaces the data with {@code entries}, sorted in place oldest-first, and redraws the
-     * whole list (no DiffUtil, hence the lint suppression).
-     */
-    @SuppressLint("NotifyDataSetChanged")
-    public void setEntries(List<DiaryEntry> entries) {
-      mEntries = entries;
-      Collections.sort(mEntries,new EntryDateComparator());
-      notifyDataSetChanged();
+    @Override
+    public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+      int position = viewHolder.getBindingAdapterPosition();
+      if (position == RecyclerView.NO_POSITION) return;
+      deleteWithUndo(mAdapter.getCurrentList().get(position));
+    }
+
+    @Override
+    public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView,
+                            @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY,
+                            int actionState, boolean isCurrentlyActive) {
+      View item = viewHolder.itemView;
+      if (dX != 0f) {
+        if (mIcon == null) {
+          mIcon = DrawableCompat.wrap(AppCompatResources.getDrawable(item.getContext(), R.drawable.ic_delete)).mutate();
+          DrawableCompat.setTint(mIcon, MaterialColors.getColor(item, com.google.android.material.R.attr.colorOnErrorContainer));
+        }
+        mPaint.setColor(MaterialColors.getColor(item, com.google.android.material.R.attr.colorErrorContainer));
+        float radius = item instanceof MaterialCardView ? ((MaterialCardView) item).getRadius() : 0f;
+        mRect.set(item.getLeft(), item.getTop(), item.getRight(), item.getBottom());
+        c.drawRoundRect(mRect, radius, radius, mPaint);
+
+        int size = mIcon.getIntrinsicWidth();
+        int margin = item.getResources().getDimensionPixelSize(R.dimen.screen_padding) + size / 2;
+        int top = item.getTop() + (item.getHeight() - size) / 2;
+        int left = dX > 0 ? item.getLeft() + margin - size / 2 : item.getRight() - margin - size / 2;
+        mIcon.setBounds(left, top, left + size, top + size);
+        mIcon.draw(c);
+      }
+      super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
     }
   }
 }

@@ -22,8 +22,8 @@ import java.util.UUID;
  * executor and delivered on the main thread. The {@code void} write methods are blocking and
  * must NOT be called on the main thread; {@link DiaryRepository} runs them on its executor.
  *
- * <p>None of the queries has an {@code ORDER BY}; the UI sorts results with
- * {@link EntryDateComparator} (year, month, day ascending).
+ * <p>Only {@link #getFolderSummaries} has an {@code ORDER BY} (newest month first); the UI
+ * sorts the other results with {@link EntryDateComparator} (year, month, day ascending).
  */
 @Dao
 public interface DiaryEntryDAO {
@@ -74,6 +74,16 @@ public interface DiaryEntryDAO {
      */
     @Query("Delete from diary_table where `group`=(:folderId) or `id`=(:folderId)")
     void deleteFolder(UUID folderId);
+
+    /**
+     * Observes all month folders, newest first (year, then month, descending), each with the
+     * number of day entries in it. Used by the home list and Settings ("Delete all data" counts).
+     * Callers pass the sentinel {@link DiaryEntry#FOLDER_GROUP}.
+     */
+    @Query("SELECT f.*, (SELECT COUNT(*) FROM diary_table e WHERE e.`group` = f.id) AS entryCount"
+            + " FROM diary_table f WHERE f.`group` = (:folderGroup)"
+            + " ORDER BY f.year DESC, f.month DESC")
+    LiveData<List<FolderSummary>> getFolderSummaries(UUID folderGroup);
 
     /** Observes every row in the table (folders and day entries). */
     @Query("SELECT * from diary_table")

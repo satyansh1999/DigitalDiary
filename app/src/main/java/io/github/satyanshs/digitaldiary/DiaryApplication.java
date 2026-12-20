@@ -9,15 +9,21 @@ import android.app.Application;
  *   <li>initialises the {@link DiaryRepository} singleton before any Activity, Fragment or
  *       {@link AppViewModel} asks for it;</li>
  *   <li>starts {@link AppLock}'s foreground/background tracking, which re-locks the diary when
- *       the app returns from the background.</li>
+ *       the app returns from the background;</li>
+ *   <li>applies the light/dark theme chosen in Settings ({@link ThemePrefs}) before any
+ *       Activity is created.</li>
  * </ul>
  */
 public class DiaryApplication extends Application {
-  /** Runs once per process, before any Activity is created. Initialises the repository/DB and the app lock. */
+  /**
+   * Runs once per process, before any Activity is created. Initialises the repository/DB and
+   * the app lock, and applies the saved theme.
+   */
   @java.lang.Override
   public void onCreate() {
     super.onCreate();
     DiaryRepository.init(this);
     AppLock.init();
+    ThemePrefs.applySaved(this);
   }
 }

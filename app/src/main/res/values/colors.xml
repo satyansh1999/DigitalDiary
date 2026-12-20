@@ -1,23 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-
+<!--
+  Material 3 colour roles for the LIGHT theme. values-night/colors.xml defines the same names
+  with the dark values, so the single Theme.DigitalDiary (values/themes.xml) switches palettes
+  automatically with the night mode chosen in Settings (see ThemePrefs).
+  Brand: indigo primary (#3A3D5C), brick secondary (#9E2A2B), warm off-white surfaces.
+  Inverse roles (snackbars) are derived from the palette.
+  Code and layouts should use the theme attributes (?attr/colorPrimary ...), not these colours.
+-->
 <resources>
+  <color name="md_theme_primary">#3A3D5C</color>
+  <color name="md_theme_on_primary">#FFFFFF</color>
+  <color name="md_theme_primary_container">#DFE0FF</color>
+  <color name="md_theme_on_primary_container">#25283D</color>
+  <color name="md_theme_secondary">#9E2A2B</color>
+  <color name="md_theme_on_secondary">#FFFFFF</color>
+  <color name="md_theme_secondary_container">#FFDAD6</color>
+  <color name="md_theme_on_secondary_container">#410004</color>
+  <color name="md_theme_tertiary">#7A5732</color>
+  <color name="md_theme_on_tertiary">#FFFFFF</color>
+  <color name="md_theme_tertiary_container">#FFDDB8</color>
+  <color name="md_theme_on_tertiary_container">#2B1700</color>
+  <color name="md_theme_error">#BA1A1A</color>
+  <color name="md_theme_on_error">#FFFFFF</color>
+  <color name="md_theme_error_container">#FFDAD6</color>
+  <color name="md_theme_on_error_container">#410002</color>
+  <color name="md_theme_surface">#FFF8F5</color>
+  <color name="md_theme_on_surface">#201A18</color>
+  <color name="md_theme_surface_variant">#F3DED6</color>
+  <color name="md_theme_on_surface_variant">#52443D</color>
+  <color name="md_theme_outline">#85736C</color>
+  <color name="md_theme_outline_variant">#D8C2BA</color>
+  <color name="md_theme_surface_container_lowest">#FFFFFF</color>
+  <color name="md_theme_surface_container_low">#FFF1EC</color>
+  <color name="md_theme_surface_container">#FCEAE3</color>
+  <color name="md_theme_surface_container_high">#F6E4DD</color>
+  <color name="md_theme_surface_container_highest">#F1DFD8</color>
+  <color name="md_theme_inverse_surface">#362F2C</color>
+  <color name="md_theme_inverse_on_surface">#FBEEEA</color>
+  <color name="md_theme_inverse_primary">#BFC1EA</color>
+
+  <!-- Lock screen (LockScreenActivity / Theme.DigitalDiary.Stealth): always pure black. -->
   <color name="black">#FF000000</color>
-  <color name="fragment_primary">#EFD9CE</color>
-
-  <color name="fragment_day_background">#25283D</color>
-  <color name="fragment_month_background">#25283D</color>
-  <color name="fragment_entry_background">#EFD9CE</color>
-  <color name="fragment_entry_month_background">#EFD9CE</color>
-  <color name="fragment_day_edit_background">#EFD9CE</color>
-  <color name="fragment_day_edit_date">#25283D</color>
-  <color name="fragment_entry_text_background">#86FFFFFF</color>
-
-  <color name="fragment_text">#25283D</color>
-  <color name="fragment_day_text">#EFD9CE</color>
-  <color name="fragment_entry_text">#25283D</color>
-  <color name="fragment_entry_month_text">#25283D</color>
-
-  <color name="fragment_button">#9E2A2B</color>
-  <color name="fragment_floating_action">#9E2A2B</color>
-  <color name="fragment_entry_partition">#999999</color>
 </resources>

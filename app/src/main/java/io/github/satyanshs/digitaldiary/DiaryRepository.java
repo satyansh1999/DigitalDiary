@@ -145,6 +145,14 @@ public class DiaryRepository {
         return mDiaryEntryDao.getAllFolders(DiaryEntry.FOLDER_GROUP);
     }
 
+    /**
+     * @return LiveData of all month folders with their entry counts, newest first. See
+     *         {@link DiaryEntryDAO#getFolderSummaries}.
+     */
+    public LiveData<List<FolderSummary>> getFolderSummaries() {
+        return mDiaryEntryDao.getFolderSummaries(DiaryEntry.FOLDER_GROUP);
+    }
+
     /** Deletes month folder {@code folderId} and all of its day entries on the background executor. */
     public void deleteFolder(UUID folderId) {
         mExecutor.execute(() -> mDiaryEntryDao.deleteFolder(folderId));

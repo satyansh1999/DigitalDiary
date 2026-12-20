@@ -1,32 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  UI strings of the main app. In the UI a month folder is called a "month" and a day entry an
+  "entry" (the code still says "folder"). Security/backup strings live in strings_security.xml,
+  which is owned by the PIN and backup flows.
+-->
 <resources>
   <string name="app_name">Digital Diary</string>
-  <string name="add_entry">Add a new entry</string>
-  <string name="title_label">Title</string>
-  <string name="date">Date</string>
-  <string name="save_label">Save</string>
-  <string name="record_entry">Record Entry</string>
-  <string name="info">Information</string>
-  <string name="delete">Delete</string>
-  <string name="edit">Edit</string>
-    <string name="desc">Description</string>
-  <string name="edit_entry">Edit Entry</string>
-    <string name="superscript">super</string>
-  <string name="month_year">month, year</string>
-    <string name="january">January</string>
-  <string name="february">February</string>
-  <string name="march">March</string>
-  <string name="april">April</string>
-  <string name="may">May</string>
-  <string name="june">June</string>
-  <string name="july">July</string>
-  <string name="august">August</string>
-  <string name="september">September</string>
-  <string name="october">October</string>
-  <string name="november">November</string>
-  <string name="december">December</string>
-    <string name="text">Text</string>
-    <string name="year">Year</string>
-    <string name="export_data">Export Data</string>
-  <string name="import_data">Import Data</string>
-  <string name="delete_data">Delete Data</string>
+
+  <!-- Common actions -->
+  <string name="action_settings">Settings</string>
+  <string name="action_more_options">More options</string>
+  <string name="action_edit">Edit</string>
+  <string name="action_delete">Delete</string>
+  <string name="action_cancel">Cancel</string>
+  <string name="action_save">Save</string>
+  <string name="action_create">Create</string>
+  <string name="action_open">Open</string>
+  <string name="action_undo">Undo</string>
+  <string name="action_discard">Discard</string>
+  <string name="action_keep_editing">Keep editing</string>
+
+  <!-- Months (home screen) -->
+  <string name="action_new_month">New month</string>
+  <string name="action_change_month">Change month</string>
+  <string name="action_delete_month">Delete month</string>
+  <string name="empty_months_title">No months yet</string>
+  <string name="empty_months_hint">Tap New month to start your diary.</string>
+  <string name="entry_count_none">No entries</string>
+  <plurals name="entry_count">
+    <item quantity="one">%d entry</item>
+    <item quantity="other">%d entries</item>
+  </plurals>
+  <plurals name="month_count">
+    <item quantity="one">%d month</item>
+    <item quantity="other">%d months</item>
+  </plurals>
+  <!-- %1$s = month and year, e.g. "March 2026" -->
+  <string name="delete_month_title">Delete %1$s?</string>
+  <string name="delete_month_message_empty">This month has no entries.</string>
+  <plurals name="delete_month_message">
+    <item quantity="one">The entry in it will be deleted too. This can\'t be undone.</item>
+    <item quantity="other">All %d entries in it will be deleted too. This can\'t be undone.</item>
+  </plurals>
+  <!-- %1$s = month and year -->
+  <string name="month_deleted">%1$s deleted</string>
+
+  <!-- Month sheet (create / change a month) -->
+  <string name="sheet_new_month_title">New month</string>
+  <string name="sheet_change_month_title">Change month</string>
+  <string name="sheet_change_month_helper">Entries keep their own dates.</string>
+  <string name="year_label">Year</string>
+  <string name="year_previous">Previous year</string>
+  <string name="year_next">Next year</string>
+  <string name="year_invalid">Enter a year between 1 and 9999</string>
+  <!-- %1$s = month and year -->
+  <string name="month_exists">%1$s already exists</string>
+
+  <!-- Month screen (entries of one month) -->
+  <string name="action_new_entry">New entry</string>
+  <!-- %1$s = month and year -->
+  <string name="empty_entries_title">No entries in %1$s</string>
+  <string name="empty_entries_hint">Capture what happened, how you felt, or anything worth remembering.</string>
+  <string name="empty_entries_action">Write first entry</string>
+  <string name="entry_untitled">Untitled</string>
+  <string name="entry_deleted">Entry deleted</string>
+
+  <!-- Entry view -->
+  <string name="delete_entry_title">Delete this entry?</string>
+  <string name="delete_entry_message">This can\'t be undone.</string>
+
+  <!-- Entry editor -->
+  <string name="title_new_entry">New entry</string>
+  <string name="title_edit_entry">Edit entry</string>
+  <string name="hint_title">Title</string>
+  <string name="hint_body">Write about your day…</string>
+  <string name="entry_date_picker_title">Entry date</string>
+  <!-- Content description of the date button; %1$s = the date shown on it -->
+  <string name="entry_date_description">Entry date: %1$s. Change date</string>
+  <string name="entry_added">Entry added</string>
+  <string name="entry_updated">Entry updated</string>
+  <string name="discard_title">Discard changes?</string>
+  <string name="discard_message">Your changes to this entry will be lost.</string>
+
+  <!-- Settings -->
+  <string name="title_settings">Settings</string>
+  <string name="pref_category_security">Security</string>
+  <string name="pref_change_pin">Change PIN</string>
+  <string name="pref_change_pin_summary">Change the PIN that unlocks your diary</string>
+  <string name="pref_security_question">Change security question</string>
+  <string name="pref_security_question_summary">Used to reset a forgotten PIN</string>
+  <string name="pref_category_backup">Backup</string>
+  <string name="pref_export">Export backup</string>
+  <string name="pref_export_summary">Save an encrypted copy of your diary to a file</string>
+  <string name="pref_import">Import backup</string>
+  <string name="pref_import_summary">Add months and entries from a backup file. Nothing you already have is changed</string>
+  <string name="pref_category_appearance">Appearance</string>
+  <string name="pref_theme">Theme</string>
+  <string name="pref_category_data">Data</string>
+  <string name="pref_delete_all">Delete all data</string>
+  <string name="pref_delete_all_summary">Permanently delete every month and entry</string>
+  <string name="pref_category_about">About</string>
+  <!-- %1$s = version name, e.g. "3.0" -->
+  <string name="pref_version">Version %1$s</string>
+  <string name="delete_all_pin_reason">Enter your PIN to delete all data</string>
+  <string name="delete_all_title">Delete all data?</string>
+  <!-- %1$s = e.g. "3 months", %2$s = e.g. "12 entries" -->
+  <string name="delete_all_message">This permanently deletes %1$s and %2$s from this device. This can\'t be undone.\n\nExport a backup first if you might need them again.</string>
+  <string name="delete_all_empty">Your diary is already empty</string>
+  <string name="action_export_first">Export first</string>
+  <string name="all_data_deleted">All data deleted</string>
+
+  <!-- Theme setting: labels and the values stored in SharedPreferences (see ThemePrefs). -->
+  <string name="theme_system">System default</string>
+  <string name="theme_light">Light</string>
+  <string name="theme_dark">Dark</string>
+  <string-array name="theme_entries">
+    <item>@string/theme_system</item>
+    <item>@string/theme_light</item>
+    <item>@string/theme_dark</item>
+  </string-array>
+  <string-array name="theme_values" translatable="false">
+    <item>system</item>
+    <item>light</item>
+    <item>dark</item>
+  </string-array>
+
+  <!-- Preference keys (not shown to the user). pref_key_theme must match ThemePrefs.KEY_THEME. -->
+  <string name="pref_key_theme" translatable="false">theme</string>
+  <string name="pref_key_change_pin" translatable="false">change_pin</string>
+  <string name="pref_key_security_question" translatable="false">security_question</string>
+  <string name="pref_key_export" translatable="false">export_backup</string>
+  <string name="pref_key_import" translatable="false">import_backup</string>
+  <string name="pref_key_delete_all" translatable="false">delete_all</string>
+  <string name="pref_key_version" translatable="false">version</string>
 </resources>
