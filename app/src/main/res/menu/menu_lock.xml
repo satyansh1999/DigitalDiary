@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Lock now" on the home screen's toolbar. Added by MainActivity (not MonthFragment, whose
+     own items are in menu_month.xml); visible on the home destination only. A high
+     orderInCategory puts it after the home screen's own icons, so it is the first to move into
+     the overflow menu when the toolbar is full. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+  <item
+      android:id="@+id/action_lock_now"
+      android:icon="@drawable/ic_lock"
+      android:orderInCategory="900"
+      android:title="@string/action_lock_now"
+      app:showAsAction="ifRoom" />
+</menu>

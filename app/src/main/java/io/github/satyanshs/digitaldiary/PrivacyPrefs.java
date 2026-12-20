@@ -21,7 +21,10 @@ import androidx.preference.PreferenceManager;
  *       {@code 0} = reminder off). Stored as a String so a ListPreference can edit it; the getter
  *       also accepts an int.</li>
  *   <li>{@link #KEY_LAUNCHER_ALIAS} (String, default {@link #ALIAS_DEFAULT}): which launcher icon
- *       and name (activity-alias) is enabled.</li>
+ *       and name (activity-alias) is enabled; mirrors the component state that
+ *       {@link LauncherAliases} sets.</li>
+ *   <li>{@link #KEY_REMINDER_SHOWN_AT}, {@link #KEY_REMINDER_ANCHOR_AT} (long epoch millis):
+ *       bookkeeping for the in-app backup reminder ({@link #shouldShowBackupReminder(long)}).</li>
  * </ul>
  *
  * <p>The logic is plain Java over a tiny {@link Store} (JVM tests in {@code PrivacyPrefsTest});
@@ -34,9 +37,18 @@ public final class PrivacyPrefs {
   public static final String KEY_LAST_BACKUP_AT = "last_backup_at";
   public static final String KEY_BACKUP_REMINDER_DAYS = "backup_reminder_days";
   public static final String KEY_LAUNCHER_ALIAS = "launcher_alias";
+  /** Long epoch millis: when the in-app backup reminder was last shown (0 = never). */
+  static final String KEY_REMINDER_SHOWN_AT = "backup_reminder_shown_at";
+  /**
+   * Long epoch millis: when the reminder was first evaluated. Stands in for the last backup
+   * until there is one, so a new diary is not reminded on its first day.
+   */
+  static final String KEY_REMINDER_ANCHOR_AT = "backup_reminder_anchor_at";
 
   /** Default of {@link #KEY_BACKUP_REMINDER_DAYS}. */
   public static final int DEFAULT_REMINDER_DAYS = 30;
+  /** Choices offered in Settings for {@link #KEY_BACKUP_REMINDER_DAYS} (0 = off). */
+  static final int[] REMINDER_DAY_CHOICES = {0, 7, 14, 30, 90};
   /** Default of {@link #KEY_LAUNCHER_ALIAS}: the normal DigitalDiary icon and name. */
   public static final String ALIAS_DEFAULT = "default";
 
@@ -148,6 +160,44 @@ public final class PrivacyPrefs {
   /** {@link #isBackupDue(long, int, long)} with the stored values. */
   public boolean isBackupDue(long nowMillis) {
     return isBackupDue(getLastBackupAt(), getBackupReminderDays(), nowMillis);
+  }
+
+  /**
+   * Pure rule for the in-app reminder Snackbar ({@link MainActivity}): the reminder is on, a
+   * backup is due ({@link #isBackupDue(long, int, long)}, measured from the last backup or, if
+   * there never was one, from {@code anchorAt}), and it was not shown in the last 24 hours.
+   *
+   * @param anchorAt when the reminder was first evaluated; 0 = unknown (never due without a backup)
+   */
+  public static boolean shouldShowBackupReminder(long lastBackupAt, long anchorAt,
+                                                 long lastShownAt, int reminderDays, long nowMillis) {
+    if (reminderDays <= 0) return false;
+    long since = lastBackupAt > 0 ? lastBackupAt : anchorAt;
+    if (since <= 0 || !isBackupDue(since, reminderDays, nowMillis)) return false;
+    if (lastShownAt > 0 && nowMillis >= lastShownAt && nowMillis - lastShownAt < DAY_MILLIS) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * {@link #shouldShowBackupReminder(long, long, long, int, long)} with the stored values. The
+   * first call records {@code nowMillis} as the anchor, so a diary that has never been backed up
+   * is reminded {@code reminderDays} after this app version first checked, not straight away.
+   */
+  public boolean shouldShowBackupReminder(long nowMillis) {
+    long anchor = asLong(mStore.get(KEY_REMINDER_ANCHOR_AT), 0);
+    if (anchor <= 0) {
+      anchor = nowMillis;
+      mStore.put(KEY_REMINDER_ANCHOR_AT, nowMillis);
+    }
+    return shouldShowBackupReminder(getLastBackupAt(), anchor,
+        asLong(mStore.get(KEY_REMINDER_SHOWN_AT), 0), getBackupReminderDays(), nowMillis);
+  }
+
+  /** Records that the reminder was shown, so it waits at least a day before the next one. */
+  public void markBackupReminderShown(long nowMillis) {
+    mStore.put(KEY_REMINDER_SHOWN_AT, nowMillis);
   }
 
   // --- Launcher alias ----------------------------------------------------------------------------

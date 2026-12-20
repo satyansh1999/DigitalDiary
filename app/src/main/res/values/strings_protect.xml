@@ -1,4 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by WP-D (Protect and settings: lock screen, backup reminder, launcher icon, privacy settings). Only that package edits this file. -->
 <resources>
+  <!-- Lock now (home toolbar and Settings > Security) -->
+  <string name="action_lock_now">Lock now</string>
+  <string name="pref_lock_now_summary">Lock the diary straight away</string>
+
+  <!-- Settings > Security > Private keyboard (PrivacyPrefs.KEY_KEYBOARD_LEARNING_OFF) -->
+  <string name="pref_private_keyboard">Private keyboard</string>
+  <string name="pref_private_keyboard_summary">Ask the keyboard not to learn from what you write. Some keyboards may ignore this request</string>
+
+  <!-- Settings > Privacy > App icon (LauncherAliases) -->
+  <string name="pref_category_privacy">Privacy</string>
+  <string name="pref_app_icon">App icon</string>
+  <string name="pref_app_icon_summary">Shown in your app list as: %1$s</string>
+  <string name="app_icon_option_default">Digital Diary (default)</string>
+  <string name="launcher_label_notes">Notes</string>
+  <string name="launcher_label_calculator">Calculator</string>
+  <string name="launcher_label_weather">Weather</string>
+  <string name="app_icon_confirm_title">Change app icon?</string>
+  <string name="app_icon_confirm_message">The app may close, then appear as “%1$s” in your app list. Your launcher may take a moment to update, and home-screen shortcuts to the app may disappear; you can add it again from the app list.</string>
+  <string name="app_icon_confirm_action">Change</string>
+  <string name="app_icon_changed">App icon changed to “%1$s”</string>
+  <string name="app_icon_failed">Couldn’t change the app icon</string>
+
+  <!-- Settings > Backup: last backup (in the Export summary) and the in-app reminder -->
+  <string name="backup_last_never">Last backup: never</string>
+  <string name="backup_last_today">Last backup: today</string>
+  <string name="backup_last_yesterday">Last backup: yesterday</string>
+  <plurals name="backup_last_days">
+    <item quantity="one">Last backup: %d day ago</item>
+    <item quantity="other">Last backup: %d days ago</item>
+  </plurals>
+  <string name="pref_backup_reminder">Backup reminder</string>
+  <string name="pref_backup_reminder_summary_off">Off</string>
+  <string name="pref_backup_reminder_summary">A note inside the app when your last backup is older than %1$s</string>
+  <string name="backup_reminder_off">Off</string>
+  <plurals name="backup_reminder_every_days">
+    <item quantity="one">Every %d day</item>
+    <item quantity="other">Every %d days</item>
+  </plurals>
+  <plurals name="backup_reminder_days_span">
+    <item quantity="one">%d day</item>
+    <item quantity="other">%d days</item>
+  </plurals>
+  <string name="backup_reminder_never">Your diary hasn’t been backed up yet</string>
+  <plurals name="backup_reminder_days">
+    <item quantity="one">Your last backup was %d day ago</item>
+    <item quantity="other">Your last backup was %d days ago</item>
+  </plurals>
+  <string name="backup_reminder_action">Export</string>
+
+  <!-- Preference keys (not shown). Must match PrivacyPrefs. -->
+  <string name="pref_key_lock_now" translatable="false">lock_now</string>
+  <string name="pref_key_keyboard_learning_off" translatable="false">keyboard_learning_off</string>
+  <string name="pref_key_launcher_alias" translatable="false">launcher_alias</string>
+  <string name="pref_key_backup_reminder_days" translatable="false">backup_reminder_days</string>
 </resources>

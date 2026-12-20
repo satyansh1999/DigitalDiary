@@ -3,6 +3,7 @@ package io.github.satyanshs.digitaldiary;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 
 import androidx.activity.OnBackPressedCallback;
@@ -36,9 +37,14 @@ import java.util.Arrays;
  * (input is ignored while a check is running). A wrong PIN shows "Incorrect PIN"; from the second
  * wrong PIN in a row it also hints at the forgot-PIN gesture. When a lockout starts (or the user
  * tries during one), the screen shows "Too many attempts. Try again in N" with the same hint and
- * closes the task with {@code finishAffinity()} (which also closes a {@link MainActivity}
- * underneath in relock mode). The lockout is persisted, so relaunching does not help. Tapping the
- * strip with no digits typed does nothing.
+ * leaves: in launch mode it closes the task ({@code finishAffinity()}); in relock mode it only
+ * sends the task to the background ({@code moveTaskToBack}), so the {@link MainActivity}
+ * underneath, and an entry being written in it, survive (v5.0, bug B1). Either way this screen
+ * stays in charge: the lockout is persisted, so relaunching or returning does not help. Tapping
+ * the strip with no digits typed does nothing.
+ *
+ * <p>The launcher starts this Activity through one of the {@code <activity-alias>} entries of
+ * {@link LauncherAliases} (disguised icon and name); the task's Recents label follows the alias.
  *
  * <p>Forgot PIN: holding the middle strip for {@link PinPadView#HOLD_TO_RECOVER_MS} with no
  * digits typed opens a dark {@link SecurityQuestionSheet} in RECOVER mode. When it has set a new
@@ -117,6 +123,7 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     setContentView(R.layout.activity_lock_screen);
+    LauncherAliases.applyTaskDescription(this);
     getWindow().setStatusBarColor(Color.BLACK);
     getWindow().setNavigationBarColor(Color.BLACK);
 
@@ -135,6 +142,11 @@ public class LockScreenActivity extends AppCompatActivity {
 
     PinPadView pad = findViewById(R.id.lock_pad);
     pad.setMode(PinPadView.MODE_STEALTH);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      // After a key event (hardware keyboard, D-pad, adb) the focused pad would get the system's
+      // grey focus highlight, which is visible on the black screen.
+      pad.setDefaultFocusHighlightEnabled(false);
+    }
     pad.setListener(new PinPadView.Listener() {
       @Override
       public void onDigit(char digit) {
@@ -202,13 +214,22 @@ public class LockScreenActivity extends AppCompatActivity {
   }
 
   /**
-   * Shows the wait plus the forgot-PIN hint and closes the task (the app stays locked; the wait
-   * is persisted). The recovery gesture still works during the wait, so the hint is always shown.
+   * Shows the wait plus the forgot-PIN hint and leaves (the app stays locked; the wait is
+   * persisted). The recovery gesture still works during the wait, so the hint is always shown.
+   *
+   * <p>Relock mode only moves the task to the background: finishing it would destroy
+   * {@link MainActivity} and any unsaved text in the editor underneath. This screen stays on top
+   * of the task, so returning to the app shows it again. Launch mode has nothing underneath and
+   * closes the task as before.
    */
   private void lockOut(long waitMs) {
     SecurityText.longToast(this, getString(R.string.security_too_many_attempts_hint,
         SecurityText.duration(getResources(), waitMs)));
-    finishAffinity();
+    if (mRelock) {
+      moveTaskToBack(true);
+    } else {
+      finishAffinity();
+    }
   }
 
   private void onUnlocked() {
