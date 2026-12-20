@@ -4,49 +4,60 @@ plugins {
 }
 
 android {
-  compileSdk 30
+  namespace = 'androidsamples.java.DigitalDiary'
+  compileSdk = 35
 
   defaultConfig {
-    applicationId "androidsamples.java.DigitalDiary"
-    minSdk 21
-    targetSdk 30
-    versionCode 1
-    versionName "1.0"
+    applicationId = "androidsamples.java.DigitalDiary"
+    minSdk = 21
+    // Kept at 34 (not 35) to avoid the forced edge-to-edge layout behaviour of API 35.
+    targetSdk = 34
+    versionCode = 2
+    versionName = "2.0"
 
-    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
   buildTypes {
     release {
-      minifyEnabled false
+      minifyEnabled = false
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
   }
   compileOptions {
-    sourceCompatibility JavaVersion.VERSION_1_8
-    targetCompatibility JavaVersion.VERSION_1_8
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
   buildFeatures {
-    viewBinding true
+    viewBinding = true
   }
 }
 
 dependencies {
+  // NOTE: several AndroidX libraries raised their minSdk to 23 in newer releases
+  // (e.g. appcompat 1.8, room 2.8, fragment 1.9, navigation 2.10). The versions below are
+  // the newest that still support minSdk = 21; raise minSdk before upgrading past them.
+  implementation 'androidx.appcompat:appcompat:1.7.1'
+  implementation 'com.google.android.material:material:1.13.0'
+  implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
+  implementation 'androidx.recyclerview:recyclerview:1.4.0'
+  implementation 'androidx.preference:preference:1.2.1'
+  // ProcessLifecycleOwner, used by AppLock to re-lock when the app goes to the background.
+  // 2.9.0 matches the lifecycle version the libraries above already resolve to; lifecycle 2.10+
+  // needs minSdk 23.
+  implementation 'androidx.lifecycle:lifecycle-process:2.9.0'
 
-  implementation 'androidx.appcompat:appcompat:1.3.1'
-  implementation 'com.google.android.material:material:1.4.0'
-  implementation 'androidx.constraintlayout:constraintlayout:2.1.1'
-  implementation 'androidx.legacy:legacy-support-v4:1.0.0'
-  implementation 'androidx.recyclerview:recyclerview:1.2.1'
-  implementation 'androidx.preference:preference:1.1.1'
-  implementation 'androidx.room:room-runtime:2.3.0'
-  annotationProcessor 'androidx.room:room-compiler:2.3.0'
-  debugImplementation 'androidx.fragment:fragment-testing:1.3.6'
+  def room_version = "2.7.2"
+  implementation "androidx.room:room-runtime:$room_version"
+  annotationProcessor "androidx.room:room-compiler:$room_version"
+
+  debugImplementation 'androidx.fragment:fragment-testing:1.8.9'
   testImplementation 'junit:junit:4.13.2'
-  androidTestImplementation 'androidx.test.ext:junit:1.1.3'
-  androidTestImplementation 'androidx.test.espresso:espresso-core:3.3.0' // upgrading to 3.4.0 fails fragment espresso tests
+  androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+  androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
 
-  def nav_version = "2.4.0-alpha02"
+  // Keep in sync with the safeargs plugin version in the root build.gradle.
+  def nav_version = "2.9.8"
 
   // Java language implementation
   implementation "androidx.navigation:navigation-fragment:$nav_version"
@@ -56,8 +67,13 @@ dependencies {
   androidTestImplementation "androidx.navigation:navigation-testing:$nav_version"
 
   // needed for instantTaskExecutorRule
-  androidTestImplementation "androidx.arch.core:core-testing:2.1.0"
+  androidTestImplementation "androidx.arch.core:core-testing:2.2.0"
 
-  // needed for opening csv files
-  implementation 'com.opencsv:opencsv:4.6'
+  // Reads/writes the diary.csv backup (see DiaryBackup).
+  // commons-logging (pulled in via commons-beanutils) clashes with classes Android already
+  // provides and fails lint (DuplicatePlatformClasses). DiaryBackup only uses CSVReader,
+  // CSVWriter and RFC4180Parser, none of which need it.
+  implementation('com.opencsv:opencsv:4.6') {
+    exclude group: 'commons-logging', module: 'commons-logging'
+  }
 }

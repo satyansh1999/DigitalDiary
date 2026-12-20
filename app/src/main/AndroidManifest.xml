@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="androidsamples.java.DigitalDiary">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The package/applicationId is set by "namespace"/"applicationId" in app/build.gradle. -->
 
+    <!-- Storage permissions are only used by CSV export/import in MonthFragment
+         (file: <external storage root>/DigitalDiary/diary.csv).
+         - Android 10 and below: READ/WRITE_EXTERNAL_STORAGE runtime permissions.
+         - Android 11+: MANAGE_EXTERNAL_STORAGE ("All files access"), granted by the user in
+           system Settings. NOTE: Google Play restricts this permission; publishing would
+           likely require switching to the Storage Access Framework.
+         NOTE: READ_EXTERNAL_STORAGE has no maxSdkVersion and has no effect on Android 13+. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
 
+  <!-- DiaryApplication initialises the DiaryRepository / Room database at process start.
+       NOTE: allowBackup="true" lets the (unencrypted) diary DB be included in device/cloud
+       backups; backup_descriptor.xml currently excludes nothing. -->
   <application
       android:name=".DiaryApplication"
       android:allowBackup="true"
@@ -17,6 +27,8 @@
       android:theme="@style/Theme.DigitalDiary"
       android:fullBackupContent="@xml/backup_descriptor">
 
+      <!-- Launcher: PIN screen, which starts MainActivity on success. MainActivity also
+           starts it again ("relock" mode) when the app returns from the background; see AppLock. -->
       <activity
           android:name=".LockScreenActivity"
           android:exported="true"
@@ -28,13 +40,12 @@
         </intent-filter>
       </activity>
 
+      <!-- Hosts the NavHostFragment / nav_graph.xml. Not exported and no intent filter: it is
+           only started by LockScreenActivity, so other apps and `adb shell am start` cannot
+           open it and skip the PIN. -->
       <activity
           android:name=".MainActivity"
-          android:exported="true">
-        <intent-filter>
-          <action android:name="android.intent.action.VIEW" />
-        </intent-filter>
-      </activity>
+          android:exported="false" />
 
   </application>
 
