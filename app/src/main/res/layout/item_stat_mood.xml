@@ -24,7 +24,9 @@
       android:layout_weight="1"
       android:importantForAccessibility="no"
       android:max="100"
+      app:indicatorTrackGapSize="0dp"
       app:trackCornerRadius="4dp"
+      app:trackStopIndicatorSize="0dp"
       app:trackThickness="8dp"
       tools:progress="40" />
 
