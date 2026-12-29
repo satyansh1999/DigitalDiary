@@ -98,7 +98,7 @@ DigitalDiary/
         │                               values-v23, values-v27, values-v31), strings per area
         │                               (strings_home, strings_search, strings_stats, ...),
         │                               settings.xml, auto_backup.xml, launcher icons for the disguises
-        ├── test/                       JVM unit tests (428 tests in 42 classes, plus FakeClock and InMemoryKeyValueStore)
+        ├── test/                       JVM unit tests (429 tests in 42 classes, plus FakeClock and InMemoryKeyValueStore)
         └── androidTest/                Instrumented tests (52 tests in 11 classes: DAO, repository, migration,
                                         screens, dialogs, launcher aliases, crypto)
 ```
@@ -717,7 +717,7 @@ The privacy side is in [SECURITY.md section 10](SECURITY.md#10-daily-writing-rem
 - **Time picker.** A `MaterialTimePicker` (12- or 24-hour from `DateFormat.is24HourFormat`), tag `reminderTimePicker`. It keeps no listener across rotation, so `onViewCreated` re-attaches the OK listener and the `FLAG_SECURE` observer to a restored picker.
 - **Alarm.** `WritingReminder.schedule` computes `nextTriggerAt(now, minuteOfDay, zone)`: today's wall-clock time if still ahead, else tomorrow's, the time re-set after adding a day so a DST change keeps the wall-clock time (a time skipped by clocks going forward falls just after the jump). It uses `setExactAndAllowWhileIdle` when `canScheduleExactAlarms()` (always true before Android 12), else `setAndAllowWhileIdle`, whose window for an alarm a day away can be an hour. One `PendingIntent` (request code 1, `FLAG_IMMUTABLE`), so scheduling replaces the previous alarm.
 - **Firing.** `WritingReminderReceiver` checks the switch, re-arms the next day first, then counts today's entries on the repository executor (`goAsync`) and calls `WritingReminder.show` when there are none (or on a query error). `show` checks `canNotify` (permission, app notifications, channel not blocked), creates the `writing_reminder` channel (default importance) and posts notification 1001: fixed title and text, `ic_notification_write`, `CATEGORY_REMINDER`, `VISIBILITY_PUBLIC`, auto-cancel.
-- **Opening today's entry.** The content intent (request code 2, `FLAG_IMMUTABLE`) starts `LockScreenActivity` itself with `EXTRA_WRITE_TODAY`, not a launcher alias, because the alias may have been switched off meanwhile. The lock screen calls `AppLock.requestWrite(Days.today())` (not for a launch from Recents). If the diary is open and unlocked it goes straight on; otherwise after the PIN. `MainActivity.openRequestedEntry` then closes an open editor (its text stays as a draft), calls `findWriteTarget` and opens the editor on top of the current screen.
+- **Opening today's entry.** The content intent (request code 2, `FLAG_IMMUTABLE`) starts `LockScreenActivity` itself with `EXTRA_WRITE_TODAY`, not a launcher alias, because the alias may have been switched off meanwhile. It has an action of its own: with the launcher's action and category Android would only bring a running app to the front and drop the extra. The lock screen calls `AppLock.requestWrite(Days.today())` (not for a launch from Recents). If the diary is open and unlocked it goes straight on; otherwise after the PIN. `MainActivity.openRequestedEntry` then closes an open editor (its text stays as a draft), calls `findWriteTarget` and opens the editor on top of the current screen.
 - **Re-arming.** Alarms are lost on reboot and force stop, and an exact alarm is cancelled when the exact-alarm permission is revoked. `WritingReminderRescheduler` re-arms on `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED` and `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`; `DiaryApplication` re-arms on every process start.
 
 ## Dictation
@@ -789,7 +789,7 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.0: **428 JVM tests in 42 classes** and **52 instrumented tests in 11 classes**.
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.0: **429 JVM tests in 42 classes** and **52 instrumented tests in 11 classes**.
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
@@ -808,7 +808,7 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `EntryDateComparatorTest` | JVM | 9 | Ordering by year, month, day, then `created_at`, then id; `PREVIEWS` with `rowId` for pre-v5 rows. |
 | `EntryPagesTest` | JVM | 6 | Order of the pages, entries found, changed dates, a deleted entry replaced by its neighbour, packing ids for the saved state. |
 | `EntrySearchTest` | JVM | 8 | Latest entries, accents, tag modes, moods, dates, weekday and whole word, `encode`/`decode`, `Days` numbers. |
-| `ExportTextTest` | JVM | 8 | Layout of the text file, which entries and in which order, dates, progress, file names. |
+| `ExportTextTest` | JVM | 9 | Layout of the text file, which entries and in which order, dates, progress, file names. |
 | `HashtagParserTest` | JVM | 10 | Tags in order, allowed characters, punctuation, `#` inside a word, numbers alone, case-insensitive duplicates, other scripts, line starts, over-long tags. |
 | `HomeRowTest` | JVM | 5 | Years open and closed, equality of rows. |
 | `HomeSummaryTest` | JVM | 3 | Days this month, impossible dates, empty diary. |

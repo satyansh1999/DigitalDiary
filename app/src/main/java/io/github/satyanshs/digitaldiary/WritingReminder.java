@@ -60,6 +60,8 @@ public final class WritingReminder {
   static final String CHANNEL_ID = "writing_reminder";
   static final int NOTIFICATION_ID = 1001;
   static final String ACTION_REMIND = "io.github.satyanshs.digitaldiary.action.WRITING_REMINDER";
+  private static final String ACTION_WRITE_TODAY =
+      "io.github.satyanshs.digitaldiary.action.WRITE_TODAY";
   private static final int REQUEST_ALARM = 1;
   private static final int REQUEST_OPEN = 2;
 
@@ -239,10 +241,11 @@ public final class WritingReminder {
     if (!canNotify(context)) return;
     ensureChannel(context);
     // The lock screen itself, not a launcher alias: the alias may be switched off (App icon) while
-    // the notification is showing. On top already, it gets the tap in onNewIntent.
+    // the notification is showing. On top already, it gets the tap in onNewIntent. An action of its
+    // own: if the intent looked like a tap on the app icon, Android would only bring a running app
+    // to the front, without delivering the extra.
     Intent open = new Intent(context, LockScreenActivity.class)
-        .setAction(Intent.ACTION_MAIN)
-        .addCategory(Intent.CATEGORY_LAUNCHER)
+        .setAction(ACTION_WRITE_TODAY)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra(LockScreenActivity.EXTRA_WRITE_TODAY, true);
     PendingIntent content = PendingIntent.getActivity(context, REQUEST_OPEN, open, immutable());

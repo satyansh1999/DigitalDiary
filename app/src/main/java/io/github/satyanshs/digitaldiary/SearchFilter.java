@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.UUID;
 
 /**
  * The filters of the search screen, which apply together ("and") and with the search text.
@@ -34,7 +35,7 @@ public final class SearchFilter {
   }
 
   public static final SearchFilter NONE = new SearchFilter(false, Collections.<Integer>emptyList(),
-      null, null, Collections.<String>emptyList(), TagMode.ANY, null, null);
+      null, null, Collections.<String>emptyList(), TagMode.ANY, null, null, null);
 
   public final boolean favoritesOnly;
   /** Moods 1 to 5 and {@link #NO_MOOD}, sorted; an entry needs one of them. Empty = any. */
@@ -48,11 +49,17 @@ public final class SearchFilter {
   @Nullable public final Integer weekday;
   /** A whole word the text must contain, folded ({@link TextFold}). Set only from Statistics. */
   @Nullable public final String word;
+  /**
+   * Only entries listed in this month, whatever their date is; null = any. Set only when a month
+   * is saved as a file, so that the file has the same entries as the month's list.
+   */
+  @Nullable public final UUID folder;
 
   private SearchFilter(boolean favoritesOnly, @NonNull Collection<Integer> moods,
                        @Nullable Integer from, @Nullable Integer to,
                        @NonNull Collection<String> tags, @NonNull TagMode tagMode,
-                       @Nullable Integer weekday, @Nullable String word) {
+                       @Nullable Integer weekday, @Nullable String word,
+                       @Nullable UUID folder) {
     this.favoritesOnly = favoritesOnly;
     this.moods = Collections.unmodifiableList(new ArrayList<>(new TreeSet<>(moods)));
     this.from = from;
@@ -62,22 +69,23 @@ public final class SearchFilter {
         : Collections.unmodifiableList(Tags.distinct(tags));
     this.weekday = weekday;
     this.word = word == null || word.isEmpty() ? null : TextFold.fold(word);
+    this.folder = folder;
   }
 
   @NonNull
   public SearchFilter withFavoritesOnly(boolean favoritesOnly) {
-    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word);
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word, folder);
   }
 
   @NonNull
   public SearchFilter withMoods(@NonNull Collection<Integer> moods) {
-    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word);
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word, folder);
   }
 
   /** Dates as {@link Days#number}; null = open at that end. */
   @NonNull
   public SearchFilter withDates(@Nullable Integer from, @Nullable Integer to) {
-    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word);
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word, folder);
   }
 
   @NonNull
@@ -92,17 +100,22 @@ public final class SearchFilter {
 
   @NonNull
   public SearchFilter withTags(@NonNull Collection<String> tags, @NonNull TagMode mode) {
-    return new SearchFilter(favoritesOnly, moods, from, to, tags, mode, weekday, word);
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, mode, weekday, word, folder);
   }
 
   @NonNull
   public SearchFilter withWeekday(@Nullable Integer weekday) {
-    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word);
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word, folder);
   }
 
   @NonNull
   public SearchFilter withWord(@Nullable String word) {
-    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word);
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word, folder);
+  }
+
+  @NonNull
+  public SearchFilter withFolder(@Nullable UUID folder) {
+    return new SearchFilter(favoritesOnly, moods, from, to, tags, tagMode, weekday, word, folder);
   }
 
   public boolean hasDates() {
@@ -115,7 +128,7 @@ public final class SearchFilter {
 
   public boolean isEmpty() {
     return !favoritesOnly && moods.isEmpty() && !hasDates() && !hasTags() && weekday == null
-        && word == null;
+        && word == null && folder == null;
   }
 
   /** Whether {@code row} passes every filter. */
@@ -124,6 +137,7 @@ public final class SearchFilter {
     if (!moods.isEmpty() && !moods.contains(row.mood == null ? NO_MOOD : row.mood)) return false;
     if (from != null && row.date() < from) return false;
     if (to != null && row.date() > to) return false;
+    if (folder != null && !folder.equals(row.folder)) return false;
     if (tagMode == TagMode.NONE) {
       if (!row.allTags().isEmpty()) return false;
     } else if (!tags.isEmpty()) {
@@ -152,6 +166,7 @@ public final class SearchFilter {
     if (tagMode != TagMode.ANY) put(out, "tags", tagMode.name());
     if (weekday != null) put(out, "weekday", String.valueOf(weekday));
     if (word != null) put(out, "word", word);
+    if (folder != null) put(out, "folder", folder.toString());
     return out.toString();
   }
 
@@ -165,6 +180,7 @@ public final class SearchFilter {
     TagMode mode = TagMode.ANY;
     Integer from = null, to = null, weekday = null;
     String word = null;
+    UUID folder = null;
     for (String part : encoded.split("&")) {
       int equals = part.indexOf('=');
       if (equals < 0) continue;
@@ -179,13 +195,14 @@ public final class SearchFilter {
           case "tags": mode = TagMode.valueOf(value); break;
           case "weekday": weekday = Integer.valueOf(value); break;
           case "word": word = value; break;
+          case "folder": folder = UUID.fromString(value); break;
           default: break;
         }
       } catch (UnsupportedEncodingException | IllegalArgumentException ignored) {
         // Not written by encode(); the other parts still count.
       }
     }
-    return new SearchFilter(favorites, moods, from, to, tags, mode, weekday, word);
+    return new SearchFilter(favorites, moods, from, to, tags, mode, weekday, word, folder);
   }
 
   private static void put(@NonNull StringBuilder out, @NonNull String key, @NonNull String value) {

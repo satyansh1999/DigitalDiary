@@ -439,7 +439,8 @@ public class MonthFragment extends Fragment implements HomeAdapter.Listener {
         NavHelper.navigate(this, action);
         return true;
       } else if (id == R.id.action_save_as_text) {
-        TextExport.start(this, filter, null, monthTitle(folder));
+        TextExport.start(this, SearchFilter.NONE.withFolder(folder.getId()), null,
+            monthTitle(folder));
         return true;
       } else if (id == R.id.action_change_month) {
         MonthFragmentDirections.EditMonthAction action = MonthFragmentDirections.editMonthAction();

@@ -184,7 +184,7 @@ public interface DiaryEntryDAO {
 
     /** Columns of an {@link EntryRow}. */
     String ROW_COLUMNS = "id, `desc` AS title, text, year, month, day, favorite, mood, tags,"
-            + " created_at, rowid AS row_id";
+            + " created_at, rowid AS row_id, `group` AS folder";
 
     /** Observes every day entry with its whole text, oldest first (Search and Statistics). */
     @Query("SELECT " + ROW_COLUMNS + " FROM diary_table WHERE `group` != :folderGroup"

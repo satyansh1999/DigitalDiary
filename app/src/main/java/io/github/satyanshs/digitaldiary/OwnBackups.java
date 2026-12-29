@@ -131,14 +131,16 @@ final class OwnBackups {
     store();
   }
 
-  // One line per file: id, name, size and whether it is complete, separated by spaces.
+  // One line per file: id, name, size and whether it is complete, separated by spaces. No line
+  // break at the end: SharedPreferences would add spaces after it when they are read from the disk.
 
   private void store() throws IOException {
     StringBuilder out = new StringBuilder();
     for (OwnFile file : mFiles) {
+      if (out.length() > 0) out.append('\n');
       out.append(URLEncoder.encode(file.id, "UTF-8")).append(' ')
           .append(URLEncoder.encode(file.name, "UTF-8")).append(' ')
-          .append(file.size).append(' ').append(file.complete).append('\n');
+          .append(file.size).append(' ').append(file.complete);
     }
     mStore.write(out.toString());
   }
@@ -149,7 +151,7 @@ final class OwnBackups {
     if (stored == null) return files;
     try {
       for (String line : stored.split("\n")) {
-        if (line.isEmpty()) continue;
+        if (line.trim().isEmpty()) continue;
         String[] parts = line.split(" ");
         OwnFile file = new OwnFile(URLDecoder.decode(parts[0], "UTF-8"),
             URLDecoder.decode(parts[1], "UTF-8"));

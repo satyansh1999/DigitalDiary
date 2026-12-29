@@ -131,4 +131,19 @@ public class ExportTextTest {
     assertTrue(name.length() <= 60);
     assertEquals(name.length(), 1 + 2 * (name.codePointCount(0, name.length()) - 1));
   }
+
+  /** Old versions kept an entry in its month although its date was in another one. */
+  @Test
+  public void aMonthHasTheSameEntriesAsItsList() {
+    UUID march = UUID.randomUUID();
+    EntryRow otherDate = row(2026, 1, 28, "Dated in February", "x");
+    otherDate.folder = march;
+    EntryRow inMarch = row(2026, 2, 5, "In March", "x");
+    inMarch.folder = march;
+    EntryRow elsewhere = row(2026, 2, 6, "In another month", "x");
+    elsewhere.folder = UUID.randomUUID();
+    SearchFilter filter = SearchFilter.decode(SearchFilter.NONE.withFolder(march).encode());
+    assertEquals(Arrays.asList(otherDate, inMarch),
+        ExportText.select(Arrays.asList(otherDate, inMarch, elsewhere), null, filter));
+  }
 }

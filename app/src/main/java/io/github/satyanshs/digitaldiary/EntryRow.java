@@ -48,6 +48,10 @@ public class EntryRow {
   public long createdAt;
   @ColumnInfo(name = "row_id")
   public long rowId;
+  /** The month it is listed in, which for old entries need not be the month of its date. */
+  @Nullable
+  @ColumnInfo(name = "folder")
+  public UUID folder;
 
   @Ignore @Nullable private volatile List<String> mAllTags;
   @Ignore @Nullable private volatile Set<String> mTagKeys;

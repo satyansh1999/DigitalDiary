@@ -100,12 +100,16 @@ public class OwnBackupsTest {
     }
   }
 
+  /**
+   * Reads like SharedPreferences after a restart of the app: Android's XML has spaces after a text
+   * that ends with a line break, and they come back as part of the text.
+   */
   private static final class FakeStore implements OwnBackups.Store {
     String files;
 
     @Override
     public String read() {
-      return files;
+      return files != null && files.endsWith("\n") ? files + "    " : files;
     }
 
     @Override

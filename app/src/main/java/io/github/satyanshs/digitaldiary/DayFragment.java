@@ -191,8 +191,8 @@ public class DayFragment extends Fragment {
           return true;
         } else if (item.getItemId() == R.id.action_save_as_text) {
           if (mFolder == null) return true;
-          TextExport.start(DayFragment.this, monthFilter(mFolder), null, DateLabels.monthYear(
-              mFolder.getMonth(), mFolder.getYear(), Locale.getDefault()));
+          TextExport.start(DayFragment.this, SearchFilter.NONE.withFolder(mFolderId), null,
+              DateLabels.monthYear(mFolder.getMonth(), mFolder.getYear(), Locale.getDefault()));
           return true;
         } else if (item.getItemId() == R.id.action_change_month) {
           DayFragmentDirections.EditMonthAction action = DayFragmentDirections.editMonthAction();
