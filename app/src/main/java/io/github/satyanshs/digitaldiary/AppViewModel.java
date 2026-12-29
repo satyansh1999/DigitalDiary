@@ -237,14 +237,6 @@ public class AppViewModel extends ViewModel {
     public LiveData<List<DiaryEntry>> getAllEntries() {
         return mRepository.getAllEntries();
     }
-    /** @return LiveData of entries on {@code month} (0-based)/{@code day} in years before {@code currentYear}. */
-    public LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear) {
-        return mRepository.onThisDay(month, day, currentYear);
-    }
-    /** @return LiveData of the days of {@code month} (0-based) of {@code year} that have entries. */
-    public LiveData<List<Integer>> entryDaysInMonth(int year, int month) {
-        return mRepository.entryDaysInMonth(year, month);
-    }
     /** @return LiveData of one stats row per day entry. */
     public LiveData<List<EntryStat>> statsRows() {
         return mRepository.statsRows();

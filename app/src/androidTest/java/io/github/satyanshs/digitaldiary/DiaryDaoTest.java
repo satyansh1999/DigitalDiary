@@ -112,40 +112,6 @@ public class DiaryDaoTest {
   }
 
   @Test
-  public void onThisDayReturnsEarlierYearsOnly() throws Exception {
-    DiaryEntry f22 = folder(5, 2022);
-    DiaryEntry f23 = folder(5, 2023);
-    DiaryEntry f24 = folder(5, 2024);
-    DiaryEntry e22 = entry(f22, 10, "", "");
-    DiaryEntry e23 = entry(f23, 10, "", "");
-    entry(f23, 11, "", "");
-    entry(f24, 10, "", "");
-
-    List<EntryPreview> list = await(mDao.onThisDay(5, 10, 2024, FG));
-    assertEquals(2, list.size());
-    assertEquals(e23.getId(), list.get(0).id);
-    assertEquals(e22.getId(), list.get(1).id);
-  }
-
-  @Test
-  public void entryDaysInMonthIgnoresFoldersAndCountsByEntryDate() throws Exception {
-    DiaryEntry march = folder(2, 2024);
-    DiaryEntry april = folder(3, 2024);
-    entry(march, 5, "", "");
-    entry(march, 5, "", "");
-    entry(march, 20, "", "");
-    // An entry dated in March but kept in the April folder still counts for March.
-    DiaryEntry moved = entry(april, 9, "", "");
-    moved.setMonth(2);
-    mDao.update(moved);
-
-    List<Integer> days = await(mDao.entryDaysInMonth(2024, 2, FG));
-    // Folder rows have day 1 and must not show up.
-    assertEquals(Arrays.asList(5, 9, 20), days);
-    assertTrue(await(mDao.entryDaysInMonth(2024, 3, FG)).isEmpty());
-  }
-
-  @Test
   public void entryMoodsInYearAreInReadingOrderWithoutFolders() throws Exception {
     DiaryEntry march = folder(2, 2024);
     DiaryEntry late = entry(march, 20, "", "");

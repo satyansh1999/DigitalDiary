@@ -680,25 +680,6 @@ public class DiaryRepository {
         submit(() -> TagUse.of(mDiaryEntryDao.getRowsNow(DiaryEntry.FOLDER_GROUP)), callback);
     }
 
-    /**
-     * @param month       0-based month
-     * @param day         day of month
-     * @param currentYear entries from this year and later are left out
-     * @return LiveData of previews of entries on the same month/day in earlier years, newest first
-     */
-    public LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear) {
-        return mDiaryEntryDao.onThisDay(month, day, currentYear, DiaryEntry.FOLDER_GROUP);
-    }
-
-    /**
-     * @param month 0-based month
-     * @return LiveData of the days (ascending, distinct) of that month that have entries, by
-     *     entry date, regardless of folder
-     */
-    public LiveData<List<Integer>> entryDaysInMonth(int year, int month) {
-        return mDiaryEntryDao.entryDaysInMonth(year, month, DiaryEntry.FOLDER_GROUP);
-    }
-
     /** @return LiveData of one {@link EntryStat} per day entry, oldest first (no text loaded). */
     public LiveData<List<EntryStat>> statsRows() {
         return mDiaryEntryDao.statsRows(DiaryEntry.FOLDER_GROUP);

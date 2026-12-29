@@ -365,10 +365,4 @@ public class SearchFragment extends Fragment {
       }
     }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
   }
-
-  /** @return the string resource of mood 1-5. */
-  @StringRes
-  static int moodLabelRes(int mood) {
-    return MoodPicker.labelFor(mood);
-  }
 }

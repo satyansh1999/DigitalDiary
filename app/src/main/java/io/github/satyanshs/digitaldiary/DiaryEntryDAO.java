@@ -215,23 +215,6 @@ public interface DiaryEntryDAO {
             + " WHERE `group` != :folderGroup AND year = :year" + DATE_ORDER_ASC)
     LiveData<List<EntryMood>> getEntryMoodsInYear(int year, UUID folderGroup);
 
-    /**
-     * Observes previews of the day entries dated {@code day}/{@code month} (0-based) in years
-     * before {@code currentYear}, newest year first.
-     */
-    @Query("SELECT " + PREVIEW_COLUMNS + " FROM diary_table"
-            + " WHERE `group` != :folderGroup AND month = :month AND day = :day"
-            + " AND year < :currentYear" + DATE_ORDER_DESC)
-    LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear, UUID folderGroup);
-
-    /**
-     * Observes the distinct days (1-31, ascending) of {@code month} (0-based) of {@code year}
-     * that have at least one day entry, by entry date, whatever folder the entry is in.
-     */
-    @Query("SELECT DISTINCT day FROM diary_table"
-            + " WHERE `group` != :folderGroup AND year = :year AND month = :month ORDER BY day")
-    LiveData<List<Integer>> entryDaysInMonth(int year, int month, UUID folderGroup);
-
     /** Observes one {@link EntryStat} per day entry, oldest first. */
     @Query("SELECT id, year, month, day, mood, favorite, created_at,"
             + " length(ifnull(text, '')) AS char_count,"
