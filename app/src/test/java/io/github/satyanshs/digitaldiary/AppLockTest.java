@@ -1,5 +1,6 @@
 package io.github.satyanshs.digitaldiary;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -146,5 +147,44 @@ public class AppLockTest {
     AppLock.lockNow();
     AppLock.markUnlocked();
     assertFalse(AppLock.isLocked());
+  }
+
+  @Test
+  public void writeRequest_waitsForTheUnlockAndIsTakenOnce() {
+    AppLock.requestWrite(20261120);
+    assertEquals("hidden while locked", 0, AppLock.writeRequest());
+
+    AppLock.markUnlocked();
+    assertEquals(20261120, AppLock.writeRequest());
+    AppLock.clearWriteRequest();
+    assertEquals(0, AppLock.writeRequest());
+  }
+
+  @Test
+  public void writeRequest_expiresWhenTheUnlockIsAbandoned() {
+    AppLock.requestWrite(20261120);
+    AppLock.onAppBackgrounded();
+    AppLock.markUnlocked();
+    assertEquals(0, AppLock.writeRequest());
+  }
+
+  @Test
+  public void writeRequest_expiresDuringATripToAnotherApp() {
+    AppLock.markUnlocked();
+    AppLock.requestWrite(20261120);
+    AppLock.skipNextLock();
+    AppLock.onAppBackgrounded();
+    AppLock.onAppForegrounded();
+    assertFalse(AppLock.isLocked());
+    assertEquals(0, AppLock.writeRequest());
+  }
+
+  @Test
+  public void lockNow_withdrawsWriteRequest() {
+    AppLock.markUnlocked();
+    AppLock.requestWrite(20261120);
+    AppLock.lockNow();
+    AppLock.markUnlocked();
+    assertEquals(0, AppLock.writeRequest());
   }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press menu of a year heading (MonthFragment, which sets the title with the year). -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+  <item
+      android:id="@+id/action_save_as_text"
+      android:title="@string/action_save_as_text" />
+  <item
+      android:id="@+id/action_year_stats"
+      android:title="@string/title_stats" />
+</menu>

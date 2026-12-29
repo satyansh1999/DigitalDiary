@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One entry of the "On this day" card: "2 years ago" above the title. -->
+<!-- One entry in the look back sheet: "2 years ago" or the date, above the title. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="48dp"
+    android:minHeight="56dp"
     android:orientation="vertical"
-    android:paddingVertical="6dp">
+    android:paddingVertical="8dp">
 
   <TextView
-      android:id="@+id/text_on_this_day_when"
+      android:id="@+id/text_look_back_when"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:textAppearance="?attr/textAppearanceLabelMedium"
-      android:textColor="?attr/colorOnTertiaryContainer"
+      android:textColor="?attr/colorOnSurfaceVariant"
       tools:text="1 year ago" />
 
   <TextView
-      android:id="@+id/text_on_this_day_entry"
+      android:id="@+id/text_look_back_entry"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:ellipsize="end"
-      android:maxLines="1"
+      android:maxLines="2"
       android:textAppearance="?attr/textAppearanceBodyLarge"
-      android:textColor="?attr/colorOnTertiaryContainer"
       tools:text="Trip to the hills" />
 </LinearLayout>

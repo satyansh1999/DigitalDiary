@@ -39,6 +39,11 @@ import androidx.lifecycle.ProcessLifecycleOwner;
  * reported the app as stopped, and the unused skip would then exempt the user's next real trip
  * to the background from locking.
  *
+ * <p>{@link #requestWrite} remembers that the user tapped the writing reminder: once unlocked,
+ * {@link MainActivity} opens that day's entry. It holds only the date, is invisible while the
+ * diary is locked, and is dropped when the app goes to the background or is locked, so an
+ * abandoned unlock leaves nothing behind.
+ *
  * <p>All methods are called on the main thread; the fields are {@code volatile} only as a
  * precaution. Nothing is persisted here (the PIN itself and the persistent wrong-guess lockout
  * live in {@link PinManager}).
@@ -54,6 +59,9 @@ public final class AppLock {
    * 0 if it did not. Used to enforce {@link #SKIP_LOCK_MAX_AWAY_MS}.
    */
   private static volatile long sSkippedBackgroundAtNanos = 0;
+
+  /** The day to write about after unlocking ({@link Days#number}); 0 = none. */
+  private static volatile int sWriteRequest = 0;
 
   /** Longest time away (e.g. in system Settings) that {@link #skipNextLock()} still covers. */
   static final long SKIP_LOCK_MAX_AWAY_MS = 2 * 60 * 1000;
@@ -103,12 +111,29 @@ public final class AppLock {
   /**
    * Locks immediately ("Lock now" in the toolbar and Settings): the next
    * {@link MainActivity#onStart()} shows the lock screen. Also withdraws a pending
-   * {@link #skipNextLock()}, so nothing can exempt the next return from the PIN.
+   * {@link #skipNextLock()}, so nothing can exempt the next return from the PIN, and a
+   * {@link #requestWrite}.
    */
   public static void lockNow() {
     sLocked = true;
     sSkipNextLock = false;
     sSkippedBackgroundAtNanos = 0;
+    sWriteRequest = 0;
+  }
+
+  /** Asks {@link MainActivity} to open the entry of {@code date} once the diary is unlocked. */
+  static void requestWrite(int date) {
+    sWriteRequest = date;
+  }
+
+  /** @return the date of a pending {@link #requestWrite}, or 0 if there is none or while locked. */
+  static int writeRequest() {
+    return isLocked() ? 0 : sWriteRequest;
+  }
+
+  /** The request was carried out (or can't be). */
+  static void clearWriteRequest() {
+    sWriteRequest = 0;
   }
 
   /** Don't re-lock the next time the app comes back to the foreground. */
@@ -159,6 +184,7 @@ public final class AppLock {
 
   @VisibleForTesting
   static void onAppBackgrounded(long nowNanos) {
+    sWriteRequest = 0;
     if (sSkipNextLock) {
       sSkippedBackgroundAtNanos = nowNanos;
     } else {
@@ -194,10 +220,11 @@ public final class AppLock {
     }
   }
 
-  /** Restores the start-of-process state (locked, no pending skip). For unit tests only. */
+  /** Restores the start-of-process state (locked, nothing pending). For unit tests only. */
   @VisibleForTesting
   static void reset() {
     sLocked = true;
+    sWriteRequest = 0;
     sSkipNextLock = false;
     sSkippedBackgroundAtNanos = 0;
   }

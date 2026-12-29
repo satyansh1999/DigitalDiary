@@ -3,6 +3,14 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <item
+      android:id="@+id/action_filter_month"
+      android:title="@string/action_filter_month"
+      app:showAsAction="never" />
+  <item
+      android:id="@+id/action_save_as_text"
+      android:title="@string/action_save_as_text"
+      app:showAsAction="never" />
+  <item
       android:id="@+id/action_change_month"
       android:title="@string/action_change_month"
       app:showAsAction="never" />
