@@ -22,6 +22,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.fragment.app.testing.FragmentScenario;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.action.GeneralClickAction;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Tap;
@@ -30,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 
+import org.hamcrest.Matcher;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -113,13 +116,13 @@ public class DiscoverScreensTest {
     FragmentScenario<CalendarFragment> scenario =
         FragmentScenario.launchInContainer(CalendarFragment.class, args, R.style.Theme_DigitalDiary);
     onView(withId(R.id.button_calendar_year)).perform(click());
-    onView(withId(R.id.year_calendar)).perform(new GeneralClickAction(Tap.SINGLE, view -> {
+    onView(withId(R.id.year_calendar)).perform(onPartlyVisible(new GeneralClickAction(Tap.SINGLE, view -> {
       int[] at = new int[2];
       view.getLocationOnScreen(at);
       // December, the row of the 3rd (the first of the 32 rows has the names of the months).
       return new float[]{at[0] + ((YearMoodsView) view).centreOf(11),
           at[1] + 3.5f * view.getHeight() / 32};
-    }, Press.PINPOINT, InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.BUTTON_PRIMARY));
+    }, Press.PINPOINT, InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.BUTTON_PRIMARY)));
     onView(withId(R.id.button_calendar_title))
         .check(matches(withText(DateLabels.monthYear(11, 2024, Locale.getDefault()))));
     scenario.onFragment(fragment -> {
@@ -211,5 +214,25 @@ public class DiscoverScreensTest {
     scenario.recreate();
     onView(withId(R.id.text_stats_period)).check(matches(withText("2023")));
     onView(withId(R.id.chip_stats_year)).check(matches(isChecked()));
+  }
+
+  /** Espresso clicks only on views that are almost fully visible, but the year view scrolls. */
+  private static ViewAction onPartlyVisible(ViewAction action) {
+    return new ViewAction() {
+      @Override
+      public Matcher<View> getConstraints() {
+        return isDisplayed();
+      }
+
+      @Override
+      public String getDescription() {
+        return action.getDescription();
+      }
+
+      @Override
+      public void perform(UiController controller, View view) {
+        action.perform(controller, view);
+      }
+    };
   }
 }

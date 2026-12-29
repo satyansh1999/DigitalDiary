@@ -38,7 +38,7 @@ Bug fixes:
 - Leaving the app while an entry was being saved could leave a draft of the saved entry behind.
 - On Android 10 and newer, the reminder to export a backup did not appear when returning to the open app.
 
-Tests: 428 JVM tests in 42 classes, all passing. Lint: 0 errors.
+Tests: 428 JVM tests in 42 classes and 52 instrumented tests in 11 classes, all passing. Lint: 0 errors.
 
 ## v5.1 (versionCode 6): daily writing reminder
 
