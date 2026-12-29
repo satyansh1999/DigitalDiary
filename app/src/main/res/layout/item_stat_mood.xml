@@ -6,13 +6,15 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="40dp"
+    android:background="?attr/selectableItemBackground"
+    android:minHeight="48dp"
     android:orientation="horizontal">
 
   <TextView
       android:id="@+id/text_mood_label"
-      android:layout_width="72dp"
+      android:layout_width="0dp"
       android:layout_height="wrap_content"
+      android:layout_weight="1"
       android:textAppearance="?attr/textAppearanceBodyMedium"
       tools:text="Great" />
 
@@ -21,7 +23,7 @@
       android:layout_width="0dp"
       android:layout_height="wrap_content"
       android:layout_marginHorizontal="12dp"
-      android:layout_weight="1"
+      android:layout_weight="3"
       android:importantForAccessibility="no"
       android:max="100"
       app:indicatorTrackGapSize="0dp"

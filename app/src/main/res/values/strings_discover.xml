@@ -26,12 +26,8 @@
   <string name="calendar_pick_title">Go to month</string>
   <string name="calendar_pick_go">Go</string>
   <string name="calendar_pick_month_label">Month</string>
-  <!-- Day cells for screen readers; %1$s = e.g. "Tuesday 3 March" -->
+  <!-- Day cells for screen readers; %1$s = e.g. "December 12" -->
   <string name="calendar_day_today">Today, %1$s</string>
-  <plurals name="calendar_day_entries">
-    <item quantity="one">%1$s, %2$d entry</item>
-    <item quantity="other">%1$s, %2$d entries</item>
-  </plurals>
   <!-- %1$s = month and year -->
   <string name="calendar_month_none">No entries in %1$s</string>
   <plurals name="calendar_month_summary">
@@ -46,7 +42,6 @@
   <!-- Statistics -->
   <string name="stats_entries">Entries</string>
   <string name="stats_words">Words</string>
-  <string name="stats_this_year">This year</string>
   <string name="stats_favourites">Favourites</string>
   <string name="stats_current_streak">Current streak</string>
   <string name="stats_longest_streak">Longest streak</string>
@@ -54,19 +49,7 @@
     <item quantity="one">%d day</item>
     <item quantity="other">%d days</item>
   </plurals>
-  <string name="stats_streak_hint">A streak is days in a row with at least one entry, by entry date.</string>
   <string name="stats_most_active">Most active day</string>
-  <!-- %1$s = weekday, e.g. "Sunday"; %2$d = entries -->
-  <plurals name="stats_most_active_value">
-    <item quantity="one">%1$s, %2$d entry</item>
-    <item quantity="other">%1$s, %2$d entries</item>
-  </plurals>
-  <!-- %1$d = year -->
-  <string name="stats_per_month">Entries per month in %1$d</string>
-  <!-- Chart description; %1$d = year, %2$s = list such as "January 3, February 0" -->
-  <string name="stats_chart_description">Entries per month in %1$d: %2$s</string>
-  <!-- One month of the chart description; %1$s = month, %2$d = count -->
-  <string name="stats_chart_month">%1$s %2$d</string>
   <string name="stats_moods">Moods</string>
   <plurals name="stats_moods_hint">
     <item quantity="one">From %d entry with a mood</item>

@@ -210,6 +210,11 @@ public interface DiaryEntryDAO {
             + " WHERE `group` != :folderGroup AND year = :year AND month = :month" + DATE_ORDER_ASC)
     LiveData<List<EntryPreview>> getEntryPreviewsInMonth(int year, int month, UUID folderGroup);
 
+    /** Observes date and mood of the entries dated in a year, oldest first (calendar, year view). */
+    @Query("SELECT month, day, mood FROM diary_table"
+            + " WHERE `group` != :folderGroup AND year = :year" + DATE_ORDER_ASC)
+    LiveData<List<EntryMood>> getEntryMoodsInYear(int year, UUID folderGroup);
+
     /**
      * Observes previews of the day entries dated {@code day}/{@code month} (0-based) in years
      * before {@code currentYear}, newest year first.

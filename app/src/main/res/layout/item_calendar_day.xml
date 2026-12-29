@@ -1,33 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One day cell of the calendar grid (CalendarFragment): day number in a circle, entry dot. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- One day cell of the calendar grid (CalendarFragment): day number, mood face or dot. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
-    android:layout_height="@dimen/calendar_cell_height"
+    android:layout_height="match_parent"
     android:layout_weight="1"
-    android:foreground="?attr/selectableItemBackgroundBorderless">
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_horizontal"
+    android:minHeight="60dp"
+    android:orientation="vertical"
+    android:paddingVertical="2dp"
+    tools:ignore="UnusedAttribute">
 
   <TextView
       android:id="@+id/text_calendar_day"
-      android:layout_width="@dimen/calendar_day_circle"
-      android:layout_height="@dimen/calendar_day_circle"
-      android:layout_gravity="top|center_horizontal"
-      android:layout_marginTop="2dp"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
       android:gravity="center"
       android:importantForAccessibility="no"
       android:maxLines="1"
+      android:minWidth="30dp"
+      android:minHeight="30dp"
       android:textAppearance="@style/TextAppearance.DigitalDiary.Discover.CalendarDay"
-      tools:background="@drawable/bg_calendar_entry_day"
       tools:text="20" />
 
-  <View
-      android:id="@+id/dot_calendar_day"
-      android:layout_width="5dp"
-      android:layout_height="5dp"
-      android:layout_gravity="bottom|center_horizontal"
-      android:layout_marginBottom="1dp"
-      android:background="@drawable/bg_calendar_dot"
+  <ImageView
+      android:id="@+id/image_calendar_mood"
+      android:layout_width="24dp"
+      android:layout_height="24dp"
       android:importantForAccessibility="no"
-      android:visibility="invisible"
-      tools:visibility="visible" />
-</FrameLayout>
+      android:scaleType="centerInside"
+      app:tint="?attr/colorPrimary"
+      tools:src="@drawable/ic_mood_4" />
+</LinearLayout>

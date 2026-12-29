@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Statistics: all tags of the period, or the hidden words (StatsListSheet). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="24dp"
+    android:paddingBottom="16dp">
+
+  <TextView
+      android:id="@+id/text_stats_list_title"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:accessibilityHeading="true"
+      android:paddingHorizontal="24dp"
+      android:textAppearance="?attr/textAppearanceHeadlineSmall"
+      tools:ignore="UnusedAttribute"
+      tools:text="@string/stats_hidden_words_title" />
+
+  <TextView
+      android:id="@+id/text_stats_list_hint"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:paddingHorizontal="24dp"
+      android:text="@string/stats_hidden_words_hint"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorOnSurfaceVariant" />
+
+  <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/list_stats"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+      tools:listitem="@layout/item_stats_list" />
+</LinearLayout>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Statistics (StatsFragment, StatsCards and their sheets), v6.0. More in strings_discover.xml. -->
+<resources>
+  <!-- Period -->
+  <string name="stats_week">Week</string>
+  <string name="stats_month">Month</string>
+  <string name="stats_year">Year</string>
+  <string name="stats_all">All</string>
+  <string name="stats_own_dates">Own dates</string>
+  <string name="stats_own_dates_title">Choose the first and last day</string>
+  <string name="stats_previous_period">Previous period</string>
+  <string name="stats_next_period">Next period</string>
+  <!-- A period that is still running; %1$s = e.g. "2026" -->
+  <string name="stats_so_far">%1$s so far</string>
+  <!-- The whole diary; %1$s = date of the first entry -->
+  <string name="stats_since">Since %1$s</string>
+  <!-- First and last date -->
+  <string name="stats_range">%1$s – %2$s</string>
+  <!-- First and last weekday or date of a streak or silence, e.g. "Mon to Wed" -->
+  <string name="stats_from_to">%1$s to %2$s</string>
+
+  <!-- Cards -->
+  <string name="stats_choose_cards">Choose cards</string>
+  <string name="stats_card_totals">Totals and streaks</string>
+  <string name="stats_card_years">Year by year</string>
+  <string name="stats_card_length">Average entry length</string>
+  <string name="stats_card_words">Words of this period</string>
+  <string name="stats_card_words_all">Most used words</string>
+  <string name="stats_card_tags">Tags over time</string>
+  <string name="stats_all_hidden">All cards are hidden.</string>
+  <string name="stats_period_empty">Nothing written in this period.</string>
+
+  <!-- Tiles -->
+  <string name="stats_silence">Longest silence</string>
+  <string name="stats_silence_none">No day missed</string>
+  <string name="stats_no_value">–</string>
+  <string name="stats_no_value_description">nothing yet</string>
+  <!-- A streak or silence that goes on outside the period -->
+  <plurals name="stats_part_of">
+    <item quantity="one">part of %d day</item>
+    <item quantity="other">part of %d days</item>
+  </plurals>
+  <string name="stats_open_entries">see the entries</string>
+  <string name="stats_open_silence">see the entries around it</string>
+
+  <!-- Charts -->
+  <string name="stats_see_entries">See entries</string>
+  <string name="stats_tap_bar">Tap a bar to see its value.</string>
+  <string name="stats_years_whole">Entries in each year</string>
+  <!-- %1$s = month, e.g. "December" -->
+  <string name="stats_years_month">Entries in %1$s of each year</string>
+  <string name="stats_years_dates">Entries on the same dates in each year</string>
+  <!-- %1$s = what the bar stands for, e.g. "March 2026" -->
+  <string name="stats_bar_none">%1$s: no entries</string>
+  <plurals name="stats_bar_entries">
+    <item quantity="one">%1$s: %2$d entry</item>
+    <item quantity="other">%1$s: %2$d entries</item>
+  </plurals>
+  <plurals name="stats_bar_words">
+    <item quantity="one">%1$s: %2$d word per entry</item>
+    <item quantity="other">%1$s: %2$d words per entry</item>
+  </plurals>
+  <plurals name="stats_length_average">
+    <item quantity="one">%d word per entry in this period</item>
+    <item quantity="other">%d words per entry in this period</item>
+  </plurals>
+
+  <!-- Words -->
+  <string name="stats_words_hint">More common here than in the rest of the diary. Hold a word to hide it.</string>
+  <string name="stats_words_all_hint">Very common words are left out. Hold a word to hide it.</string>
+  <string name="stats_words_too_few">Not enough entries yet.</string>
+  <string name="stats_words_none">No word stands out.</string>
+  <!-- %1$s = word, %2$d = entries -->
+  <plurals name="stats_word_description">
+    <item quantity="one">%1$s, in %2$d entry</item>
+    <item quantity="other">%1$s, in %2$d entries</item>
+  </plurals>
+  <string name="stats_hide_word">Hide this word</string>
+  <string name="stats_word_hidden">Word hidden</string>
+  <plurals name="stats_hidden_words">
+    <item quantity="one">%d hidden word</item>
+    <item quantity="other">%d hidden words</item>
+  </plurals>
+  <string name="stats_hidden_words_title">Hidden words</string>
+  <string name="stats_hidden_words_hint">Tap a word to show it again.</string>
+  <!-- %1$s = word -->
+  <string name="stats_show_word">Show %1$s again</string>
+
+  <!-- Tags -->
+  <string name="stats_all_tags">All tags</string>
+  <!-- %1$s = tag, %2$s = month or day -->
+  <string name="stats_tag_step">%1$s, %2$s</string>
+
+  <!-- Sheet "Choose cards" -->
+  <string name="stats_cards_hint">Untick a card to hide it. Drag to change the order.</string>
+  <string name="stats_move_up">Move up</string>
+  <string name="stats_move_down">Move down</string>
+  <!-- %1$s = card, %2$d = its place, %3$d = number of cards -->
+  <string name="stats_card_place">%1$s, %2$d of %3$d</string>
+
+  <!-- Sheet of the longest silence -->
+  <plurals name="stats_silence_title">
+    <item quantity="one">%d day without an entry</item>
+    <item quantity="other">%d days without an entry</item>
+  </plurals>
+  <string name="stats_silence_before">The entry before</string>
+  <string name="stats_silence_after">The entry after</string>
+  <string name="stats_silence_no_after">No entry since then.</string>
+</resources>

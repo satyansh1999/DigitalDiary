@@ -14,8 +14,9 @@ import java.util.Locale;
 
 /**
  * "Go to month" dialog of the calendar screen: a month wheel (localised names) and a year wheel
- * (1-9999). The choice is delivered to the parent FragmentManager under
- * {@link CalendarFragment#REQUEST_PICK_MONTH}; read it with {@link #year} / {@link #month}.
+ * (1-9999); in the calendar's year view only the year ("Go to year"). The choice is delivered to
+ * the parent FragmentManager under {@link CalendarFragment#REQUEST_PICK_MONTH}; read it with
+ * {@link #year} / {@link #month}.
  * Rotation-safe (DialogFragment, the wheels' values are saved) and secure
  * ({@link SecureDialogFragment}).
  */
@@ -23,16 +24,18 @@ public class MonthYearPickerDialog extends SecureDialogFragment {
   static final String TAG = "calendar_month_year_picker";
   private static final String ARG_YEAR = "year";
   private static final String ARG_MONTH = "month";
+  private static final String ARG_YEAR_ONLY = "year_only";
 
   private NumberPicker mMonthPicker;
   private NumberPicker mYearPicker;
 
   @NonNull
-  static MonthYearPickerDialog newInstance(int year, int month) {
+  static MonthYearPickerDialog newInstance(int year, int month, boolean yearOnly) {
     MonthYearPickerDialog dialog = new MonthYearPickerDialog();
     Bundle args = new Bundle();
     args.putInt(ARG_YEAR, year);
     args.putInt(ARG_MONTH, month);
+    args.putBoolean(ARG_YEAR_ONLY, yearOnly);
     dialog.setArguments(args);
     return dialog;
   }
@@ -75,8 +78,10 @@ public class MonthYearPickerDialog extends SecureDialogFragment {
     mYearPicker.setValue(source.getInt(ARG_YEAR));
     mYearPicker.setContentDescription(getString(R.string.year_label));
 
+    boolean yearOnly = requireArguments().getBoolean(ARG_YEAR_ONLY);
+    if (yearOnly) mMonthPicker.setVisibility(View.GONE);
     return Dialogs.builder(requireContext())
-        .setTitle(R.string.calendar_pick_title)
+        .setTitle(yearOnly ? R.string.calendar_pick_year_title : R.string.calendar_pick_title)
         .setView(view)
         .setNegativeButton(R.string.action_cancel, null)
         .setPositiveButton(R.string.calendar_pick_go, (d, which) -> {

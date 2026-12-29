@@ -146,6 +146,24 @@ public class DiaryDaoTest {
   }
 
   @Test
+  public void entryMoodsInYearAreInReadingOrderWithoutFolders() throws Exception {
+    DiaryEntry march = folder(2, 2024);
+    DiaryEntry late = entry(march, 20, "", "");
+    DiaryEntry early = entry(march, 5, "", "");
+    early.setMood(4);
+    mDao.update(early);
+    entry(folder(2, 2023), 5, "", "");
+
+    List<EntryMood> moods = await(mDao.getEntryMoodsInYear(2024, FG));
+    assertEquals(2, moods.size());
+    assertEquals(2, moods.get(0).month);
+    assertEquals(5, moods.get(0).day);
+    assertEquals(Integer.valueOf(4), moods.get(0).mood);
+    assertEquals(late.getDay(), moods.get(1).day);
+    assertNull(moods.get(1).mood);
+  }
+
+  @Test
   public void statsRowsCountCharsAndWords() throws Exception {
     DiaryEntry march = folder(2, 2024);
     DiaryEntry e = entry(march, 3, "title", "  one two\nthree  ");
