@@ -24,8 +24,6 @@
   <string name="action_new_month">New month</string>
   <string name="action_change_month">Change month</string>
   <string name="action_delete_month">Delete month</string>
-  <string name="empty_months_title">No months yet</string>
-  <string name="empty_months_hint">Tap New month to start your diary.</string>
   <string name="entry_count_none">No entries</string>
   <plurals name="entry_count">
     <item quantity="one">%d entry</item>

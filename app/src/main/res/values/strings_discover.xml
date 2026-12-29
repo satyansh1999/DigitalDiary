@@ -1,31 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by WP-C (Discover: search, hashtags, calendar, On this day, statistics, home screen). Only that package edits this file. -->
 <resources>
-  <!-- Home toolbar -->
-  <string name="action_search">Search</string>
-  <string name="action_calendar">Calendar</string>
-  <string name="action_stats">Statistics</string>
-
   <!-- Home: deleting a month (undo is offered in a Snackbar) -->
   <string name="delete_month_message_empty_undoable">This month has no entries.</string>
   <!-- %1$s = month and year -->
   <string name="month_delete_failed_named">Couldn\'t delete %1$s</string>
   <string name="month_restore_failed">Couldn\'t restore the month</string>
   <string name="month_save_failed">Couldn\'t save the month. Try again.</string>
-
-  <!-- Home: On this day -->
-  <string name="on_this_day_title">On this day</string>
-  <plurals name="on_this_day_years_ago">
-    <item quantity="one">%d year ago</item>
-    <item quantity="other">%d years ago</item>
-  </plurals>
-  <plurals name="on_this_day_show_more">
-    <item quantity="one">Show %d more</item>
-    <item quantity="other">Show %d more</item>
-  </plurals>
-  <string name="on_this_day_show_less">Show less</string>
-  <!-- Content description of one row; %1$s = "2 years ago", %2$s = title -->
-  <string name="on_this_day_row_description">%1$s: %2$s. Open entry</string>
 
   <!-- Search -->
   <string name="search_hint">Search titles and text</string>

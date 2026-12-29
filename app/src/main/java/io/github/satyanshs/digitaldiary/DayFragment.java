@@ -50,8 +50,9 @@ import java.util.UUID;
 
 /**
  * Month screen: the entries of one month folder, oldest first. The toolbar title is the month
- * ("March 2026") and its overflow has "Change month" ({@link MonthPickerSheet}) and
- * "Delete month".
+ * ("March 2026") and its overflow has "Filter this month" ({@link SearchFragment}), "Save as PDF
+ * or text" ({@link TextExport}), "Change month" ({@link MonthPickerSheet}) and "Delete month".
+ * The current month opens at its latest entry, any other at the top.
  *
  * <p>Reached from {@link MonthFragment}, {@link MonthPickerSheet} or the calendar via
  * {@code openMonthAction} with the Safe Args argument {@code folderId}. Tapping an entry opens
@@ -81,6 +82,7 @@ import java.util.UUID;
 public class DayFragment extends Fragment {
   private static final String REQUEST_DELETE_MONTH = "day_delete_month";
   private static final String REQUEST_DISCARD_DRAFT = "day_discard_draft";
+  private static final String STATE_POSITIONED = "positioned";
   private static final String PAYLOAD_TITLE = "title";
   private static final String PAYLOAD_ENTRY_ID = "entryId";
   private static final String PAYLOAD_DRAFT_KEY = "draftKey";
@@ -103,6 +105,8 @@ public class DayFragment extends Fragment {
   private EntryDraft mDraft;
   /** True while the month is being deleted (ignores a second tap). */
   private boolean mDeletingMonth;
+  /** True once the list was placed for the first time; later the user's position is kept. */
+  private boolean mPositioned;
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -110,6 +114,7 @@ public class DayFragment extends Fragment {
     mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
     mFolderId = DayFragmentArgs.fromBundle(requireArguments()).getFolderId();
     mFolderLiveData = mViewModel.getEntry(mFolderId);
+    mPositioned = savedInstanceState != null && savedInstanceState.getBoolean(STATE_POSITIONED);
     getChildFragmentManager().setFragmentResultListener(REQUEST_DELETE_MONTH, this, (key, result) -> {
       if (ConfirmDialogFragment.isConfirmed(result)) {
         deleteMonth(ConfirmDialogFragment.payload(result).getString(PAYLOAD_TITLE, ""));
@@ -161,11 +166,12 @@ public class DayFragment extends Fragment {
       mEmptyTitle.setText(getString(R.string.empty_entries_title, title));
       // "Outside this month" labels depend on the folder's month.
       mAdapter.notifyItemRangeChanged(0, mAdapter.getItemCount());
+      placeList(list);
     });
     mViewModel.getEntryPreviewsInFolder(mFolderId).observe(getViewLifecycleOwner(), entries -> {
       List<EntryPreview> sorted = new ArrayList<>(entries);
       Collections.sort(sorted, EntryDateComparator.PREVIEWS);
-      mAdapter.submitList(sorted);
+      mAdapter.submitList(sorted, () -> placeList(list));
       emptyState.setVisibility(sorted.isEmpty() ? View.VISIBLE : View.GONE);
     });
 
@@ -177,7 +183,18 @@ public class DayFragment extends Fragment {
 
       @Override
       public boolean onMenuItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_change_month) {
+        if (item.getItemId() == R.id.action_filter_month) {
+          if (mFolder == null) return true; // not loaded yet
+          DayFragmentDirections.OpenSearchAction action = DayFragmentDirections.openSearchAction();
+          action.setFilter(monthFilter(mFolder).encode());
+          NavHelper.navigate(DayFragment.this, action);
+          return true;
+        } else if (item.getItemId() == R.id.action_save_as_text) {
+          if (mFolder == null) return true;
+          TextExport.start(DayFragment.this, monthFilter(mFolder), null, DateLabels.monthYear(
+              mFolder.getMonth(), mFolder.getYear(), Locale.getDefault()));
+          return true;
+        } else if (item.getItemId() == R.id.action_change_month) {
           DayFragmentDirections.EditMonthAction action = DayFragmentDirections.editMonthAction();
           action.setFolderId(mFolderId);
           NavHelper.navigate(DayFragment.this, action);
@@ -198,6 +215,28 @@ public class DayFragment extends Fragment {
   public void onResume() {
     super.onResume();
     checkForDraft();
+  }
+
+  @Override
+  public void onSaveInstanceState(@NonNull Bundle outState) {
+    super.onSaveInstanceState(outState);
+    outState.putBoolean(STATE_POSITIONED, mPositioned);
+  }
+
+  /** Once the month and its entries are there: opens the current month at its latest entry. */
+  private void placeList(@NonNull RecyclerView list) {
+    int count = mAdapter.getItemCount();
+    if (mPositioned || mFolder == null || count == 0) return;
+    mPositioned = true;
+    int today = Days.today();
+    if (mFolder.getYear() == Days.year(today) && mFolder.getMonth() == Days.month(today)) {
+      list.scrollToPosition(count - 1);
+    }
+  }
+
+  @NonNull
+  private static SearchFilter monthFilter(@NonNull DiaryEntry folder) {
+    return SearchFilter.NONE.withMonth(folder.getYear(), folder.getMonth());
   }
 
   /** Opens the editor for a new entry in this month: today, or the 1st of another month. */
@@ -432,7 +471,7 @@ public class DayFragment extends Fragment {
       }
     });
     nav.addOnDestinationChangedListener(dismissOnNavigate);
-    // Keep the previous screen's FAB ("New month") uncovered once that screen is shown.
+    // Keep the previous screen's FAB ("Write") uncovered once that screen is shown.
     host.post(() -> {
       View fab = findFab(host);
       if (fab != null) snackbar.setAnchorView(fab);

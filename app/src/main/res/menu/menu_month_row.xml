@@ -2,6 +2,12 @@
 <!-- Popup menu of one month row (MonthFragment: the ⋮ button or a long press). -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
   <item
+      android:id="@+id/action_filter_month"
+      android:title="@string/action_filter_month" />
+  <item
+      android:id="@+id/action_save_as_text"
+      android:title="@string/action_save_as_text" />
+  <item
       android:id="@+id/action_change_month"
       android:title="@string/action_change_month" />
   <item

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown in the home list in place of the years while the diary is empty (HomeAdapter). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="32dp">
+
+  <ImageView
+      android:layout_width="@dimen/empty_state_icon_size"
+      android:layout_height="@dimen/empty_state_icon_size"
+      android:importantForAccessibility="no"
+      app:srcCompat="@drawable/ic_auto_stories"
+      app:tint="?attr/colorPrimary" />
+
+  <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:gravity="center"
+      android:text="@string/home_empty_title"
+      android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+  <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:gravity="center"
+      android:text="@string/home_empty_hint"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorOnSurfaceVariant" />
+
+  <com.google.android.material.button.MaterialButton
+      android:id="@+id/button_home_write_first"
+      style="@style/Widget.DigitalDiary.Button.Tonal"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:text="@string/home_empty_write"
+      app:icon="@drawable/ic_edit" />
+
+  <com.google.android.material.button.MaterialButton
+      android:id="@+id/button_home_import"
+      style="@style/Widget.Material3.Button.TextButton.Icon"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:text="@string/home_empty_import"
+      app:icon="@drawable/ic_file_download" />
+</LinearLayout>

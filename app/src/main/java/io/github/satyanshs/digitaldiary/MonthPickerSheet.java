@@ -34,7 +34,7 @@ import java.util.UUID;
  * {@code monthPickerSheet}).
  *
  * <p>Safe Args: {@code folderId} = the month to change, or {@code null} to create one. Opened by
- * {@link MonthFragment} ("New month" FAB, row menu "Change month") and {@link DayFragment}
+ * {@link MonthFragment} ("New month" in the latest year's heading, row menu "Change month") and {@link DayFragment}
  * (toolbar "Change month").
  *
  * <p>The user picks a year (‹ › buttons or typing, 1-9999) and one of twelve month buttons
