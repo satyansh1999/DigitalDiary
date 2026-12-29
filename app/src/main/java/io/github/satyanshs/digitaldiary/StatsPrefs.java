@@ -77,4 +77,9 @@ final class StatsPrefs {
   void saveHiddenWords(@NonNull Set<String> words) {
     mPrefs.edit().putStringSet(KEY_HIDDEN_WORDS, new HashSet<>(words)).apply();
   }
+
+  /** Forgets what comes from the diary's text, when all data is deleted. The cards stay. */
+  void clearHiddenWords() {
+    mPrefs.edit().remove(KEY_HIDDEN_WORDS).apply();
+  }
 }

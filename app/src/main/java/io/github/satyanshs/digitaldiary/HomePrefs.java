@@ -65,4 +65,11 @@ final class HomePrefs {
     for (UUID id : ids) text.append(text.length() == 0 ? "" : ",").append(id);
     mPrefs.edit().putString(RECENT_RANDOM, text.toString()).apply();
   }
+
+  /** Forgets everything, when all data is deleted. */
+  void clear() {
+    SharedPreferences.Editor edit = mPrefs.edit().remove(RECENT_RANDOM);
+    for (String key : mPrefs.getAll().keySet()) if (key.startsWith(YEAR_OPEN)) edit.remove(key);
+    edit.apply();
+  }
 }

@@ -613,6 +613,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
       BackupFlows.startExport(requireActivity());
     } else if (choice == DeleteAllDialogFragment.CHOICE_DELETE) {
       mViewModel.deleteAll();
+      new HomePrefs(requireContext()).clear();
+      new StatsPrefs(requireContext()).clearHiddenWords();
       showSnackbar(getString(R.string.all_data_deleted));
     }
   }

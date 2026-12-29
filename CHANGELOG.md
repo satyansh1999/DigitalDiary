@@ -32,12 +32,13 @@ Under the hood:
 - **Backup payload v3:** one more column, `tags`. The encryption is unchanged.
 - Drafts are kept per entry, not per month, so several new entries can be unsaved at once.
 - Search and statistics work on the loaded diary instead of SQL queries, which is what makes accents, tags and whole words possible.
-- New dependency: AndroidX WorkManager, for the automatic backup.
+- New dependency: AndroidX WorkManager, for the automatic backup. It adds the permissions `WAKE_LOCK`, `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE`; there is still no `INTERNET` permission.
 
 Bug fixes:
 - Leaving the app while an entry was being saved could leave a draft of the saved entry behind.
+- On Android 10 and newer, the reminder to export a backup did not appear when returning to the open app.
 
-TESTS_LINE
+Tests: 428 JVM tests in 42 classes, all passing. Lint: 0 errors.
 
 ## v5.1 (versionCode 6): daily writing reminder
 
