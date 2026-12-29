@@ -94,4 +94,14 @@ public class SearchSnippetTest {
     assertEquals(8, s.matchStart);
     assertFalse(SearchSnippet.ofWord("carpet", "car").hasMatch());
   }
+
+  @Test
+  public void titlesAreNeverCut() {
+    String title = "A very long title that goes on and on until at last it reaches the Café";
+    SearchSnippet s = SearchSnippet.whole(title, " CAFE");
+    assertEquals(title, s.text);
+    assertEquals("Café", match(s));
+    assertFalse(SearchSnippet.whole(title, "tea").hasMatch());
+    assertFalse(SearchSnippet.whole(title, " ").hasMatch());
+  }
 }

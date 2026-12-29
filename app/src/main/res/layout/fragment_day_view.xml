@@ -1,70 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Entry view (DayViewFragment): full date, title, a meta line (mood face and name, word count,
-  reading time), the entry's #tags as chips (tap to search) and the selectable body text. The
-  star (favourite) is in the toolbar (menu_day_view.xml).
+  Reading screen (DayViewFragment): the pages (item_entry_page.xml), one per entry, and a bar with
+  the dates of the entries before and after. Snackbars appear above the bar.
 -->
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+  <androidx.coordinatorlayout.widget.CoordinatorLayout
+      android:id="@+id/frame_entry_pages"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1">
+
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/pager_entries"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+  </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
   <LinearLayout
+      android:id="@+id/bar_entry_pages"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:orientation="vertical"
-      android:paddingHorizontal="20dp"
-      android:paddingTop="8dp"
-      android:paddingBottom="32dp">
+      android:visibility="gone"
+      tools:visibility="visible">
 
-    <TextView
-        android:id="@+id/text_entry_date"
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceTitleSmall"
-        android:textColor="?attr/colorPrimary"
-        tools:text="Sunday, 20 December 2026" />
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/text_entry_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textAppearance="?attr/textAppearanceTitleLarge"
-        android:textIsSelectable="true"
-        tools:text="Trip to the hills" />
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_previous_entry"
+          style="@style/Widget.DigitalDiary.Reading.PageButton"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:gravity="start|center_vertical"
+          android:visibility="invisible"
+          app:iconGravity="textStart"
+          tools:text="3 Dec"
+          tools:visibility="visible" />
 
-    <!-- "Good · 312 words · 2 min read", with the mood face in front (when set). -->
-    <TextView
-        android:id="@+id/text_entry_meta"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:drawablePadding="6dp"
-        android:gravity="center_vertical"
-        android:textAppearance="?attr/textAppearanceLabelLarge"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        tools:drawableStart="@drawable/ic_mood_4"
-        tools:text="Good · 312 words · 2 min read" />
-
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/chips_tags"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:visibility="gone"
-        app:chipSpacingVertical="0dp"
-        tools:visibility="visible" />
-
-    <TextView
-        android:id="@+id/text_entry_body"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:lineSpacingMultiplier="1.2"
-        android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textIsSelectable="true"
-        tools:text="Woke early and took the train." />
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_next_entry"
+          style="@style/Widget.DigitalDiary.Reading.PageButton"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:gravity="end|center_vertical"
+          android:visibility="invisible"
+          app:iconGravity="textEnd"
+          tools:text="7 Dec"
+          tools:visibility="visible" />
+    </LinearLayout>
   </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -50,6 +50,17 @@ public final class SearchSnippet {
     return around(flat, folded.originalIndex(found), folded.originalIndex(found + needle.length()));
   }
 
+  /** As {@link #of}, but with the whole text, as titles are never cut. */
+  @NonNull
+  public static SearchSnippet whole(@NonNull String text, @Nullable String query) {
+    String needle = TextFold.fold(query).trim();
+    if (needle.isEmpty()) return new SearchSnippet(text, -1, -1);
+    TextFold folded = TextFold.of(text);
+    int found = folded.text.indexOf(needle);
+    return found < 0 ? new SearchSnippet(text, -1, -1) : new SearchSnippet(text,
+        folded.originalIndex(found), folded.originalIndex(found + needle.length()));
+  }
+
   /** As {@link #of}, for a whole word ({@link SearchFilter#word}, already folded). */
   @NonNull
   public static SearchSnippet ofWord(@Nullable String text, @NonNull String word) {

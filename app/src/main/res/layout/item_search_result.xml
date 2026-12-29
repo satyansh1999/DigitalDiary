@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One search result (SearchFragment.ResultHolder): date, favourite star, title, snippet. -->
+<!-- One search result (SearchResultAdapter): date, mood, star, title, text, tags. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -16,25 +16,50 @@
       android:paddingHorizontal="16dp"
       android:paddingVertical="12dp">
 
-    <!-- The favourite star is set in code as an end compound drawable. -->
-    <TextView
-        android:id="@+id/text_result_date"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:drawablePadding="4dp"
         android:gravity="center_vertical"
-        android:textAppearance="?attr/textAppearanceLabelMedium"
-        android:textColor="?attr/colorPrimary"
-        app:drawableTint="?attr/colorTertiary"
-        tools:text="Sun, 20 Dec 2026" />
+        android:orientation="horizontal">
+
+      <TextView
+          android:id="@+id/text_result_date"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:textAppearance="?attr/textAppearanceLabelMedium"
+          android:textColor="?attr/colorPrimary"
+          tools:text="Sun, 20 Dec 2026" />
+
+      <!-- Mood face; content description "Mood: Good" set in code. -->
+      <ImageView
+          android:id="@+id/image_result_mood"
+          android:layout_width="@dimen/entry_badge_icon_size"
+          android:layout_height="@dimen/entry_badge_icon_size"
+          android:layout_marginStart="8dp"
+          android:contentDescription="@string/mood_label"
+          android:visibility="gone"
+          app:tint="?attr/colorPrimary"
+          tools:srcCompat="@drawable/ic_mood_4"
+          tools:visibility="visible" />
+
+      <ImageView
+          android:id="@+id/image_result_favourite"
+          android:layout_width="@dimen/entry_badge_icon_size"
+          android:layout_height="@dimen/entry_badge_icon_size"
+          android:layout_marginStart="4dp"
+          android:contentDescription="@string/entry_favorite_description"
+          android:visibility="gone"
+          app:srcCompat="@drawable/ic_star"
+          app:tint="?attr/colorTertiary"
+          tools:visibility="visible" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/text_result_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="2"
         android:textAppearance="?attr/textAppearanceTitleMedium"
         tools:text="Trip to the hills" />
 
@@ -48,5 +73,18 @@
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
         tools:text="Woke early and took the train. The weather was cold but clear." />
+
+    <TextView
+        android:id="@+id/text_result_tags"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:drawablePadding="4dp"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:textAppearance="?attr/textAppearanceLabelMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:text="travel, family" />
   </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One entry on the reading screen (EntryPageAdapter): full date, title, a meta line (mood face and
+  name, word count, reading time), the tags as chips (tap to search) and the selectable text.
+-->
+<io.github.satyanshs.digitaldiary.EntryPageView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+  <LinearLayout
+      android:id="@+id/content_entry"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="20dp"
+      android:paddingTop="8dp"
+      android:paddingBottom="32dp">
+
+    <TextView
+        android:id="@+id/text_entry_date"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceTitleSmall"
+        android:textColor="?attr/colorPrimary"
+        tools:text="Sunday, 20 December 2026" />
+
+    <TextView
+        android:id="@+id/text_entry_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
+        android:textIsSelectable="true"
+        tools:text="Trip to the hills" />
+
+    <!-- "Good · 312 words · 2 min read", with the mood face in front (when set). -->
+    <TextView
+        android:id="@+id/text_entry_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:drawablePadding="6dp"
+        android:gravity="center_vertical"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:drawableStart="@drawable/ic_mood_4"
+        tools:text="Good · 312 words · 2 min read" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chips_tags"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:chipSpacingVertical="0dp"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/text_entry_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:lineSpacingMultiplier="1.2"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textIsSelectable="true"
+        tools:text="Woke early and took the train." />
+  </LinearLayout>
+</io.github.satyanshs.digitaldiary.EntryPageView>

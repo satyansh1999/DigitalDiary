@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Search screen (SearchFragment): search field, filter chips, result count, results
-  (item_search_result.xml) and the idle / no-match states.
+  Search screen (SearchFragment): search field, filter chips (item_search_filter.xml), number
+  of entries, their cards (item_search_result.xml) and the text for an empty list.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -35,7 +35,9 @@
         android:maxLines="1" />
   </com.google.android.material.textfield.TextInputLayout>
 
+  <!-- The chips are added in code, in the order of SearchChips. -->
   <HorizontalScrollView
+      android:id="@+id/scroll_search_filters"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:clipToPadding="false"
@@ -46,43 +48,38 @@
         android:id="@+id/chips_search_filters"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:singleLine="true">
-
-      <com.google.android.material.chip.Chip
-          android:id="@+id/chip_favourites"
-          style="@style/Widget.Material3.Chip.Filter"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:text="@string/search_filter_favourites" />
-
-      <com.google.android.material.chip.Chip
-          android:id="@+id/chip_mood"
-          style="@style/Widget.DigitalDiary.Discover.MenuChip"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:text="@string/search_filter_mood" />
-
-      <com.google.android.material.chip.Chip
-          android:id="@+id/chip_year"
-          style="@style/Widget.DigitalDiary.Discover.MenuChip"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:text="@string/search_filter_year" />
-    </com.google.android.material.chip.ChipGroup>
+        app:singleLine="true" />
   </HorizontalScrollView>
 
-  <TextView
-      android:id="@+id/text_result_count"
+  <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginHorizontal="@dimen/screen_padding"
-      android:layout_marginTop="4dp"
-      android:accessibilityLiveRegion="polite"
-      android:textAppearance="?attr/textAppearanceLabelLarge"
-      android:textColor="?attr/colorOnSurfaceVariant"
-      android:visibility="gone"
-      tools:text="12 results"
-      tools:visibility="visible" />
+      android:gravity="center_vertical"
+      android:minHeight="48dp"
+      android:orientation="horizontal"
+      android:paddingStart="@dimen/screen_padding"
+      android:paddingEnd="8dp">
+
+    <TextView
+        android:id="@+id/text_result_count"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        tools:text="12 entries" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_clear_filters"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/search_clear_all"
+        android:visibility="gone"
+        tools:visibility="visible" />
+  </LinearLayout>
 
   <FrameLayout
       android:layout_width="match_parent"
@@ -126,7 +123,7 @@
           android:layout_marginTop="16dp"
           android:gravity="center"
           android:textAppearance="?attr/textAppearanceTitleLarge"
-          tools:text="@string/search_prompt_title" />
+          tools:text="@string/search_empty_title" />
 
       <TextView
           android:id="@+id/text_empty_search_hint"
@@ -136,7 +133,7 @@
           android:gravity="center"
           android:textAppearance="?attr/textAppearanceBodyMedium"
           android:textColor="?attr/colorOnSurfaceVariant"
-          tools:text="@string/search_prompt_hint" />
+          tools:text="@string/search_empty_hint" />
     </LinearLayout>
   </FrameLayout>
 </LinearLayout>
