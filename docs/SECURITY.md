@@ -441,7 +441,8 @@ to write. Off by default.
   it. "Skip days I wrote" only counts the entries dated today (`countEntriesOnDay`, a `COUNT(*)`);
   no entry text is read.
 - **Opening it goes through the lock.** The content intent is an immutable `PendingIntent` for
-  `LockScreenActivity`, which is not exported, with `EXTRA_WRITE_TODAY`. The lock screen notes the
+  `ReminderTapActivity`, which shows nothing and starts `LockScreenActivity` with
+  `EXTRA_WRITE_TODAY`; neither is exported. The lock screen notes the
   request with `AppLock.requestWrite`: only today's date, in memory. **It is served only after
   unlocking:** `AppLock.writeRequest()` returns 0 while the app is locked, and leaving the app or
   Lock now drops the request. After the PIN, `MainActivity` opens today's entry. If the diary is
