@@ -68,7 +68,8 @@ import java.util.List;
  *       {@link #lockNow}.</li>
  *   <li><b>Backup reminder</b>: when {@link PrivacyPrefs#shouldShowBackupReminder(long)} says a
  *       backup is due and the diary has entries, a Snackbar with an "Export" action on the home
- *       screen, at most once a day. Only inside the unlocked app; never a notification.</li>
+ *       screen, at most once a day. Only inside the unlocked app; never a notification. While the
+ *       automatic backup is on, {@link AutoBackupNotice} takes its place.</li>
  *   <li>The task's Recents label and icon follow the chosen launcher alias
  *       ({@link LauncherAliases#applyTaskDescription}).</li>
  * </ul>
@@ -170,6 +171,7 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
           mEntryCount = countEntries(summaries);
           maybeShowBackupReminder();
         });
+    AutoBackup.getInstance().getState().observe(this, state -> maybeShowBackupReminder());
   }
 
   /**
@@ -184,11 +186,13 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
     super.onStart();
     if (AppLock.isLocked()) {
       mContentRoot.setVisibility(View.INVISIBLE);
+      AutoBackupNotice.reset(this);
       startActivity(LockScreenActivity.newRelockIntent(this));
       overridePendingTransition(0, 0);
     } else {
       mContentRoot.setVisibility(View.VISIBLE);
-      maybeShowBackupReminder();
+      // Posted: since Android 10 the lifecycle counts as started only after this method.
+      mContentRoot.post(this::maybeShowBackupReminder);
     }
   }
 
@@ -261,6 +265,7 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
    */
   void lockNow() {
     AppLock.lockNow();
+    AutoBackupNotice.reset(this);
     mContentRoot.setVisibility(View.INVISIBLE);
     startActivity(LockScreenActivity.newRelockIntent(this));
     overridePendingTransition(0, 0);
@@ -308,7 +313,8 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
 
   /**
    * Shows the backup reminder on the home screen if one is due ({@link PrivacyPrefs}), the app is
-   * unlocked and visible, and the diary has entries. At most once a day.
+   * unlocked and visible, and the diary has entries. At most once a day, and never while the
+   * automatic backup is on, which only reports its own problems.
    */
   private void maybeShowBackupReminder() {
     if (mEntryCount <= 0 || AppLock.isLocked() || AppLock.writeRequest() != 0 || !isAtHome()
@@ -319,6 +325,7 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
     Fragment home = currentScreen();
     View parent = home == null ? null : home.getView();
     if (parent == null) return;
+    if (AutoBackupNotice.show(this, home, parent, REMINDER_DURATION_MS)) return;
     PrivacyPrefs prefs = PrivacyPrefs.get(this);
     long now = System.currentTimeMillis();
     if (!prefs.shouldShowBackupReminder(now)) return;

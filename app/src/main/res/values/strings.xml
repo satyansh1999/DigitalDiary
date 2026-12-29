@@ -90,14 +90,11 @@
   <string name="pref_theme">Theme</string>
   <string name="pref_category_data">Data</string>
   <string name="pref_delete_all">Delete all data</string>
-  <string name="pref_delete_all_summary">Permanently delete every month and entry</string>
   <string name="pref_category_about">About</string>
   <!-- %1$s = version name, e.g. "3.0" -->
   <string name="pref_version">Version %1$s</string>
   <string name="delete_all_pin_reason">Enter your PIN to delete all data</string>
   <string name="delete_all_title">Delete all data?</string>
-  <!-- %1$s = e.g. "3 months", %2$s = e.g. "12 entries" -->
-  <string name="delete_all_message">This permanently deletes %1$s and %2$s from this device. This can\'t be undone.\n\nExport a backup first if you might need them again.</string>
   <string name="delete_all_empty">Your diary is already empty</string>
   <string name="delete_all_count_failed">Couldn\'t count your entries. Try again.</string>
   <string name="action_export_first">Export first</string>

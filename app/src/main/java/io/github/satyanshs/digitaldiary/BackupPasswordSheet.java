@@ -1,6 +1,7 @@
 package io.github.satyanshs.digitaldiary;
 
 import android.content.DialogInterface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -14,6 +15,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -32,6 +34,8 @@ import com.google.android.material.textfield.TextInputLayout;
  *   <li><b>IMPORT</b>: one field. Submits to {@link BackupViewModel#submitImportPassword}, shows
  *       progress while decrypting, and stays open with "Wrong password." if the password check
  *       fails; closes when the import moves on (or fails for another reason).</li>
+ *   <li><b>AUTOMATIC</b>: as EXPORT, for the automatic backup: turns it on with the folder chosen
+ *       before, or changes its password ({@link AutoBackupViewModel}).</li>
  * </ul>
  * Password fields have {@code saveEnabled="false"}, the text is copied into a {@code char[]} and
  * cleared from the field when submitted, and nothing is put in a Bundle.
@@ -44,6 +48,8 @@ public class BackupPasswordSheet extends SecureBottomSheet {
   static final int RECOMMENDED_LENGTH = 12;
 
   private static final String ARG_IMPORT = "import";
+  private static final String ARG_AUTOMATIC = "automatic";
+  private static final String ARG_FOLDER = "folder";
 
   private BackupViewModel mModel;
   private boolean mImport;
@@ -62,6 +68,15 @@ public class BackupPasswordSheet extends SecureBottomSheet {
   @NonNull
   static BackupPasswordSheet newImport() {
     return create(true);
+  }
+
+  /** @param folder to turn the automatic backup on with it, or null to change its password */
+  @NonNull
+  static BackupPasswordSheet newAutomatic(@Nullable Uri folder) {
+    BackupPasswordSheet sheet = create(false);
+    sheet.requireArguments().putBoolean(ARG_AUTOMATIC, true);
+    sheet.requireArguments().putParcelable(ARG_FOLDER, folder);
+    return sheet;
   }
 
   private static BackupPasswordSheet create(boolean isImport) {
@@ -104,9 +119,16 @@ public class BackupPasswordSheet extends SecureBottomSheet {
       mPassword.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
       mModel.getState().observe(getViewLifecycleOwner(), this::onImportState);
     } else {
-      title.setText(R.string.backup_export_title);
-      body.setText(R.string.backup_export_body);
-      mPrimary.setText(R.string.backup_export_choose_location);
+      if (isAutomatic()) {
+        title.setText(R.string.auto_backup_password_title);
+        body.setText(R.string.auto_backup_password_body);
+        mPrimary.setText(folder() == null ? R.string.auto_backup_password_save
+            : R.string.auto_backup_password_turn_on);
+      } else {
+        title.setText(R.string.backup_export_title);
+        body.setText(R.string.backup_export_body);
+        mPrimary.setText(R.string.backup_export_choose_location);
+      }
       mPassword.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
       mPassword.addTextChangedListener(new TextWatcher() {
         @Override
@@ -149,6 +171,15 @@ public class BackupPasswordSheet extends SecureBottomSheet {
       dismiss();
     });
     mPassword.requestFocus();
+  }
+
+  private boolean isAutomatic() {
+    return requireArguments().getBoolean(ARG_AUTOMATIC);
+  }
+
+  @Nullable
+  private Uri folder() {
+    return BundleCompat.getParcelable(requireArguments(), ARG_FOLDER, Uri.class);
   }
 
   /** Non-blocking strength tip under the export password. */
@@ -195,6 +226,13 @@ public class BackupPasswordSheet extends SecureBottomSheet {
     confirm.clear();
     FragmentActivity activity = requireActivity();
     dismiss();
+    if (isAutomatic()) {
+      AutoBackupViewModel model = new ViewModelProvider(activity).get(AutoBackupViewModel.class);
+      Uri folder = folder();
+      if (folder == null) model.setPassword(password);
+      else model.turnOn(folder, password);
+      return;
+    }
     ((BackupHost) activity).getBackupController().onExportPasswordChosen(password);
   }
 
