@@ -93,6 +93,26 @@
         android:title="@string/pref_backup_reminder" />
   </PreferenceCategory>
 
+  <PreferenceCategory android:title="@string/pref_category_data">
+    <!-- Summaries set by SettingsFragment. -->
+    <Preference
+        android:icon="@drawable/ic_folder"
+        android:key="@string/pref_key_auto_backup"
+        android:persistent="false"
+        android:title="@string/title_auto_backup" />
+    <Preference
+        android:icon="@drawable/ic_delete"
+        android:key="@string/pref_key_trash"
+        android:persistent="false"
+        android:title="@string/title_trash" />
+    <!-- No android:title: SettingsFragment sets it in red (@string/pref_delete_all). -->
+    <Preference
+        android:icon="@drawable/ic_delete_forever"
+        android:key="@string/pref_key_delete_all"
+        android:persistent="false"
+        android:summary="@string/pref_delete_all_summary_everything" />
+  </PreferenceCategory>
+
   <PreferenceCategory android:title="@string/pref_category_appearance">
     <ListPreference
         android:defaultValue="system"
@@ -109,15 +129,6 @@
         android:key="@string/pref_key_colour_theme"
         android:persistent="false"
         android:title="@string/pref_colour_theme" />
-  </PreferenceCategory>
-
-  <PreferenceCategory android:title="@string/pref_category_data">
-    <!-- No android:title: SettingsFragment sets it in red (@string/pref_delete_all). -->
-    <Preference
-        android:icon="@drawable/ic_delete_forever"
-        android:key="@string/pref_key_delete_all"
-        android:persistent="false"
-        android:summary="@string/pref_delete_all_summary" />
   </PreferenceCategory>
 
   <PreferenceCategory android:title="@string/pref_category_about">

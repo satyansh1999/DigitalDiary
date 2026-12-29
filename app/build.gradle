@@ -70,6 +70,10 @@ dependencies {
   // needs minSdk 23.
   implementation 'androidx.lifecycle:lifecycle-process:2.9.0'
 
+  // Automatic backup while the app is closed (Upkeep). Needs no network; the newest version with
+  // minSdk 21.
+  implementation 'androidx.work:work-runtime:2.10.5'
+
   def room_version = "2.7.2"
   implementation "androidx.room:room-runtime:$room_version"
   annotationProcessor "androidx.room:room-compiler:$room_version"

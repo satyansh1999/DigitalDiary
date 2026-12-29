@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The automatic backup (AutoBackupFragment, which sets values and summaries from
+     AutoBackup.State and hides what does not matter while it is off). Nothing here is stored by
+     the preferences themselves. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <!-- What went wrong with the last backup; a tap solves it. -->
+  <Preference
+      android:icon="@drawable/ic_warning"
+      android:key="@string/pref_key_auto_problem"
+      android:persistent="false"
+      app:isPreferenceVisible="false"
+      app:singleLineTitle="false" />
+
+  <SwitchPreferenceCompat
+      android:icon="@drawable/ic_refresh"
+      android:key="@string/pref_key_auto_enabled"
+      android:persistent="false"
+      android:summary="@string/auto_backup_switch_summary"
+      android:title="@string/title_auto_backup" />
+
+  <PreferenceCategory
+      android:key="@string/pref_key_auto_status"
+      android:title="@string/auto_backup_status"
+      app:isPreferenceVisible="false">
+    <Preference
+        android:icon="@drawable/ic_check"
+        android:key="@string/pref_key_auto_last"
+        android:persistent="false"
+        android:selectable="false"
+        android:title="@string/auto_backup_last" />
+    <Preference
+        android:icon="@drawable/ic_file_upload"
+        android:key="@string/pref_key_auto_now"
+        android:persistent="false"
+        android:title="@string/auto_backup_now" />
+  </PreferenceCategory>
+
+  <PreferenceCategory
+      android:key="@string/pref_key_auto_options"
+      android:title="@string/auto_backup_options">
+    <ListPreference
+        android:icon="@drawable/ic_schedule"
+        android:key="@string/pref_key_auto_frequency"
+        android:persistent="false"
+        android:title="@string/auto_backup_frequency"
+        app:useSimpleSummaryProvider="true" />
+    <Preference
+        android:icon="@drawable/ic_folder"
+        android:key="@string/pref_key_auto_folder"
+        android:persistent="false"
+        android:title="@string/auto_backup_folder"
+        app:isPreferenceVisible="false" />
+    <Preference
+        android:icon="@drawable/ic_password"
+        android:key="@string/pref_key_auto_password"
+        android:persistent="false"
+        android:summary="@string/auto_backup_change_password_summary"
+        android:title="@string/auto_backup_change_password"
+        app:isPreferenceVisible="false" />
+    <Preference
+        android:icon="@drawable/ic_info"
+        android:persistent="false"
+        android:selectable="false"
+        android:summary="@string/auto_backup_note" />
+  </PreferenceCategory>
+</PreferenceScreen>
