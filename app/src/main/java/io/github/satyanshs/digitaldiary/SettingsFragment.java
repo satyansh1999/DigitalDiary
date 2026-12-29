@@ -612,10 +612,21 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     if (choice == DeleteAllDialogFragment.CHOICE_EXPORT) {
       BackupFlows.startExport(requireActivity());
     } else if (choice == DeleteAllDialogFragment.CHOICE_DELETE) {
-      mViewModel.deleteAll();
       new HomePrefs(requireContext()).clear();
       new StatsPrefs(requireContext()).clearHiddenWords();
-      showSnackbar(getString(R.string.all_data_deleted));
+      Context app = requireContext().getApplicationContext();
+      mViewModel.deleteAll(new DiaryRepository.ResultCallback<Void>() {
+        @Override
+        public void onSuccess(Void result) {
+          showSnackbar(app.getString(R.string.all_data_deleted));
+        }
+
+        @Override
+        public void onError(Exception e) {
+          // A toast, because the user must learn of it even after leaving this screen.
+          Toast.makeText(app, R.string.delete_all_failed, Toast.LENGTH_LONG).show();
+        }
+      });
     }
   }
 

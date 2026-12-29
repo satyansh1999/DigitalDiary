@@ -111,10 +111,6 @@ public class AppViewModel extends ViewModel {
                         @NonNull DiaryRepository.ResultCallback<Integer> callback) {
         mRepository.restore(rows, callback);
     }
-    /** Async delete of the entire table and all drafts, fire-and-forget. Irreversible. */
-    void deleteAll() {
-        mRepository.deleteAll();
-    }
     /** Async delete of the entire table and all drafts. Irreversible. */
     void deleteAll(@NonNull DiaryRepository.ResultCallback<Void> callback) {
         mRepository.deleteAll(callback);

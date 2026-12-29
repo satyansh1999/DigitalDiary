@@ -99,6 +99,7 @@
   <string name="delete_all_count_failed">Couldn\'t count your entries. Try again.</string>
   <string name="action_export_first">Export first</string>
   <string name="all_data_deleted">All data deleted</string>
+  <string name="delete_all_failed">Not everything could be deleted. Restart the phone, check its free storage and try again.</string>
 
   <!-- Theme setting: labels and the values stored in SharedPreferences (see ThemePrefs). -->
   <string name="theme_system">System default</string>

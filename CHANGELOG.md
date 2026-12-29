@@ -36,6 +36,7 @@ Under the hood:
 
 Bug fixes:
 - Leaving the app while an entry was being saved could leave a draft of the saved entry behind.
+- Delete all data said that everything was deleted even if deleting failed.
 - On Android 10 and newer, the reminder to export a backup did not appear when returning to the open app.
 
 Tests: 428 JVM tests in 42 classes and 52 instrumented tests in 11 classes, all passing. Lint: 0 errors.

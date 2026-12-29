@@ -460,13 +460,12 @@ public class DiaryRepository {
 
     /** Deletes for good what has been in the trash for {@link TrashedEntry#KEEP_MILLIS}. */
     public void purgeTrash(@NonNull ResultCallback<Integer> callback) {
-        submit(() -> mDiaryEntryDao.purgeTrash(mClock.currentTimeMillis() - TrashedEntry.KEEP_MILLIS),
-                callback);
-    }
-
-    /** Fire-and-forget {@link #deleteAll(ResultCallback)}. */
-    public void deleteAll() {
-        deleteAll(ResultCallback.ignore());
+        submit(() -> {
+            int deleted = mDiaryEntryDao.purgeTrash(
+                mClock.currentTimeMillis() - TrashedEntry.KEEP_MILLIS);
+            if (deleted > 0) checkpoint(mDb.getOpenHelper().getWritableDatabase());
+            return deleted;
+        }, callback);
     }
 
     /**
