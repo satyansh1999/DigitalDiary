@@ -723,7 +723,9 @@ public class DiaryRepository {
      * {@link DiaryEntryDAO#insertAllIgnoringConflicts(List)}. Existing rows are never changed:
      * rows whose id already exists are skipped; incoming months the diary already has are merged
      * into the existing month (B3); entries whose month folder is missing go into a folder for
-     * their month, created if needed (B6). Imported entries that were in the trash leave it.
+     * their month, created if needed (B6). An entry that is in the trash leaves it and comes back as
+     * it was when it was deleted, not as it is in the backup: that may be older, and the diary's
+     * own version always wins.
      * {@code callback} receives the counts (day entries and
      * months, see {@link ImportResult}), or the exception from {@code source} or the DB, on the
      * main thread.
@@ -734,7 +736,7 @@ public class DiaryRepository {
                 List<DiaryEntry> entries = source.read();
                 long now = mClock.currentTimeMillis();
                 ImportResult result = mDb.runInTransaction(() -> {
-                    ImportPlanner.Plan plan = ImportPlanner.plan(entries,
+                    ImportPlanner.Plan plan = ImportPlanner.plan(withTrashedVersions(entries),
                             mDiaryEntryDao.getAllFoldersNow(DiaryEntry.FOLDER_GROUP),
                             new java.util.HashSet<>(mDiaryEntryDao.getAllIdsNow()), now);
                     int added = 0;
@@ -759,6 +761,20 @@ public class DiaryRepository {
                 postError(callback, e);
             }
         });
+    }
+
+    /** {@code incoming}, with each entry that is in the trash replaced by its version there. */
+    @WorkerThread
+    @NonNull
+    private List<DiaryEntry> withTrashedVersions(@NonNull List<DiaryEntry> incoming) {
+        java.util.Set<UUID> trashed = new java.util.HashSet<>(mDiaryEntryDao.getTrashedIdsNow());
+        if (trashed.isEmpty()) return incoming;
+        List<DiaryEntry> rows = new java.util.ArrayList<>(incoming.size());
+        for (DiaryEntry row : incoming) {
+            boolean replace = !row.isFolder() && trashed.contains(row.getId());
+            rows.add(replace ? mDiaryEntryDao.getTrashedNow(row.getId()).entry : row);
+        }
+        return rows;
     }
 
     /** Runs {@code work} on the executor; result or exception goes to {@code callback} on the main thread. */

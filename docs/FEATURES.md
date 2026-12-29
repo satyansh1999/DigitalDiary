@@ -63,7 +63,7 @@ In the ⋮ menu of a month, on a long press of a year, and in Search for whateve
 
 ## Trash
 
-A deleted entry, or the entries of a deleted month, stay in **Settings > Data > Trash** for 30 days; after that they are deleted for good the next time you open the app. Each shows how many days are left. **Restore** puts an entry back exactly as it was and creates its month again if it is gone. You can also delete one for good or empty the trash. Trashed entries are not in backups, searches or statistics. Importing a backup that contains a trashed entry brings it back.
+A deleted entry, or the entries of a deleted month, stay in **Settings > Data > Trash** for 30 days; after that they are deleted for good the next time you open the app. Each shows how many days are left. **Restore** puts an entry back exactly as it was and creates its month again if it is gone. You can also delete one for good or empty the trash. Trashed entries are not in backups, searches or statistics. Importing a backup that contains a trashed entry brings it back as it was when you deleted it, even if the backup has an older version.
 
 ## Settings
 

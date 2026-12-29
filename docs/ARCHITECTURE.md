@@ -99,7 +99,7 @@ DigitalDiary/
         │                               (strings_home, strings_search, strings_stats, ...),
         │                               settings.xml, auto_backup.xml, launcher icons for the disguises
         ├── test/                       JVM unit tests (429 tests in 42 classes, plus FakeClock and InMemoryKeyValueStore)
-        └── androidTest/                Instrumented tests (52 tests in 11 classes: DAO, repository, migration,
+        └── androidTest/                Instrumented tests (53 tests in 11 classes: DAO, repository, migration,
                                         screens, dialogs, launcher aliases, crypto)
 ```
 
@@ -429,7 +429,7 @@ The [query results](#query-results-not-tables) are not tables, so changing them 
 | `loadTags(cb<List<TagUse>>)` | tags of the diary from the rows, the most recently used first | `TagsSheet` |
 | `statsRows()` | `EntryStat` rows, oldest first | `MonthFragment` |
 | `exportEntries(sink, cb<Integer>)`, `readAllNow()` | `getAllEntriesNow()` (`ORDER BY rowid`); the callback gets the number of day entries | `BackupViewModel`; `AutoBackup` (on its own thread) |
-| `importEntries(source, cb<ImportResult>)` | one transaction: `getAllFoldersNow`, `getAllIdsNow`, `ImportPlanner`, `insertAllIgnoringConflicts`, `deleteTrashedThatAreInDiary` | `BackupViewModel` |
+| `importEntries(source, cb<ImportResult>)` | one transaction: entries that are in the trash are replaced by their version there, then `getAllFoldersNow`, `getAllIdsNow`, `ImportPlanner`, `insertAllIgnoringConflicts`, `deleteTrashedThatAreInDiary` | `BackupViewModel` |
 
 `DiaryRepository.getInstance()` throws `IllegalStateException` if `init` has not run. `AppViewModel` has only a no-arg constructor (default factory). Every screen uses its own instance (`new ViewModelProvider(this)`), and `getEntry` returns a new `LiveData` per call, so screens call it once and keep the result.
 
@@ -791,7 +791,7 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.0: **429 JVM tests in 42 classes** and **52 instrumented tests in 11 classes**.
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.0: **429 JVM tests in 42 classes** and **53 instrumented tests in 11 classes**.
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
@@ -842,7 +842,7 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `DayEditFragmentTest` | Instrumented | 2 | A newer draft is offered and restored; saving an entry deleted meanwhile offers Save as new. |
 | `DayFragmentTest` | Instrumented | 2 | `FragmentScenario` with a `TestNavHostController`: the "New entry" FAB navigates to `dayEditFragment`; a new-entry draft shows the draft card. |
 | `DiaryDaoTest` | Instrumented | 10 | In-memory Room: previews (truncation, tie-break), rows with the whole text, moods of a year, stats rows, `setFavorite`, `deleteEverything`, null group, pre-v5 same-day order, counts with orphans, entries on one day. |
-| `DiaryRepositoryTest` | Instrumented | 14 | Timestamps, update of a deleted row, a failed write reported instead of crashing, month undo, drafts, `setFavorite`, saving creates or changes the month, trash (restore, 30 days, imports), import merging months and re-homing an empty-group row, export count, counts and `deleteAll`. |
+| `DiaryRepositoryTest` | Instrumented | 15 | Timestamps, update of a deleted row, a failed write reported instead of crashing, month undo, drafts, `setFavorite`, saving creates or changes the month, trash (restore, 30 days, imports), import merging months and re-homing an empty-group row, export count, counts and `deleteAll`. |
 | `DiscoverScreensTest` | Instrumented | 11 | Calendar month from the arguments, recreation, swipe and year view; search pre-fills query and filter, dates sheet; statistics opens, also on a year, and keeps its period. |
 | `LauncherAliasesDeviceTest` | Instrumented | 2 | Every alias targets the lock screen, which is not exported; switching leaves one launcher entry. |
 | `MigrationTest` | Instrumented | 3 | `MigrationTestHelper` 1 → 2 and 2 → 3 keep the data, apply defaults and add the index and the trash; the migrated database opens with Room. |

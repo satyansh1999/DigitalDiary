@@ -223,7 +223,7 @@ title over 500 characters, text over 200,000 characters, or day entry with a dat
 exist (31 February) rejects the whole import (`ENTRY_TOO_LONG`, `INVALID_DATE`), and the message
 names the entry's date, never its text. Rows are then merged by id inside one transaction
 (`ImportPlanner`): existing rows are never changed, months the diary already has are merged into the
-existing month, and entries whose month is missing get one. An imported entry leaves the trash. The result message reads "Imported: N
+existing month, and entries whose month is missing get one. An imported entry that is in the trash leaves it, with the trash's version of its text. The result message reads "Imported: N
 added, M already present" (plus "Months merged with yours: K"). Unencrypted backups from older
 versions (v2 CSV with a header row, and v1 `==>>` files) are still accepted, but only after a
 confirmation dialog that says they are not encrypted.

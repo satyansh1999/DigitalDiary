@@ -266,6 +266,10 @@ public interface DiaryEntryDAO {
     @Query("SELECT * FROM trash_table WHERE id = :id")
     TrashedEntry getTrashedNow(UUID id);
 
+    /** Blocking: the ids of everything in the trash. */
+    @Query("SELECT id FROM trash_table")
+    List<UUID> getTrashedIdsNow();
+
     /** Observes the trash, last deleted first. */
     @Query("SELECT id, `desc` AS title, substr(text, 1, 300) AS preview, year, month, day,"
             + " deleted_at FROM trash_table ORDER BY deleted_at DESC, year DESC, month DESC, day DESC")

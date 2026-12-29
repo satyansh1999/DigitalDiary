@@ -39,7 +39,7 @@ Bug fixes:
 - Delete all data said that everything was deleted even if deleting failed.
 - On Android 10 and newer, the reminder to export a backup did not appear when returning to the open app.
 
-Tests: 429 JVM tests in 42 classes and 52 instrumented tests in 11 classes, all passing. Lint: 0 errors.
+Tests: 429 JVM tests in 42 classes and 53 instrumented tests in 11 classes, all passing. Lint: 0 errors.
 
 ## v5.1 (versionCode 6): daily writing reminder
 

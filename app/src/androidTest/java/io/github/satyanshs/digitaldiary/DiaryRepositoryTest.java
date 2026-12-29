@@ -406,4 +406,27 @@ public class DiaryRepositoryTest {
     mNow += 1;
     assertEquals(Integer.valueOf(1), DiaryRepositoryTest.<Integer>call(mRepo::purgeTrash));
   }
+
+  /** Deleting an entry and importing an older backup must not lose what was written since. */
+  @Test
+  public void importBringsATrashedEntryBackWithItsLatestText() throws Exception {
+    DiaryEntryDAO dao = mDb.diaryEntryDao();
+    DiaryEntry march = folderRow(2, 2026);
+    DiaryEntry inBackup = dayRow(march.getId(), 5, 2, 2026);
+    inBackup.setText("old");
+    importRows(java.util.Arrays.asList(march, inBackup));
+    DiaryEntry changed = dao.getEntryNow(inBackup.getId());
+    changed.setText("written after the backup");
+    changed.setTags("travel");
+    DiaryRepositoryTest.<Boolean>call(cb -> mRepo.update(changed, cb));
+    DiaryRepositoryTest.<Boolean>call(cb -> mRepo.delete(changed, cb));
+
+    importRows(java.util.Arrays.asList(march, inBackup));
+
+    DiaryEntry back = dao.getEntryNow(inBackup.getId());
+    assertEquals("written after the backup", back.getText());
+    assertEquals("travel", back.getTags());
+    assertEquals(march.getId(), back.getGroup());
+    assertEquals(0, dao.countTrashNow());
+  }
 }
