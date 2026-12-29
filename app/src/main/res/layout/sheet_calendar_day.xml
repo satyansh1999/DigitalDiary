@@ -49,7 +49,6 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:layout_marginTop="16dp"
-        android:enabled="false"
         app:icon="@drawable/ic_edit_note"
         tools:text="@string/calendar_write_for_day" />
   </LinearLayout>

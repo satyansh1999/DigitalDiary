@@ -1,149 +1,168 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Statistics screen (StatsFragment): number tiles (item_stat_tile.xml, added in code), most
-  active weekday, entries per month (MonthBarChartView) and moods; or an empty state.
+  Statistics screen (StatsFragment): the period on top, which stays, and the cards below, which
+  scroll. StatsCards fills the cards and puts them in the user's order; or an empty state.
+  The cards share ids (DuplicateIncludedIds): StatsCards looks them up inside each card.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    tools:ignore="DuplicateIncludedIds">
 
-  <androidx.core.widget.NestedScrollView
-      android:id="@+id/scroll_stats"
+  <LinearLayout
+      android:id="@+id/content_stats"
       android:layout_width="match_parent"
       android:layout_height="match_parent"
+      android:orientation="vertical"
       android:visibility="gone"
       tools:visibility="visible">
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chips_stats_period"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/screen_padding"
+        app:chipSpacingVertical="0dp"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_stats_week"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/stats_week"
+          app:checkedIconVisible="false" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_stats_month"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/stats_month"
+          app:checkedIconVisible="false" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_stats_year"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/stats_year"
+          app:checkedIconVisible="false" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_stats_all"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/stats_all"
+          app:checkedIconVisible="false" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/chip_stats_own"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="@string/stats_own_dates"
+          app:checkedIconVisible="false" />
+    </com.google.android.material.chip.ChipGroup>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="@dimen/screen_padding"
-        android:paddingTop="8dp"
-        android:paddingBottom="@dimen/screen_padding">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
 
-      <GridLayout
-          android:id="@+id/grid_stat_tiles"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginHorizontal="-4dp"
-          android:columnCount="@integer/stats_tile_columns"
-          android:useDefaultMargins="false" />
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_stats_previous"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="48dp"
+          android:layout_height="48dp"
+          android:contentDescription="@string/stats_previous_period"
+          app:icon="@drawable/ic_chevron_left" />
 
       <TextView
-          android:layout_width="match_parent"
+          android:id="@+id/text_stats_period"
+          android:layout_width="0dp"
           android:layout_height="wrap_content"
-          android:layout_marginTop="4dp"
-          android:text="@string/stats_streak_hint"
-          android:textAppearance="?attr/textAppearanceBodySmall"
-          android:textColor="?attr/colorOnSurfaceVariant" />
+          android:layout_weight="1"
+          android:accessibilityLiveRegion="polite"
+          android:gravity="center"
+          android:textAppearance="?attr/textAppearanceTitleMedium"
+          tools:text="2026 so far" />
 
-      <com.google.android.material.card.MaterialCardView
-          style="@style/Widget.DigitalDiary.ListCard"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="12dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-          <TextView
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:accessibilityHeading="true"
-              android:text="@string/stats_most_active"
-              android:textAppearance="?attr/textAppearanceLabelLarge"
-              android:textColor="?attr/colorOnSurfaceVariant"
-              tools:ignore="UnusedAttribute" />
-
-          <TextView
-              android:id="@+id/text_stats_most_active"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:layout_marginTop="4dp"
-              android:textAppearance="?attr/textAppearanceTitleMedium"
-              tools:text="Sunday, 42 entries" />
-        </LinearLayout>
-      </com.google.android.material.card.MaterialCardView>
-
-      <com.google.android.material.card.MaterialCardView
-          style="@style/Widget.DigitalDiary.ListCard"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="12dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-          <TextView
-              android:id="@+id/text_stats_chart_title"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:accessibilityHeading="true"
-              android:textAppearance="?attr/textAppearanceLabelLarge"
-              android:textColor="?attr/colorOnSurfaceVariant"
-              tools:ignore="UnusedAttribute"
-              tools:text="Entries per month in 2026" />
-
-          <io.github.satyanshs.digitaldiary.MonthBarChartView
-              android:id="@+id/chart_stats_months"
-              android:layout_width="match_parent"
-              android:layout_height="@dimen/stats_chart_height"
-              android:layout_marginTop="8dp"
-              android:focusable="true" />
-        </LinearLayout>
-      </com.google.android.material.card.MaterialCardView>
-
-      <com.google.android.material.card.MaterialCardView
-          android:id="@+id/card_stats_moods"
-          style="@style/Widget.DigitalDiary.ListCard"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="12dp"
-          android:visibility="gone"
-          tools:visibility="visible">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-          <TextView
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:accessibilityHeading="true"
-              android:text="@string/stats_moods"
-              android:textAppearance="?attr/textAppearanceLabelLarge"
-              android:textColor="?attr/colorOnSurfaceVariant"
-              tools:ignore="UnusedAttribute" />
-
-          <TextView
-              android:id="@+id/text_stats_moods_hint"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:textAppearance="?attr/textAppearanceBodySmall"
-              android:textColor="?attr/colorOnSurfaceVariant"
-              tools:text="From 12 entries with a mood" />
-
-          <LinearLayout
-              android:id="@+id/rows_stats_moods"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:layout_marginTop="8dp"
-              android:orientation="vertical" />
-        </LinearLayout>
-      </com.google.android.material.card.MaterialCardView>
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_stats_next"
+          style="?attr/materialIconButtonStyle"
+          android:layout_width="48dp"
+          android:layout_height="48dp"
+          android:contentDescription="@string/stats_next_period"
+          app:icon="@drawable/ic_chevron_right" />
     </LinearLayout>
-  </androidx.core.widget.NestedScrollView>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_stats"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+      <LinearLayout
+          android:id="@+id/cards_stats"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical"
+          android:paddingHorizontal="@dimen/screen_padding"
+          android:paddingBottom="@dimen/screen_padding">
+
+        <GridLayout
+            android:id="@+id/grid_stat_tiles"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="-4dp"
+            android:columnCount="@integer/stats_tile_columns"
+            android:useDefaultMargins="false" />
+
+        <include
+            android:id="@+id/card_stats_years"
+            layout="@layout/card_stats_chart" />
+
+        <include
+            android:id="@+id/card_stats_length"
+            layout="@layout/card_stats_chart" />
+
+        <include
+            android:id="@+id/card_stats_moods"
+            layout="@layout/card_stats_moods" />
+
+        <include
+            android:id="@+id/card_stats_weekdays"
+            layout="@layout/card_stats_chart" />
+
+        <include
+            android:id="@+id/card_stats_words"
+            layout="@layout/card_stats_words" />
+
+        <include
+            android:id="@+id/card_stats_tags"
+            layout="@layout/card_stats_tags" />
+
+        <!-- Always last: the period has no entries, or all cards are hidden. -->
+        <TextView
+            android:id="@+id/text_stats_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingVertical="24dp"
+            android:textAppearance="?attr/textAppearanceBodyLarge"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone"
+            tools:text="@string/stats_period_empty" />
+      </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+  </LinearLayout>
 
   <LinearLayout
       android:id="@+id/empty_stats"

@@ -652,6 +652,11 @@ public class DiaryRepository {
         return mDiaryEntryDao.getEntryPreviewsInMonth(year, month, DiaryEntry.FOLDER_GROUP);
     }
 
+    /** @return LiveData of date and mood of the entries dated in a year, oldest first. */
+    public LiveData<List<EntryMood>> getEntryMoodsInYear(int year) {
+        return mDiaryEntryDao.getEntryMoodsInYear(year, DiaryEntry.FOLDER_GROUP);
+    }
+
     /**
      * @return LiveData of every day entry with its whole text, oldest first; filter it off the
      *     main thread with {@link EntrySearch}
