@@ -31,18 +31,8 @@
   <string name="search_hint">Search titles and text</string>
   <string name="search_filter_favourites">Favourites</string>
   <string name="search_filter_mood">Mood</string>
-  <string name="search_filter_year">Year</string>
-  <string name="search_filter_any_mood">Any mood</string>
-  <string name="search_filter_any_year">Any year</string>
-  <plurals name="search_result_count">
-    <item quantity="one">%d result</item>
-    <item quantity="other">%d results</item>
-  </plurals>
-  <string name="search_prompt_title">Search your diary</string>
-  <string name="search_prompt_hint">Find words in titles and entries, or a #tag. Filters narrow it down.</string>
   <string name="search_empty_title">No matches</string>
   <string name="search_empty_hint">Try other words or remove a filter.</string>
-  <string name="search_favourite">Favourite</string>
 
   <!-- Moods 1-5 (filter and statistics labels) -->
 

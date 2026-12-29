@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search and the reading screen. Theme attributes only. -->
+<resources>
+  <!-- Date of the entry before or after, in the bar of the reading screen. -->
+  <style name="Widget.DigitalDiary.Reading.PageButton" parent="Widget.Material3.Button.TextButton">
+    <item name="android:insetTop">0dp</item>
+    <item name="android:insetBottom">0dp</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+    <item name="iconPadding">4dp</item>
+    <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.None</item>
+  </style>
+</resources>

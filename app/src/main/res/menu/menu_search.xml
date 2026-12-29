@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toolbar of Search (SearchFragment): saves what is found; hidden when that is nothing. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+  <item
+      android:id="@+id/action_save_found"
+      android:title="@string/search_save_found"
+      android:visible="false"
+      app:showAsAction="never" />
+</menu>

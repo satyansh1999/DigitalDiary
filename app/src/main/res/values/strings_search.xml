@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search and the reading screen, v6.0. -->
+<resources>
+  <!-- Reading screen: the entries before and after; %1$s = date, e.g. "December 3" -->
+  <string name="reading_previous">Previous entry, %1$s</string>
+  <string name="reading_next">Next entry, %1$s</string>
+  <string name="reading_delete_message">It moves to the trash. You can restore it from there for 30 days.</string>
+
+  <!-- Search -->
+  <string name="search_latest">Latest entries</string>
+  <string name="search_clear_all">Clear all</string>
+  <string name="search_diary_empty_title">No entries yet</string>
+  <string name="search_diary_empty_hint">Once you have written something, you can find it here.</string>
+  <string name="search_save_found">Save as PDF or text…</string>
+  <!-- TalkBack: tags of a result; %1$s = "travel, family" -->
+  <string name="search_result_tags">Tags: %1$s</string>
+
+  <!-- Filter chips -->
+  <string name="search_filter_dates">Dates</string>
+  <string name="search_filter_tags">Tags</string>
+  <string name="search_filter_weekday">Weekday</string>
+  <string name="search_filter_word">Word</string>
+  <!-- TalkBack: a chip that filters; "Dates: 2025" -->
+  <string name="search_filter_description">%1$s: %2$s</string>
+  <!-- TalkBack: the cross and the arrow of a chip; %1$s = what the chip says -->
+  <string name="search_filter_remove">Remove filter %1$s</string>
+  <string name="search_filter_choose">Choose %1$s</string>
+  <!-- %1$s = weekday: "Mondays" -->
+  <string name="search_weekday_value">%1$ss</string>
+  <string name="search_word_value">Word: %1$s</string>
+  <plurals name="search_mood_count">
+    <item quantity="one">%d mood</item>
+    <item quantity="other">%d moods</item>
+  </plurals>
+
+  <!-- Dates sheet -->
+  <string name="search_dates_any">Any time</string>
+  <!-- %1$s = month and year -->
+  <string name="search_dates_this_month">This month, %1$s</string>
+  <string name="search_dates_this_year">This year, %1$s</string>
+  <string name="search_dates_own">Own dates</string>
+  <!-- %1$s = the dates chosen -->
+  <string name="search_dates_own_value">Own dates: %1$s</string>
+  <string name="search_dates_from">From %1$s</string>
+  <string name="search_dates_until">Until %1$s</string>
+  <string name="search_dates_between">%1$s – %2$s</string>
+
+  <!-- Tags sheet -->
+  <string name="search_tags_any">Any of these</string>
+  <string name="search_tags_all">All of these</string>
+  <string name="search_tags_none">No tags</string>
+  <string name="search_tags_find">Find a tag</string>
+  <string name="search_tags_no_match">No tag found</string>
+
+  <!-- Mood sheet -->
+  <string name="search_no_mood">No mood</string>
+</resources>
