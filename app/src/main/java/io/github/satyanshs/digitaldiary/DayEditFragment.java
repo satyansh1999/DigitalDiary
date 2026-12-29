@@ -44,6 +44,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.preference.PreferenceManager;
@@ -1338,7 +1339,7 @@ public class DayEditFragment extends Fragment {
         .show(getChildFragmentManager(), REQUEST_DELETE);
   }
 
-  /** Deletes the entry (and its drafts), then returns to the month (skipping its entry view). */
+  /** Moves the entry to the trash; the screen before (not its entry view) offers Undo. */
   private void deleteEntry() {
     DiaryEntry entry = mEntry;
     if (entry == null) { // already gone
@@ -1353,13 +1354,13 @@ public class DayEditFragment extends Fragment {
         hideKeyboard();
         mDiscardCallback.setEnabled(false);
         NavController nav = NavHostFragment.findNavController(DayEditFragment.this);
-        NavHelper.postMessage(DayEditFragment.this, R.id.dayFragment, getString(R.string.entry_deleted));
-        // Back to the month if it is on the back stack; else (opened from search or the calendar)
-        // close the editor and the deleted entry's view.
-        if (!nav.popBackStack(R.id.dayFragment, false)
-            && !nav.popBackStack(R.id.dayViewFragment, true)) {
-          nav.popBackStack();
-        }
+        FragmentManager screens = getParentFragmentManager();
+        NavBackStackEntry below = nav.getPreviousBackStackEntry();
+        boolean fromReader = below != null
+            && below.getDestination().getId() == R.id.dayViewFragment;
+        // The deleted entry's view closes too.
+        if (!fromReader || !nav.popBackStack(R.id.dayViewFragment, true)) nav.popBackStack();
+        NavHelper.showEntryDeleted(screens, mViewModel, entry.getId());
       }
 
       @Override

@@ -33,7 +33,6 @@ import com.google.android.material.snackbar.Snackbar;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.UUID;
@@ -322,7 +321,7 @@ public class DayViewFragment extends Fragment implements EntryPageAdapter.Host {
     payload.putString(PAYLOAD_ENTRY_ID, entryId.toString());
     ConfirmDialogFragment.builder(REQUEST_DELETE)
         .title(R.string.delete_entry_title)
-        .message(R.string.reading_delete_message)
+        .message(R.string.delete_entry_message)
         .positiveButton(R.string.action_delete)
         .destructive(true)
         .payload(payload)
@@ -339,8 +338,7 @@ public class DayViewFragment extends Fragment implements EntryPageAdapter.Host {
         if (!isAdded() || getView() == null) return;
         FragmentManager screens = getParentFragmentManager();
         NavHostFragment.findNavController(DayViewFragment.this).popBackStack();
-        if (!screens.isStateSaved()) screens.executePendingTransactions();
-        showUndo(screens.getPrimaryNavigationFragment(), mViewModel, entry.getId());
+        NavHelper.showEntryDeleted(screens, mViewModel, entry.getId());
       }
 
       @Override
@@ -348,17 +346,5 @@ public class DayViewFragment extends Fragment implements EntryPageAdapter.Host {
         showMessage(R.string.entry_delete_failed, Snackbar.LENGTH_LONG);
       }
     });
-  }
-
-  /** "Entry deleted · Undo" on the screen that is visible now. */
-  private static void showUndo(@Nullable Fragment screen, @NonNull AppViewModel viewModel,
-                               @NonNull UUID entryId) {
-    if (screen == null || screen.getView() == null) return;
-    List<UUID> ids = Collections.singletonList(entryId);
-    NavHelper.snackbar(screen, screen.requireView(), screen.getString(R.string.entry_deleted),
-            Snackbar.LENGTH_LONG)
-        .setAction(R.string.action_undo, v ->
-            viewModel.restoreFromTrash(ids, DiaryRepository.ResultCallback.ignore()))
-        .show();
   }
 }

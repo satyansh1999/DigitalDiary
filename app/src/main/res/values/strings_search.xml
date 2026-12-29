@@ -4,7 +4,6 @@
   <!-- Reading screen: the entries before and after; %1$s = date, e.g. "December 3" -->
   <string name="reading_previous">Previous entry, %1$s</string>
   <string name="reading_next">Next entry, %1$s</string>
-  <string name="reading_delete_message">It moves to the trash. You can restore it from there for 30 days.</string>
 
   <!-- Search -->
   <string name="search_latest">Latest entries</string>

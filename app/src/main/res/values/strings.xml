@@ -63,7 +63,7 @@
 
   <!-- Entry view -->
   <string name="delete_entry_title">Delete this entry?</string>
-  <string name="delete_entry_message">This can\'t be undone.</string>
+  <string name="delete_entry_message">It moves to the trash. You can restore it from there for 30 days.</string>
 
   <!-- Entry editor -->
   <string name="title_new_entry">New entry</string>

@@ -63,8 +63,8 @@
   <!-- ===== Month delete undo ===== -->
   <!-- Delete-month confirmation in the month screen (Undo is offered afterwards). -->
   <plurals name="delete_month_undoable_message">
-    <item quantity="one">The entry in it will be deleted too.</item>
-    <item quantity="other">All %d entries in it will be deleted too.</item>
+    <item quantity="one">The entry in it moves to the trash, where you can restore it for 30 days.</item>
+    <item quantity="other">All %d entries in it move to the trash, where you can restore them for 30 days.</item>
   </plurals>
   <string name="month_delete_failed">Couldn\'t delete the month</string>
 
