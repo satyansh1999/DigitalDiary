@@ -779,9 +779,12 @@ public class DayEditFragment extends Fragment {
     mHandler.postDelayed(mAutosave, AUTOSAVE_DELAY_MS);
   }
 
-  /** Saves the form as a draft if it has unsaved changes, else deletes any draft. */
+  /**
+   * Saves the form as a draft if it has unsaved changes, else deletes any draft. Not while a save
+   * is running: a draft written after it would offer the saved entry once more.
+   */
   private void autosaveNow() {
-    if (!mLoaded || !mDraftChecked || mClosing || mTitle == null) return;
+    if (!mLoaded || !mDraftChecked || mClosing || mState.saving || mTitle == null) return;
     if (hasUnsavedChanges()) {
       mViewModel.saveDraft(buildDraft());
     } else {
@@ -1244,6 +1247,8 @@ public class DayEditFragment extends Fragment {
   }
 
   private void startSaving() {
+    // Written before the save, which then deletes it: if the save fails, the text is still there.
+    autosaveNow();
     mState.saving = true;
     mHandler.removeCallbacks(mAutosave);
     hideKeyboard();
