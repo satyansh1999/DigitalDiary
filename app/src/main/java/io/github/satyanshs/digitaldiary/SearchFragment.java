@@ -53,8 +53,7 @@ import java.util.Objects;
  *
  * <p>Nav argument {@code query} (nullable) pre-fills the field the first time. Query and filters
  * live in {@link SearchViewModel}'s saved state, so they survive rotation and process death.
- * Data: {@link DiaryRepository#search} (title or text contains the query, case-insensitive for
- * ASCII; newest first).
+ * Data: {@link EntrySearch}.
  */
 public class SearchFragment extends Fragment {
   /** Delay between the last keystroke and the search. */
@@ -81,7 +80,8 @@ public class SearchFragment extends Fragment {
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     mSearch = new ViewModelProvider(this).get(SearchViewModel.class);
-    mSearch.initQuery(SearchFragmentArgs.fromBundle(requireArguments()).getQuery());
+    SearchFragmentArgs args = SearchFragmentArgs.fromBundle(requireArguments());
+    mSearch.init(args.getQuery(), args.getFilter());
   }
 
   @Override
@@ -200,10 +200,10 @@ public class SearchFragment extends Fragment {
   private void showChips() {
     SearchFilter filter = mSearch.getFilter();
     mFavouritesChip.setChecked(filter.favoritesOnly);
-    mMoodChip.setChecked(filter.mood != null);
-    mMoodChip.setText(filter.mood != null ? moodLabel(filter.mood) : getString(R.string.search_filter_mood));
-    mYearChip.setChecked(filter.year != null);
-    mYearChip.setText(filter.year != null ? String.valueOf(filter.year) : getString(R.string.search_filter_year));
+    mMoodChip.setChecked(!filter.moods.isEmpty());
+    mMoodChip.setText(!filter.moods.isEmpty() ? moodLabel(filter.moods.get(0)) : getString(R.string.search_filter_mood));
+    mYearChip.setChecked(filter.hasDates());
+    mYearChip.setText(filter.from != null ? String.valueOf(Days.year(filter.from)) : getString(R.string.search_filter_year));
   }
 
   private void showMoodMenu() {
@@ -216,7 +216,8 @@ public class SearchFragment extends Fragment {
     }
     popup.setOnMenuItemClickListener(item -> {
       int id = item.getItemId();
-      mSearch.setFilter(mSearch.getFilter().withMood(id == MENU_ANY ? null : id));
+      mSearch.setFilter(mSearch.getFilter().withMoods(id == MENU_ANY
+          ? Collections.<Integer>emptyList() : Collections.singletonList(id)));
       showChips();
       return true;
     });
@@ -233,7 +234,8 @@ public class SearchFragment extends Fragment {
     }
     popup.setOnMenuItemClickListener(item -> {
       int id = item.getItemId();
-      mSearch.setFilter(mSearch.getFilter().withYear(id == MENU_ANY ? null : id));
+      mSearch.setFilter(id == MENU_ANY ? mSearch.getFilter().withDates(null, null)
+          : mSearch.getFilter().withYear(id));
       showChips();
       return true;
     });
@@ -276,7 +278,7 @@ public class SearchFragment extends Fragment {
   /** One result card ({@code item_search_result.xml}). */
   private class ResultHolder extends RecyclerView.ViewHolder {
     private final TextView mDate, mTitle, mSnippet;
-    private EntryPreview mEntry;
+    private EntryRow mEntry;
 
     ResultHolder(@NonNull View itemView) {
       super(itemView);
@@ -289,7 +291,7 @@ public class SearchFragment extends Fragment {
       });
     }
 
-    void bind(@NonNull EntryPreview entry, @NonNull String query) {
+    void bind(@NonNull EntryRow entry, @NonNull String query) {
       mEntry = entry;
       String date = DateLabels.mediumDate(entry.year, entry.month, entry.day, Locale.getDefault());
       mDate.setText(date);
@@ -300,11 +302,12 @@ public class SearchFragment extends Fragment {
       if (title.isEmpty()) {
         mTitle.setText(R.string.entry_untitled);
       } else {
-        int at = SearchSnippet.indexOfIgnoreCase(title, query);
-        mTitle.setText(at < 0 ? title : highlight(mTitle, title, at, at + query.length()));
+        SearchSnippet match = SearchSnippet.of(title, query);
+        mTitle.setText(match.hasMatch()
+            ? highlight(mTitle, match.text, match.matchStart, match.matchEnd) : title);
       }
 
-      SearchSnippet snippet = SearchSnippet.of(entry.preview, query);
+      SearchSnippet snippet = SearchSnippet.of(entry.text, query);
       mSnippet.setVisibility(snippet.text.trim().isEmpty() ? View.GONE : View.VISIBLE);
       mSnippet.setText(snippet.hasMatch()
           ? highlight(mSnippet, snippet.text, snippet.matchStart, snippet.matchEnd)
@@ -313,21 +316,21 @@ public class SearchFragment extends Fragment {
   }
 
   /** Result list; rebinding everything when the query changes keeps the highlights right. */
-  private class ResultAdapter extends ListAdapter<EntryPreview, ResultHolder> {
+  private class ResultAdapter extends ListAdapter<EntryRow, ResultHolder> {
     private String mQuery = "";
 
     ResultAdapter() {
-      super(new DiffUtil.ItemCallback<EntryPreview>() {
+      super(new DiffUtil.ItemCallback<EntryRow>() {
         @Override
-        public boolean areItemsTheSame(@NonNull EntryPreview a, @NonNull EntryPreview b) {
+        public boolean areItemsTheSame(@NonNull EntryRow a, @NonNull EntryRow b) {
           return a.id.equals(b.id);
         }
 
         @Override
-        public boolean areContentsTheSame(@NonNull EntryPreview a, @NonNull EntryPreview b) {
+        public boolean areContentsTheSame(@NonNull EntryRow a, @NonNull EntryRow b) {
           return a.year == b.year && a.month == b.month && a.day == b.day
               && a.favorite == b.favorite && Objects.equals(a.title, b.title)
-              && Objects.equals(a.preview, b.preview);
+              && Objects.equals(a.text, b.text);
         }
       });
     }

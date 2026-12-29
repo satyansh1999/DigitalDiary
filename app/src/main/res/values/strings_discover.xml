@@ -71,8 +71,6 @@
   <string name="calendar_write_for_day">Write an entry for this day</string>
   <string name="calendar_write_another">Write another entry</string>
   <!-- %1$s = month and year -->
-  <string name="calendar_create_month_hint">%1$s isn\'t in your diary yet.</string>
-  <string name="calendar_create_month">Create %1$s and write</string>
 
   <!-- Statistics -->
   <string name="stats_entries">Entries</string>

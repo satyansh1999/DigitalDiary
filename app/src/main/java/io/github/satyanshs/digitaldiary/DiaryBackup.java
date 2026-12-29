@@ -18,23 +18,28 @@ import java.util.UUID;
  * decrypts {@code .ddbackup} files and still accepts unencrypted CSV and legacy {@code ==>>}
  * files from older versions (after the user confirms), passing their text to {@link #read}.
  *
- * <h2>Current format, header v2 (written by {@link #write} since v5.0)</h2>
+ * <h2>Current format, header v3 (written by {@link #write} since v6.0)</h2>
  * Standard CSV (RFC 4180 quoting; a small reader/writer in this class since v5.0, replacing the
  * opencsv library, same output byte for byte), UTF-8 when used by
  * {@link BackupFiles}. The first row is the header, then one row per {@code diary_table} row
  * (month folders and day entries alike):
  * <pre>
- *   "day","month","year","id","group","desc","text","created_at","updated_at","favorite","mood"
- *   "1","0","2021","&lt;uuid&gt;","843e44ed-6e97-4930-858f-12ead8dea0bf","","","0","0","0",""
+ *   "day","month","year","id","group","desc","text","created_at","updated_at","favorite","mood","tags"
+ *   "1","0","2021","&lt;uuid&gt;","843e44ed-6e97-4930-858f-12ead8dea0bf","","","0","0","0","",""
  *   "14","0","2021","&lt;uuid&gt;","&lt;folder uuid&gt;","Title","Body, with ""quotes""
- *   and newlines","1734690000000","1734690100000","1","4"
+ *   and newlines","1734690000000","1734690100000","1","4","family"
  * </pre>
  * {@code created_at}/{@code updated_at} are epoch milliseconds ({@code 0} = unknown),
- * {@code favorite} is {@code 0} or {@code 1}, {@code mood} is {@code 1}-{@code 5} or empty (none).
+ * {@code favorite} is {@code 0} or {@code 1}, {@code mood} is {@code 1}-{@code 5} or empty (none),
+ * {@code tags} are the added tags separated by {@code \n} ({@link Tags#encode}); #words are in the
+ * text and not repeated there. Entries in the trash are not part of a backup.
+ *
+ * <h2>Header v2 (read-only, files exported by v5.0 and v5.1)</h2>
+ * The same without {@code tags}.
  *
  * <h2>Header v1 (read-only, files exported by v2.0-v4.0)</h2>
- * The same without the last four columns: {@code "day","month","year","id","group","desc","text"}.
- * Rows read from it get the defaults (timestamps 0, not a favourite, no mood).
+ * The same without the last five columns: {@code "day","month","year","id","group","desc","text"}.
+ * Rows read from it get the defaults (timestamps 0, not a favourite, no mood, no tags).
  * {@link #HEADER_V1} files are still read; the header decides how many fields each row has.
  * Drafts ({@link EntryDraft}) are never part of a backup.
  * Every field is quoted; quotes inside a field are doubled; commas, newlines and any other text
@@ -59,7 +64,7 @@ import java.util.UUID;
  * <h2>Validation</h2>
  * {@link #read} parses and validates the whole file before returning, and throws
  * {@link BackupFormatException} on the first bad row, so callers can import all-or-nothing.
- * Each row needs exactly as many fields as the header (7 or 11); day 1-31, month 0-11, year
+ * Each row needs exactly as many fields as the header (7, 11 or 12); day 1-31, month 0-11, year
  * 1-9999 (integers); id a UUID; group a UUID or empty; timestamps integers &ge; 0; favorite 0/1;
  * mood empty or 1-5. An empty {@code group} is repaired (see {@link #parseRow}).
  *
@@ -76,8 +81,12 @@ public final class DiaryBackup {
     public static final String[] HEADER_V1 = {"day", "month", "year", "id", "group", "desc", "text"};
 
     /** Header row of the current format (v5.0+); also the column order of every data row. */
-    public static final String[] HEADER = {"day", "month", "year", "id", "group", "desc", "text",
+    public static final String[] HEADER_V2 = {"day", "month", "year", "id", "group", "desc", "text",
             "created_at", "updated_at", "favorite", "mood"};
+
+    /** Columns written since 6.0: {@link #HEADER_V2} plus the added tags ({@link Tags#encode}). */
+    public static final String[] HEADER = {"day", "month", "year", "id", "group", "desc", "text",
+            "created_at", "updated_at", "favorite", "mood", "tags"};
 
     /** Field delimiter of the legacy (pre-v2.0) format. */
     static final String LEGACY_DELIMITER = "==>>";
@@ -163,7 +172,8 @@ public final class DiaryBackup {
                 String.valueOf(entry.getCreatedAt()),
                 String.valueOf(entry.getUpdatedAt()),
                 entry.isFavorite() ? "1" : "0",
-                entry.getMood() == null ? "" : String.valueOf(entry.getMood())
+                entry.getMood() == null ? "" : String.valueOf(entry.getMood()),
+                entry.getTags()
         };
     }
 
@@ -176,7 +186,8 @@ public final class DiaryBackup {
         List<String[]> records = parseCsv(content);
         String[] header = records.isEmpty() ? null : records.get(0);
         if (header == null
-                || !(Arrays.equals(HEADER, header) || Arrays.equals(HEADER_V1, header))) {
+                || !(Arrays.equals(HEADER, header) || Arrays.equals(HEADER_V2, header)
+                        || Arrays.equals(HEADER_V1, header))) {
             throw new BackupFormatException("Unexpected header row");
         }
         final int fieldCount = header.length;
@@ -306,7 +317,7 @@ public final class DiaryBackup {
         entry.setGroup(group.isEmpty() ? UUID.randomUUID() : parseUuid(group, "group", where));
         entry.setDesc(row[5]);
         entry.setText(row[6]);
-        if (fieldCount == HEADER.length) {
+        if (fieldCount >= HEADER_V2.length) {
             entry.setCreatedAt(parseLong(row[7], "created_at", where));
             entry.setUpdatedAt(parseLong(row[8], "updated_at", where));
             entry.setFavorite(parseInt(row[9], 0, 1, "favorite", where) == 1);
@@ -314,6 +325,7 @@ public final class DiaryBackup {
             entry.setMood(mood.isEmpty() ? null
                     : parseInt(mood, DiaryEntry.MOOD_MIN, DiaryEntry.MOOD_MAX, "mood", where));
         }
+        if (fieldCount >= HEADER.length) entry.setTags(Tags.encode(Tags.decode(row[11])));
         return entry;
     }
 

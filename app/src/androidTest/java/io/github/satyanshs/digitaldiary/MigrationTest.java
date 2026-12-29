@@ -24,8 +24,8 @@ import java.util.UUID;
 
 /**
  * Instrumented test of {@link Migrations}: creates a database with the exported schema 1
- * ({@code app/schemas/.../1.json}), seeds it like v4.0 would, migrates to 2 and lets
- * {@link MigrationTestHelper} validate the result against schema 2. Then opens it with Room as
+ * ({@code app/schemas/.../1.json}), seeds it like v4.0 would, migrates it and lets
+ * {@link MigrationTestHelper} validate the result against the exported schemas. Then opens it with Room as
  * the app does. Run with {@code ./gradlew connectedDebugAndroidTest}.
  */
 @RunWith(AndroidJUnit4.class)
@@ -84,6 +84,40 @@ public class MigrationTest {
       assertEquals(0, c.getInt(0));
     }
     v2.close();
+  }
+
+  @Test
+  public void migrate2To3_keepsEntriesAndDraftsAndAddsTagsAndTrash() throws Exception {
+    try (SupportSQLiteDatabase v2 = helper.createDatabase(DB, 2)) {
+      insertV1(v2, ENTRY, FOLDER, "Title", "Body #tag", 14, 2, 2024);
+      v2.execSQL("UPDATE diary_table SET mood = 4, favorite = 1, created_at = 5, updated_at = 6");
+      v2.execSQL("INSERT INTO entry_draft (draft_key, folder_id, text, year, month, day, favorite,"
+          + " updated_at) VALUES (?, ?, 'unsaved', 2024, 2, 15, 0, 9)",
+          new Object[]{FOLDER + "/new", FOLDER.toString()});
+    }
+    SupportSQLiteDatabase v3 = helper.runMigrationsAndValidate(DB, 3, true,
+        Migrations.MIGRATION_2_3);
+    try (Cursor c = v3.query("SELECT `desc`, text, mood, favorite, created_at, updated_at, tags"
+        + " FROM diary_table")) {
+      assertTrue(c.moveToFirst());
+      assertEquals("Title", c.getString(0));
+      assertEquals("Body #tag", c.getString(1));
+      assertEquals(4, c.getInt(2));
+      assertEquals(1, c.getInt(3));
+      assertEquals(5L, c.getLong(4));
+      assertEquals(6L, c.getLong(5));
+      assertEquals("", c.getString(6));
+    }
+    try (Cursor c = v3.query("SELECT text, tags FROM entry_draft")) {
+      assertTrue(c.moveToFirst());
+      assertEquals("unsaved", c.getString(0));
+      assertEquals("", c.getString(1));
+    }
+    try (Cursor c = v3.query("SELECT COUNT(*) FROM trash_table")) {
+      assertTrue(c.moveToFirst());
+      assertEquals(0, c.getInt(0));
+    }
+    v3.close();
   }
 
   /** Opens the migrated file through Room exactly as the app does and reads it with the DAO. */

@@ -1,23 +1,19 @@
 package io.github.satyanshs.digitaldiary;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.Transformations;
 import androidx.lifecycle.ViewModel;
 
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.List;
 
 /**
  * State of the calendar screen ({@link CalendarFragment}) and its day sheet
  * ({@link CalendarDaySheet}): the month shown (saved state, so it survives rotation and process
- * death), the entries dated in that month, and the diary's month folders (to know whether a day
- * can get a new entry without creating its month first).
+ * death) and the entries dated in that month.
  */
 public class CalendarViewModel extends ViewModel {
   // Keys must differ from the nav arguments "year"/"month", which the SavedStateHandle also holds.
@@ -44,8 +40,7 @@ public class CalendarViewModel extends ViewModel {
     mState = state;
     mRepository = DiaryRepository.getInstance();
     mMonthEntries = Transformations.switchMap(mShown, ym ->
-        Transformations.map(mRepository.search(null, SearchFilter.NONE.withYear(ym.year)),
-            rows -> inMonth(rows, ym.month)));
+        mRepository.getEntryPreviewsInMonth(ym.year, ym.month));
   }
 
   /**
@@ -102,31 +97,5 @@ public class CalendarViewModel extends ViewModel {
   @NonNull
   public LiveData<List<EntryPreview>> getMonthEntries() {
     return mMonthEntries;
-  }
-
-  /** All month folders. */
-  @NonNull
-  public LiveData<List<DiaryEntry>> getFolders() {
-    return mRepository.getAllFolders();
-  }
-
-  @NonNull
-  static List<EntryPreview> inMonth(@Nullable List<EntryPreview> rows, int month) {
-    if (rows == null) return Collections.emptyList();
-    List<EntryPreview> result = new ArrayList<>();
-    for (EntryPreview row : rows) {
-      if (row.month == month) result.add(row);
-    }
-    return result;
-  }
-
-  /** @return the folder of {@code month}/{@code year}, or null. */
-  @Nullable
-  static DiaryEntry findFolder(@Nullable List<DiaryEntry> folders, int year, int month) {
-    if (folders == null) return null;
-    for (DiaryEntry folder : folders) {
-      if (folder.getYear() == year && folder.getMonth() == month) return folder;
-    }
-    return null;
   }
 }

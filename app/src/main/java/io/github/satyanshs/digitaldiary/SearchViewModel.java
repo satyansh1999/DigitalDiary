@@ -24,9 +24,7 @@ import java.util.List;
 public class SearchViewModel extends ViewModel {
   // Keys must differ from the screen's nav arguments, which the SavedStateHandle also holds.
   private static final String KEY_QUERY = "search_query";
-  private static final String KEY_FAVOURITES = "search_favourites";
-  private static final String KEY_MOOD = "search_mood";
-  private static final String KEY_YEAR = "search_year";
+  private static final String KEY_FILTER = "search_filter";
   private static final String KEY_INITIALISED = "search_initialised";
 
   /** What is being searched for. */
@@ -48,9 +46,9 @@ public class SearchViewModel extends ViewModel {
   /** Rows found for a {@link Request}. */
   public static final class Results {
     @NonNull public final Request request;
-    @NonNull public final List<EntryPreview> rows;
+    @NonNull public final List<EntryRow> rows;
 
-    Results(@NonNull Request request, @NonNull List<EntryPreview> rows) {
+    Results(@NonNull Request request, @NonNull List<EntryRow> rows) {
       this.request = request;
       this.rows = rows;
     }
@@ -74,23 +72,21 @@ public class SearchViewModel extends ViewModel {
     mState = state;
     mRepository = repository;
     mRequest.setValue(currentRequest());
-    mResults = Transformations.switchMap(mRequest, request -> {
-      if (request.isIdle()) {
-        return new MutableLiveData<>(new Results(request, Collections.<EntryPreview>emptyList()));
-      }
-      return Transformations.map(mRepository.search(request.query, request.filter),
-          rows -> new Results(request, rows == null ? Collections.<EntryPreview>emptyList() : rows));
-    });
+    mResults = Transformations.switchMap(mRequest, request -> Transformations.map(
+        mRepository.getRows(), rows -> new Results(request, rows == null
+            ? Collections.<EntryRow>emptyList()
+            : EntrySearch.find(rows, request.query, request.filter))));
     MediatorLiveData<List<Integer>> years = new MediatorLiveData<>();
     years.addSource(mRepository.statsRows(), rows -> years.setValue(distinctYears(rows)));
     mYears = years;
   }
 
-  /** Sets the query from the screen's {@code query} argument, the first time only. */
-  void initQuery(@Nullable String query) {
+  /** Sets query and filter from the screen's arguments, the first time only. */
+  void init(@Nullable String query, @Nullable String filter) {
     if (Boolean.TRUE.equals(mState.get(KEY_INITIALISED))) return;
     mState.set(KEY_INITIALISED, true);
     if (query != null) setQuery(query);
+    setFilter(SearchFilter.decode(filter));
   }
 
   @NonNull
@@ -112,11 +108,7 @@ public class SearchViewModel extends ViewModel {
 
   @NonNull
   public SearchFilter getFilter() {
-    Boolean favourites = mState.get(KEY_FAVOURITES);
-    Integer mood = mState.get(KEY_MOOD);
-    Integer year = mState.get(KEY_YEAR);
-    return SearchFilter.NONE.withFavoritesOnly(Boolean.TRUE.equals(favourites))
-        .withMood(mood).withYear(year);
+    return SearchFilter.decode(mState.get(KEY_FILTER));
   }
 
   public void setQuery(@NonNull String query) {
@@ -127,9 +119,7 @@ public class SearchViewModel extends ViewModel {
 
   public void setFilter(@NonNull SearchFilter filter) {
     if (filter.equals(getFilter())) return;
-    mState.set(KEY_FAVOURITES, filter.favoritesOnly);
-    mState.set(KEY_MOOD, filter.mood);
-    mState.set(KEY_YEAR, filter.year);
+    mState.set(KEY_FILTER, filter.encode());
     mRequest.setValue(currentRequest());
   }
 

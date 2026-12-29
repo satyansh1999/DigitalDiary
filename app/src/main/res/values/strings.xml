@@ -75,8 +75,6 @@
   <string name="entry_date_description">Entry date: %1$s. Change date</string>
   <string name="entry_added">Entry added</string>
   <string name="entry_updated">Entry updated</string>
-  <string name="discard_title">Discard changes?</string>
-  <string name="discard_message">Your changes to this entry will be lost.</string>
 
   <!-- Settings -->
   <string name="title_settings">Settings</string>

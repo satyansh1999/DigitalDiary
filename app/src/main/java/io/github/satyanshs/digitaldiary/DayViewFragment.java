@@ -27,6 +27,7 @@ import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -119,7 +120,7 @@ public class DayViewFragment extends Fragment {
         if (item.getItemId() == R.id.action_edit_entry) {
           if (mEntry != null) {
             DayViewFragmentDirections.EditEntryAction action =
-                DayViewFragmentDirections.editEntryAction(mEntry.getGroup());
+                DayViewFragmentDirections.editEntryAction();
             action.setEntryId(mEntryId);
             NavHelper.navigate(DayViewFragment.this, action);
           }
@@ -148,7 +149,7 @@ public class DayViewFragment extends Fragment {
     mBody.setText(text);
     mBody.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     showMeta(entry.getMood(), WordCount.count(text), locale);
-    showTags(HashtagParser.parse(title + "\n" + text));
+    showTags(Tags.of(entry));
   }
 
   /** "Good · 312 words · 2 min read" with the mood face; just the words line without a mood. */
@@ -193,14 +194,14 @@ public class DayViewFragment extends Fragment {
     mShownTags = tags;
     mTags.removeAllViews();
     for (String tag : tags) {
-      String query = HashtagParser.query(tag);
       Chip chip = new Chip(requireContext(), null,
           com.google.android.material.R.attr.chipStyle);
-      chip.setText(query);
-      chip.setContentDescription(getString(R.string.tag_search_description, query));
+      chip.setText(tag);
+      chip.setContentDescription(getString(R.string.tag_search_description, tag));
       chip.setOnClickListener(v -> {
         DayViewFragmentDirections.SearchTagAction action = DayViewFragmentDirections.searchTagAction();
-        action.setQuery(query);
+        action.setFilter(SearchFilter.NONE.withTags(Collections.singletonList(tag),
+            SearchFilter.TagMode.ANY).encode());
         NavHelper.navigate(this, action);
       });
       mTags.addView(chip);

@@ -28,7 +28,6 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.DiffUtil;
@@ -66,8 +65,7 @@ import java.util.UUID;
  * also shows its full date.
  *
  * <p>Deleting an entry: swipe it left or right, or long-press it and pick Delete (Edit is there
- * too). The full row is read first, then deleted, and a Snackbar offers Undo, which inserts the
- * same row again (same id and timestamps). The same actions are offered to TalkBack as custom
+ * too). The entry goes to the trash and a Snackbar offers Undo, which puts it back unchanged. The same actions are offered to TalkBack as custom
  * accessibility actions.
  *
  * <p>Deleting the month ({@link ConfirmDialogFragment}, survives rotation) uses
@@ -75,10 +73,9 @@ import java.util.UUID;
  * deleted" with Undo ({@link AppViewModel#restore}) on the activity's root, so it stays visible on
  * the home screen; it is dismissed when the user navigates elsewhere.
  *
- * <p>Unsaved draft card: if the editor left a draft (crash, process kill, lockout) for a new entry
- * in this month, or the most recent draft is for an entry of this month and newer than it, a card
- * offers "Continue" (opens the editor, which restores the draft without asking; see
- * {@link DayEditFragment#KEY_RESTORE_DRAFT}) or "Discard". Checked in {@link #onResume}.
+ * <p>Unsaved draft card: if the editor left a draft (crash, process kill, lockout) of a new entry
+ * dated in this month or of one of its entries, a card offers "Continue" (opens the editor, which
+ * restores the draft without asking) or "Discard". Checked in {@link #onResume}.
  * Uses a fragment-scoped {@link AppViewModel}.
  */
 public class DayFragment extends Fragment {
@@ -86,6 +83,7 @@ public class DayFragment extends Fragment {
   private static final String REQUEST_DISCARD_DRAFT = "day_discard_draft";
   private static final String PAYLOAD_TITLE = "title";
   private static final String PAYLOAD_ENTRY_ID = "entryId";
+  private static final String PAYLOAD_DRAFT_KEY = "draftKey";
   /** How long "March 2026 deleted · Undo" stays (here and on the home screen). */
   static final int MONTH_UNDO_DURATION_MS = 6000;
 
@@ -119,8 +117,9 @@ public class DayFragment extends Fragment {
     });
     getChildFragmentManager().setFragmentResultListener(REQUEST_DISCARD_DRAFT, this, (key, result) -> {
       if (ConfirmDialogFragment.isConfirmed(result)) {
-        String entryId = ConfirmDialogFragment.payload(result).getString(PAYLOAD_ENTRY_ID);
-        discardDraft(entryId == null ? null : UUID.fromString(entryId));
+        Bundle payload = ConfirmDialogFragment.payload(result);
+        String entryId = payload.getString(PAYLOAD_ENTRY_ID);
+        discardDraft(entryId == null ? null : UUID.fromString(entryId), payload.getString(PAYLOAD_DRAFT_KEY));
       }
     });
   }
@@ -154,7 +153,9 @@ public class DayFragment extends Fragment {
 
     mFolderLiveData.observe(getViewLifecycleOwner(), folder -> {
       if (folder == null) return; // not loaded yet, or just deleted (this screen is closing)
+      boolean first = mFolder == null;
       mFolder = folder;
+      if (first) checkForDraft();
       String title = DateLabels.monthYear(folder.getMonth(), folder.getYear(), Locale.getDefault());
       NavHelper.setTitle(this, title);
       mEmptyTitle.setText(getString(R.string.empty_entries_title, title));
@@ -199,54 +200,44 @@ public class DayFragment extends Fragment {
     checkForDraft();
   }
 
-  /** Opens the editor for a new entry in this month. @return true if it navigated */
-  private boolean addEntry() {
-    return NavHelper.navigate(this, DayFragmentDirections.addEntryAction(mFolderId));
+  /** Opens the editor for a new entry in this month: today, or the 1st of another month. */
+  private void addEntry() {
+    if (mFolder == null) return; // not loaded yet
+    int today = Days.today();
+    int[] date = DateLabels.defaultEntryDate(mFolder.getYear(), mFolder.getMonth(),
+        Days.year(today), Days.month(today), Days.day(today));
+    DayFragmentDirections.AddEntryAction action = DayFragmentDirections.addEntryAction();
+    action.setDate(Days.number(date[0], date[1], date[2]));
+    NavHelper.navigate(this, action);
   }
 
-  /** Opens the editor for an existing entry. @return true if it navigated */
-  private boolean editEntry(@NonNull UUID entryId) {
-    DayFragmentDirections.EditEntryAction action = DayFragmentDirections.editEntryAction(mFolderId);
+  /** Opens the editor for an existing entry. */
+  private void editEntry(@NonNull UUID entryId) {
+    DayFragmentDirections.EditEntryAction action = DayFragmentDirections.editEntryAction();
     action.setEntryId(entryId);
-    return NavHelper.navigate(this, action);
+    NavHelper.navigate(this, action);
   }
 
   // ===== Draft card =====
 
-  /** Shows the card for a new-entry draft of this month, or the latest draft if it is for one of its entries. */
+  /** Shows the card for the last saved draft of this month: a new entry or changes to one. */
   private void checkForDraft() {
-    mViewModel.getDraft(mFolderId, null, new DiaryRepository.ResultCallback<EntryDraft>() {
+    mViewModel.getOpenDrafts(new DiaryRepository.ResultCallback<List<EntryDraft>>() {
       @Override
-      public void onSuccess(@Nullable EntryDraft draft) {
-        if (getView() == null) return;
-        if (DraftPolicy.hasContent(draft)) {
-          showDraftCard(draft, null);
-        } else {
-          checkForEntryDraft();
+      public void onSuccess(@NonNull List<EntryDraft> drafts) {
+        if (getView() == null || mFolder == null) return;
+        for (EntryDraft draft : drafts) {
+          if (draft.entryId == null) {
+            if (draft.year == mFolder.getYear() && draft.month == mFolder.getMonth()) {
+              showDraftCard(draft, null);
+              return;
+            }
+          } else if (mFolderId.equals(draft.folderId)) {
+            observeOnce(mViewModel.getEntry(draft.entryId), entry -> showDraftCard(draft, entry));
+            return;
+          }
         }
-      }
-
-      @Override
-      public void onError(@NonNull Exception e) {
         showDraftCard(null, null);
-      }
-    });
-  }
-
-  private void checkForEntryDraft() {
-    mViewModel.getLatestDraft(new DiaryRepository.ResultCallback<EntryDraft>() {
-      @Override
-      public void onSuccess(@Nullable EntryDraft draft) {
-        if (getView() == null) return;
-        if (draft == null || draft.entryId == null || !mFolderId.equals(draft.folderId)) {
-          showDraftCard(null, null);
-          return;
-        }
-        observeOnce(mViewModel.getEntry(draft.entryId), entry -> {
-          if (getView() == null) return;
-          boolean offer = entry != null && DraftPolicy.shouldOfferForEntry(draft, entry);
-          showDraftCard(offer ? draft : null, entry);
-        });
       }
 
       @Override
@@ -279,11 +270,11 @@ public class DayFragment extends Fragment {
   private void continueDraft() {
     EntryDraft draft = mDraft;
     if (draft == null) return;
-    NavBackStackEntry current = NavHostFragment.findNavController(this).getCurrentBackStackEntry();
-    if (current == null) return;
-    current.getSavedStateHandle().set(DayEditFragment.KEY_RESTORE_DRAFT, true);
-    boolean opened = draft.entryId == null ? addEntry() : editEntry(draft.entryId);
-    if (!opened) current.getSavedStateHandle().remove(DayEditFragment.KEY_RESTORE_DRAFT);
+    DayFragmentDirections.EditEntryAction action = DayFragmentDirections.editEntryAction();
+    action.setEntryId(draft.entryId);
+    action.setDraftKey(draft.entryId == null ? draft.key : null);
+    action.setRestoreDraft(true);
+    NavHelper.navigate(this, action);
   }
 
   private void confirmDiscardDraft() {
@@ -291,6 +282,7 @@ public class DayFragment extends Fragment {
     if (draft == null) return;
     Bundle payload = new Bundle();
     if (draft.entryId != null) payload.putString(PAYLOAD_ENTRY_ID, draft.entryId.toString());
+    payload.putString(PAYLOAD_DRAFT_KEY, draft.key);
     ConfirmDialogFragment.builder(REQUEST_DISCARD_DRAFT)
         .title(R.string.draft_discard_title)
         .message(R.string.draft_discard_message)
@@ -300,8 +292,8 @@ public class DayFragment extends Fragment {
         .show(getChildFragmentManager(), REQUEST_DISCARD_DRAFT);
   }
 
-  private void discardDraft(@Nullable UUID entryId) {
-    mViewModel.clearDraft(mFolderId, entryId);
+  private void discardDraft(@Nullable UUID entryId, @Nullable String draftKey) {
+    mViewModel.clearDraft(entryId, draftKey);
     showDraftCard(null, null);
     View view = getView();
     if (view != null) {
@@ -312,8 +304,7 @@ public class DayFragment extends Fragment {
   // ===== Deleting =====
 
   /**
-   * Reads the full row of {@code preview} (the list only has previews), deletes it and offers
-   * Undo, which re-inserts the same row (same id and timestamps).
+   * Moves the entry to the trash and offers Undo, which puts it back as it was.
    */
   private void deleteWithUndo(@NonNull EntryPreview preview) {
     observeOnce(mViewModel.getEntry(preview.id), entry -> {
@@ -327,7 +318,8 @@ public class DayFragment extends Fragment {
           View view = getView();
           if (view == null) return;
           NavHelper.snackbar(DayFragment.this, view, getString(R.string.entry_deleted), Snackbar.LENGTH_LONG)
-              .setAction(R.string.action_undo, v -> mViewModel.insert(entry))
+              .setAction(R.string.action_undo, v -> mViewModel.restoreFromTrash(
+                  Collections.singletonList(entry.getId()), DiaryRepository.ResultCallback.ignore()))
               .show();
         }
 

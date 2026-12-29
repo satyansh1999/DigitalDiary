@@ -18,7 +18,8 @@ public final class DraftPolicy {
    */
   public static boolean hasContent(@Nullable EntryDraft draft) {
     if (draft == null) return false;
-    return !isBlank(draft.title) || !isBlank(draft.text) || draft.mood != null || draft.favorite;
+    return !isBlank(draft.title) || !isBlank(draft.text) || draft.mood != null || draft.favorite
+        || !draft.tags.isEmpty();
   }
 
   /**
@@ -34,7 +35,8 @@ public final class DraftPolicy {
         || draft.year != entry.getYear() || draft.month != entry.getMonth()
         || draft.day != entry.getDay()
         || !same(draft.mood, entry.getMood())
-        || draft.favorite != entry.isFavorite();
+        || draft.favorite != entry.isFavorite()
+        || !draft.tags.equals(entry.getTags());
   }
 
   private static boolean isBlank(@Nullable String s) {

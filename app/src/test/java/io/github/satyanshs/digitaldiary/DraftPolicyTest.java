@@ -26,7 +26,7 @@ public class DraftPolicyTest {
 
   /** A draft identical to {@code e}, saved at {@code updatedAt}. */
   private static EntryDraft draftOf(DiaryEntry e, long updatedAt) {
-    EntryDraft d = new EntryDraft(FOLDER, e.getId());
+    EntryDraft d = EntryDraft.forEntry(e.getId(), FOLDER);
     d.title = e.getDesc();
     d.text = e.getText();
     d.year = e.getYear();
@@ -34,6 +34,7 @@ public class DraftPolicyTest {
     d.day = e.getDay();
     d.mood = e.getMood();
     d.favorite = e.isFavorite();
+    d.tags = e.getTags();
     d.updatedAt = updatedAt;
     return d;
   }
@@ -41,7 +42,7 @@ public class DraftPolicyTest {
   @Test
   public void newEntryDraftNeedsContent() {
     assertFalse(DraftPolicy.hasContent(null));
-    EntryDraft d = new EntryDraft(FOLDER, null);
+    EntryDraft d = EntryDraft.forNew(EntryDraft.newKey());
     assertFalse(DraftPolicy.hasContent(d));
     d.title = "   ";
     d.text = "\n";
@@ -52,7 +53,7 @@ public class DraftPolicyTest {
 
   @Test
   public void moodOrStarAloneIsContent() {
-    EntryDraft d = new EntryDraft(FOLDER, null);
+    EntryDraft d = EntryDraft.forNew(EntryDraft.newKey());
     d.mood = 3;
     assertTrue(DraftPolicy.hasContent(d));
     d.mood = null;
@@ -121,5 +122,17 @@ public class DraftPolicyTest {
     d = draftOf(e, 2000);
     d.favorite = true;
     assertTrue(DraftPolicy.shouldOfferForEntry(d, e));
+  }
+
+  @Test
+  public void tagsAloneAreContentAndAChange() {
+    EntryDraft d = EntryDraft.forNew(EntryDraft.newKey());
+    d.tags = "family";
+    assertTrue(DraftPolicy.hasContent(d));
+    DiaryEntry e = entry(100);
+    EntryDraft change = draftOf(e, 200);
+    assertFalse(DraftPolicy.shouldOfferForEntry(change, e));
+    change.tags = "family";
+    assertTrue(DraftPolicy.shouldOfferForEntry(change, e));
   }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic backup, trash and "Save as PDF or text" (v6). -->
+<resources>
+  <string name="title_auto_backup">Automatic backup</string>
+  <string name="title_trash">Trash</string>
+</resources>

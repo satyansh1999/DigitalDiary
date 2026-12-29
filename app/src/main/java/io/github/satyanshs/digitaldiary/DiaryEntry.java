@@ -129,6 +129,15 @@ public class DiaryEntry {
     private Integer mMood;
 
     /**
+     * Tags added with the "Tags" button, in the stored form of {@link Tags#encode}. The #words in
+     * the text are tags too but are not stored: {@link Tags#of(DiaryEntry)} gives both.
+     */
+    @ColumnInfo(name = "tags", defaultValue = "")
+    @NonNull
+    private String mTags = "";
+
+
+    /**
      * Creates a new row with a fresh random id, empty text, and defaults of 1 January 2021.
      * The group defaults to the month-folder sentinel, so callers creating a day entry must
      * call {@link #setGroup(UUID)} with the parent folder id.
@@ -233,6 +242,16 @@ public class DiaryEntry {
             throw new IllegalArgumentException("mood out of range: " + mood);
         }
         this.mMood = mood;
+    }
+
+    /** The added tags in their stored form, see {@link Tags}. */
+    @NonNull
+    public String getTags() {
+        return mTags;
+    }
+
+    public void setTags(@NonNull String tags) {
+        this.mTags = tags;
     }
 
     /** @return true if {@code mood} is within {@link #MOOD_MIN}..{@link #MOOD_MAX}. */
