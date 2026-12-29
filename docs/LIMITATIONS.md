@@ -20,6 +20,9 @@ What Digital Diary 6.0 does not do, or does not do well, and why. Security limit
 - **The writing reminder depends on Android.** Battery savers on some phones stop or delay alarms for apps that are not opened often; opening the app sets the reminder again. If notifications or exact alarms are turned off for the app, the reminder is not shown (Settings says when notifications are off) or may come up to an hour late. "Skip days I wrote" looks at entry dates, so an entry written today but dated another day does not count.
 - **`USE_EXACT_ALARM` and Google Play.** The reminder uses `USE_EXACT_ALARM`, which Google Play allows only for alarm, calendar and reminder apps. The app is not on Play; publishing it there would need this reviewed.
 - **Deleted entries stay on the phone for 30 days.** To remove them at once, empty the trash or use Delete all data.
+- **The automatic backup depends on Android too.** Battery savers can delay it; a backup that is due is made the next time the app is opened. It saves to one folder, normally on the same phone, so it does not help if the phone is lost unless you copy a file elsewhere. Its password is stored on the phone, encrypted with a key in the Android Keystore, so that backups can run without you.
+- **After reinstalling, old automatic backups are not cleaned up.** The app deletes only files it remembers making, so files from before a reinstall stay until you delete them.
+- **PDF and text files are not encrypted** and can't be imported again.
 - **Accents count in tags.** "café" and "cafe" are two tags, although a search for one finds the other.
 - **Words of this period** knows only the common words of English and Hindi (in Devanagari and in Roman letters). In other languages, hide the ones you don't want to see.
 - **Search and statistics read the whole diary into memory.** That is quick for thousands of entries; a diary of many tens of thousands would get slower.
