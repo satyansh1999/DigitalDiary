@@ -6,7 +6,7 @@ Versions of Digital Diary, newest first. `versionCode` is the number Android use
 
 Installs over v6.0 and older and keeps all entries. The database and the backup format are those of v6.0.
 
-- **Calendar, Year** shows twelve small months on one screen, with a dot in the colour of each day's mood.
+- **Calendar, Year** shows twelve small months on one screen, with a dot in the colour of each day's mood. Tap a month to open it; the day under your finger is no longer marked.
 - **Calendar, Month** shows the date on a circle in the colour of the mood; the separate faces are gone. The same five colours are used everywhere and in every theme, with a legend of faces and names. The list of a day names the mood of each entry.
 - **Save as PDF or text** takes any dates: From and To, or This month, Last 3 months, This year and Whole diary. It shows how many entries that is. It can also be opened from Settings > Backup.
 - **The PDF looks like a journal:** month headings with the number of entries, the day in the margin, mood, favourite and tags on one line, and page numbers with the dates. A cover and a list of contents are optional. The text file has the same month headings.

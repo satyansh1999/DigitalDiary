@@ -11,16 +11,14 @@ import java.util.Calendar;
 import java.util.List;
 
 /**
- * State of the calendar screen ({@link CalendarFragment}): month or year view, the month shown and
- * a highlighted day (saved state, so they survive rotation and process death), and the entries
- * they need.
+ * State of the calendar screen ({@link CalendarFragment}): month or year view and the month shown
+ * (saved state, so they survive rotation and process death), and the entries they need.
  */
 public class CalendarViewModel extends ViewModel {
   // Keys must differ from the nav arguments "year"/"month", which the SavedStateHandle also holds.
   private static final String KEY_YEAR = "calendar_shown_year";
   private static final String KEY_MONTH = "calendar_shown_month";
   private static final String KEY_YEAR_VIEW = "calendar_year_view";
-  private static final String KEY_HIGHLIGHT = "calendar_highlighted_day";
 
   /** What the screen shows. */
   public static final class Page {
@@ -28,14 +26,11 @@ public class CalendarViewModel extends ViewModel {
     /** 0-based; the year view keeps it for going back to the month view. */
     public final int month;
     public final boolean yearView;
-    /** Day of the month that was tapped in the year view, or 0. */
-    public final int highlight;
 
-    Page(int year, int month, boolean yearView, int highlight) {
+    Page(int year, int month, boolean yearView) {
       this.year = year;
       this.month = month;
       this.yearView = yearView;
-      this.highlight = highlight;
     }
   }
 
@@ -88,40 +83,37 @@ public class CalendarViewModel extends ViewModel {
     Integer savedYear = mState.get(KEY_YEAR);
     Integer savedMonth = mState.get(KEY_MONTH);
     if (savedYear != null && savedMonth != null && savedYear >= 1 && savedMonth >= 0 && savedMonth <= 11) {
-      Integer highlight = mState.get(KEY_HIGHLIGHT);
-      mPage.setValue(new Page(savedYear, savedMonth, Boolean.TRUE.equals(mState.get(KEY_YEAR_VIEW)),
-          highlight == null ? 0 : highlight));
+      mPage.setValue(new Page(savedYear, savedMonth, Boolean.TRUE.equals(mState.get(KEY_YEAR_VIEW))));
       return;
     }
     Calendar today = Calendar.getInstance();
     boolean valid = year >= 1 && year <= 9999 && month >= 0 && month <= 11;
-    show(valid ? year : today.get(Calendar.YEAR), valid ? month : today.get(Calendar.MONTH), false, 0);
+    show(valid ? year : today.get(Calendar.YEAR), valid ? month : today.get(Calendar.MONTH), false);
   }
 
   /** Shows {@code month} (0-based, can be outside 0-11) of {@code year}, clamped to 1-9999. */
-  private void show(int year, int month, boolean yearView, int highlight) {
+  private void show(int year, int month, boolean yearView) {
     int months = Math.max(12, Math.min(9999 * 12 + 11, year * 12 + month));
-    Page page = new Page(months / 12, months % 12, yearView, highlight);
+    Page page = new Page(months / 12, months % 12, yearView);
     mState.set(KEY_YEAR, page.year);
     mState.set(KEY_MONTH, page.month);
     mState.set(KEY_YEAR_VIEW, page.yearView);
-    mState.set(KEY_HIGHLIGHT, page.highlight);
     mPage.setValue(page);
   }
 
   /** Another month (or year) in the view that is open. */
   void show(int year, int month) {
-    show(year, month, page().yearView, 0);
+    show(year, month, page().yearView);
   }
 
-  /** The month view with a day highlighted; 0 = none. */
-  void showDay(int month, int day) {
-    show(page().year, month, false, day);
+  /** The month view of a month of the year shown. */
+  void openMonth(int month) {
+    show(page().year, month, false);
   }
 
   void setYearView(boolean yearView) {
     Page page = page();
-    if (page.yearView != yearView) show(page.year, page.month, yearView, 0);
+    if (page.yearView != yearView) show(page.year, page.month, yearView);
   }
 
   /** Moves by {@code delta} months, or years in the year view. */

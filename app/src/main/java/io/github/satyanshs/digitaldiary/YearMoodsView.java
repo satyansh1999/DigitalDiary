@@ -29,14 +29,12 @@ import java.util.Locale;
  * A year as twelve small months, three across (more on a wide screen). A day is a dot in the
  * colour of its mood ({@link MoodColours}), an outline if it has entries but no mood, and a faint
  * dot without entries; today has a ring. The days are too small to be targets of their own: a tap
- * opens the month, with the nearest day highlighted. TalkBack and the keyboard have one element
- * per month.
+ * opens the month. TalkBack and the keyboard have one element per month.
  */
 public class YearMoodsView extends View {
 
-  interface OnDayListener {
-    /** @param day the day that was tapped, or 0 if the month was chosen without a day */
-    void onDay(int month, int day);
+  interface OnMonthListener {
+    void onMonth(int month);
   }
 
   private static final int MONTHS = 12;
@@ -51,7 +49,7 @@ public class YearMoodsView extends View {
   private final int mFirstDayOfWeek = Calendar.getInstance().getFirstDayOfWeek();
   private final String[] mMonthNames = new String[MONTHS];
   private final Months mHelper;
-  @Nullable private OnDayListener mListener;
+  @Nullable private OnMonthListener mListener;
 
   private int mYear;
   private YearMoods mMoods = new YearMoods(0);
@@ -91,7 +89,7 @@ public class YearMoodsView extends View {
     invalidate();
   }
 
-  void setOnDayListener(@Nullable OnDayListener listener) {
+  void setOnMonthListener(@Nullable OnMonthListener listener) {
     mListener = listener;
   }
 
@@ -201,23 +199,13 @@ public class YearMoodsView extends View {
     return line * mColumns + (isRtl() ? mColumns - 1 - column : column);
   }
 
-  /** The day at this place of a month; 0 for its name and for the places without a day. */
-  private int dayAt(int month, float x, float y) {
-    int column = (int) Math.floor((x - left(month)) / mCell);
-    int week = (int) Math.floor((y - top(month) - mTitle) / mCell);
-    if (column < 0 || column >= CalendarGrid.COLUMNS || week < 0) return 0;
-    if (isRtl()) column = CalendarGrid.COLUMNS - 1 - column;
-    return CalendarGrid.of(mYear, month, mFirstDayOfWeek)
-        .dayAt(week * CalendarGrid.COLUMNS + column);
-  }
-
   @Override
   public boolean onTouchEvent(@NonNull MotionEvent event) {
     if (event.getActionMasked() == MotionEvent.ACTION_UP) {
       int month = monthAt(event.getX(), event.getY());
       if (month >= 0) {
         performClick();
-        if (mListener != null) mListener.onDay(month, dayAt(month, event.getX(), event.getY()));
+        if (mListener != null) mListener.onMonth(month);
       }
     }
     return true;
@@ -293,7 +281,7 @@ public class YearMoodsView extends View {
     @Override
     protected boolean onPerformActionForVirtualView(int month, int action, @Nullable Bundle arguments) {
       if (action != AccessibilityNodeInfoCompat.ACTION_CLICK || mListener == null) return false;
-      mListener.onDay(month, 0);
+      mListener.onMonth(month);
       return true;
     }
   }

@@ -143,6 +143,9 @@ public class TextExportSheet extends SecureBottomSheet {
     mStatus = view.findViewById(R.id.export_status);
     mFrom = view.findViewById(R.id.export_from);
     mTo = view.findViewById(R.id.export_to);
+    // In code: the button stays on one line whatever its style says, and would cut the date.
+    mFrom.setSingleLine(false);
+    mTo.setSingleLine(false);
     mFrom.setOnClickListener(v -> pickDate(TAG_FROM));
     mTo.setOnClickListener(v -> pickDate(TAG_TO));
     mShortcuts = view.findViewById(R.id.export_shortcuts);

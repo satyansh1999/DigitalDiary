@@ -1,7 +1,6 @@
 package io.github.satyanshs.digitaldiary;
 
 import android.content.res.Resources;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -38,7 +37,7 @@ import java.util.Locale;
  * only entry of the day, or {@link CalendarDaySheet} if there are none or several; a long press
  * always opens the sheet.
  *
- * <p><b>Year:</b> {@link YearMoodsView}; a tap opens the month with the day highlighted.
+ * <p><b>Year:</b> {@link YearMoodsView}; a tap opens the month.
  *
  * <p>‹ ›, or a swipe, change the month or year, and the title opens {@link MonthYearPickerDialog}.
  * The state is in {@link CalendarViewModel}; nav arguments {@code year}/{@code month} (-1 =
@@ -86,7 +85,7 @@ public class CalendarFragment extends Fragment {
     // Clicks and not checks, because restoring the buttons after rotation checks them too.
     view.findViewById(R.id.button_calendar_month).setOnClickListener(v -> mCalendar.setYearView(false));
     view.findViewById(R.id.button_calendar_year).setOnClickListener(v -> mCalendar.setYearView(true));
-    ((YearMoodsView) view.findViewById(R.id.year_calendar)).setOnDayListener(mCalendar::showDay);
+    ((YearMoodsView) view.findViewById(R.id.year_calendar)).setOnMonthListener(mCalendar::openMonth);
     addWeekdayHeaders(view.findViewById(R.id.row_calendar_weekdays));
     addLegend(view.findViewById(R.id.legend_calendar));
 
@@ -106,16 +105,9 @@ public class CalendarFragment extends Fragment {
     });
   }
 
-  /** After Month | Year: to the highlighted day, or else to the top. */
+  /** After Month | Year: to the top. */
   private void scrollToStart() {
-    View view = requireView();
-    view.findViewById(R.id.scroll_calendar).scrollTo(0, 0);
-    if (mPage == null || mPage.yearView || mPage.highlight == 0) return;
-    int cell = CalendarGrid.of(mPage.year, mPage.month, Calendar.getInstance().getFirstDayOfWeek())
-        .cellOf(mPage.highlight);
-    ViewGroup rows = view.findViewById(R.id.grid_calendar);
-    View row = rows.getChildAt(cell / CalendarGrid.COLUMNS);
-    row.post(() -> row.requestRectangleOnScreen(new Rect(0, 0, row.getWidth(), row.getHeight()), true));
+    requireView().findViewById(R.id.scroll_calendar).scrollTo(0, 0);
   }
 
   @Override
@@ -256,11 +248,7 @@ public class CalendarFragment extends Fragment {
 
     TextView number = cell.findViewById(R.id.text_calendar_day);
     number.setText(String.format(locale, "%d", day));
-    boolean highlighted = day == mPage.highlight;
-    cell.setBackgroundResource(highlighted ? R.drawable.bg_calendar_highlight : 0);
-    int plain = MaterialColors.getColor(cell, highlighted
-        ? com.google.android.material.R.attr.colorOnPrimaryContainer
-        : com.google.android.material.R.attr.colorOnSurface);
+    int plain = MaterialColors.getColor(cell, com.google.android.material.R.attr.colorOnSurface);
     number.setTextColor(mood != YearMoods.NONE ? MoodColours.on(cell.getContext()) : plain);
     if (mood != YearMoods.NONE) {
       number.setBackground(MoodColours.circle(MoodColours.of(cell.getContext(), mood)));
@@ -279,7 +267,6 @@ public class CalendarFragment extends Fragment {
           getResources().getQuantityString(R.plurals.entry_count, entries, entries));
     }
     cell.setContentDescription(label);
-    cell.setSelected(highlighted);
     cell.setOnClickListener(v -> {
       List<EntryPreview> onDay = entriesOn(monthEntries, day);
       if (onDay.size() == 1) {

@@ -70,7 +70,7 @@
 
       <com.google.android.material.chip.Chip
           android:id="@+id/export_this_month"
-          style="@style/Widget.Material3.Chip.Filter"
+          style="@style/Widget.DigitalDiary.SheetChip"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:saveEnabled="false"
@@ -78,7 +78,7 @@
 
       <com.google.android.material.chip.Chip
           android:id="@+id/export_last_3_months"
-          style="@style/Widget.Material3.Chip.Filter"
+          style="@style/Widget.DigitalDiary.SheetChip"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:saveEnabled="false"
@@ -86,7 +86,7 @@
 
       <com.google.android.material.chip.Chip
           android:id="@+id/export_this_year"
-          style="@style/Widget.Material3.Chip.Filter"
+          style="@style/Widget.DigitalDiary.SheetChip"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:saveEnabled="false"
@@ -94,7 +94,7 @@
 
       <com.google.android.material.chip.Chip
           android:id="@+id/export_all"
-          style="@style/Widget.Material3.Chip.Filter"
+          style="@style/Widget.DigitalDiary.SheetChip"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:saveEnabled="false"

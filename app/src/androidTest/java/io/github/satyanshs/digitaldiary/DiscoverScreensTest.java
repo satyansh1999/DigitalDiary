@@ -11,7 +11,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -111,10 +110,9 @@ public class DiscoverScreensTest {
   }
 
   @Test
-  public void calendarYearDotOpensMonthWithDayHighlighted() {
+  public void calendarYearTapOpensMonth() {
     Bundle args = new CalendarFragmentArgs.Builder().setYear(2024).setMonth(1).build().toBundle();
-    FragmentScenario<CalendarFragment> scenario =
-        FragmentScenario.launchInContainer(CalendarFragment.class, args, R.style.Theme_DigitalDiary);
+    FragmentScenario.launchInContainer(CalendarFragment.class, args, R.style.Theme_DigitalDiary);
     onView(withId(R.id.button_calendar_year)).perform(click());
     onView(withId(R.id.year_calendar)).perform(onPartlyVisible(new GeneralClickAction(Tap.SINGLE, view -> {
       int[] at = new int[2];
@@ -124,12 +122,6 @@ public class DiscoverScreensTest {
     }, Press.PINPOINT, InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.BUTTON_PRIMARY)));
     onView(withId(R.id.button_calendar_title))
         .check(matches(withText(DateLabels.monthYear(11, 2024, Locale.getDefault()))));
-    scenario.onFragment(fragment -> {
-      CalendarGrid grid = CalendarGrid.of(2024, 11, Calendar.getInstance().getFirstDayOfWeek());
-      LinearLayout rows = fragment.requireView().findViewById(R.id.grid_calendar);
-      LinearLayout row = (LinearLayout) rows.getChildAt(grid.cellOf(3) / CalendarGrid.COLUMNS);
-      assertTrue(row.getChildAt(grid.cellOf(3) % CalendarGrid.COLUMNS).isSelected());
-    });
   }
 
   @Test
