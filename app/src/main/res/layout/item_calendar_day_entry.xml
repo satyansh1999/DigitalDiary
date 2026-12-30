@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One entry in the calendar day sheet: title and the start of the text. -->
+<!-- One entry in the calendar day sheet: title, mood and the start of the text. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -18,6 +18,19 @@
       android:maxLines="1"
       android:textAppearance="?attr/textAppearanceTitleMedium"
       tools:text="Trip to the hills" />
+
+  <!-- "Good", with its face in front -->
+  <TextView
+      android:id="@+id/text_day_entry_mood"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:drawablePadding="6dp"
+      android:gravity="center_vertical"
+      android:textAppearance="?attr/textAppearanceBodySmall"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      android:visibility="gone"
+      tools:text="Good" />
 
   <TextView
       android:id="@+id/text_day_entry_preview"

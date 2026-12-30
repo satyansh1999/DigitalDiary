@@ -15,4 +15,8 @@
   <dimen name="pin_pad_key_size">72dp</dimen>
   <!-- Icon of the empty states. -->
   <dimen name="empty_state_icon_size">72dp</dimen>
+  <!-- Calendar: the circle of a day, its limit when the font is large, the faces of the legend. -->
+  <dimen name="calendar_day_circle">36dp</dimen>
+  <dimen name="calendar_day_circle_max">44dp</dimen>
+  <dimen name="calendar_legend_face">20dp</dimen>
 </resources>

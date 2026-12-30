@@ -18,16 +18,26 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.os.BundleCompat;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.Locale;
+
 /**
- * "Save as PDF or text" ({@link TextExport}): the number of entries, the format and a warning, then
- * the system's "save file" picker, then the progress. {@link TextExportViewModel} does the work.
+ * "Save as PDF or text" ({@link TextExport}): the dates with shortcuts ({@link ExportPeriod}), the
+ * number of entries, the format and a warning, then the system's "save file" picker, then the
+ * progress. {@link TextExportViewModel} does the work.
  *
  * <p>The sheet stays open behind the picker and remembers the chosen file until it is written, so
  * a rotation or the end of the process in between loses nothing. If the app was locked meanwhile,
@@ -36,7 +46,14 @@ import com.google.android.material.snackbar.Snackbar;
 public class TextExportSheet extends SecureBottomSheet {
   private static final String ARG_FILTER = "filter";
   private static final String ARG_QUERY = "query";
-  private static final String ARG_NAME = "name";
+  private static final String ARG_FOLDER_MONTH = "folderMonth";
+  private static final String STATE_FILTER = "filter";
+  private static final String TAG_FROM = "from";
+  private static final String TAG_TO = "to";
+  /** The years that the date picker's calendar has. */
+  private static final int PICKER_FIRST_YEAR = 1900, PICKER_LAST_YEAR = 2100;
+  private static final int[] SHORTCUTS = {R.id.export_this_month, R.id.export_last_3_months,
+      R.id.export_this_year, R.id.export_all}; // as ExportPeriod.Shortcut
   private static final String STATE_FILE = "file";
   private static final String STATE_FILE_IS_PDF = "fileIsPdf";
 
@@ -44,8 +61,17 @@ public class TextExportSheet extends SecureBottomSheet {
   /** The file to write, as soon as the entries are there and the app is unlocked. */
   @Nullable private Uri mFile;
   private boolean mFileIsPdf;
+  /** What to save, with the dates chosen in the sheet. */
+  private SearchFilter mFilter;
+  @Nullable private String mQuery;
+  /** The dates shown; null while they are not known. */
+  @Nullable private ExportPeriod.Range mRange;
 
   private TextView mStatus;
+  private MaterialButton mFrom;
+  private MaterialButton mTo;
+  private ChipGroup mShortcuts;
+  private MaterialSwitch mCover;
   private RadioGroup mFormat;
   private LinearProgressIndicator mProgress;
   private View mCancel;
@@ -58,13 +84,14 @@ public class TextExportSheet extends SecureBottomSheet {
       new ActivityResultContracts.CreateDocument("text/plain"),
       file -> onFileChosen(file, false));
 
+  /** @param folderMonth a day of the month of {@code filter.folder}, or 0 without one */
   @NonNull
   static TextExportSheet create(@NonNull SearchFilter filter, @Nullable String query,
-                                @NonNull String name) {
+                                int folderMonth) {
     Bundle args = new Bundle(3);
     args.putString(ARG_FILTER, filter.encode());
     args.putString(ARG_QUERY, query);
-    args.putString(ARG_NAME, name);
+    args.putInt(ARG_FOLDER_MONTH, folderMonth);
     TextExportSheet sheet = new TextExportSheet();
     sheet.setArguments(args);
     return sheet;
@@ -73,13 +100,30 @@ public class TextExportSheet extends SecureBottomSheet {
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    Bundle args = requireArguments();
+    mQuery = args.getString(ARG_QUERY);
+    mFilter = SearchFilter.decode((savedInstanceState != null ? savedInstanceState : args)
+        .getString(savedInstanceState != null ? STATE_FILTER : ARG_FILTER));
     if (savedInstanceState != null) {
       mFile = BundleCompat.getParcelable(savedInstanceState, STATE_FILE, Uri.class);
       mFileIsPdf = savedInstanceState.getBoolean(STATE_FILE_IS_PDF);
     }
     mModel = new ViewModelProvider(this).get(TextExportViewModel.class);
-    Bundle args = requireArguments();
-    mModel.load(SearchFilter.decode(args.getString(ARG_FILTER)), args.getString(ARG_QUERY));
+    mModel.load(mFilter, mQuery);
+    // MaterialDatePicker is final, so its window is made secure from outside, before it is shown
+    // (also when it comes back after a rotation).
+    getChildFragmentManager().registerFragmentLifecycleCallbacks(
+        new FragmentManager.FragmentLifecycleCallbacks() {
+          @Override
+          public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f,
+                                            @NonNull View v, @Nullable Bundle state) {
+            if (f instanceof DialogFragment) SecureWindows.apply(((DialogFragment) f).getDialog());
+          }
+        }, false);
+    for (String tag : new String[]{TAG_FROM, TAG_TO}) {
+      Fragment picker = getChildFragmentManager().findFragmentByTag(tag);
+      if (picker instanceof MaterialDatePicker) listenTo((MaterialDatePicker<?>) picker, tag);
+    }
   }
 
   @Nullable
@@ -92,9 +136,22 @@ public class TextExportSheet extends SecureBottomSheet {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    TextView title = view.findViewById(R.id.export_title);
-    title.setText(getString(R.string.export_title, name()));
+    boolean search = ExportPeriod.isSearch(mFilter, mQuery);
+    TextView found = view.findViewById(R.id.export_search);
+    found.setVisibility(search ? View.VISIBLE : View.GONE);
+    if (search) found.setText(getString(R.string.export_search, searchName()));
     mStatus = view.findViewById(R.id.export_status);
+    mFrom = view.findViewById(R.id.export_from);
+    mTo = view.findViewById(R.id.export_to);
+    mFrom.setOnClickListener(v -> pickDate(TAG_FROM));
+    mTo.setOnClickListener(v -> pickDate(TAG_TO));
+    mShortcuts = view.findViewById(R.id.export_shortcuts);
+    for (ExportPeriod.Shortcut shortcut : ExportPeriod.Shortcut.values()) {
+      mShortcuts.findViewById(SHORTCUTS[shortcut.ordinal()]).setOnClickListener(
+          v -> setFilter(ExportPeriod.choose(shortcut, mFilter, Days.today())));
+    }
+    if (search) ((Chip) view.findViewById(R.id.export_all)).setText(R.string.export_all_dates);
+    mCover = view.findViewById(R.id.export_cover);
     mFormat = view.findViewById(R.id.export_format);
     mProgress = view.findViewById(R.id.export_progress);
     mCancel = view.findViewById(R.id.export_cancel);
@@ -103,6 +160,7 @@ public class TextExportSheet extends SecureBottomSheet {
     pdf.setText(withHint(R.string.export_pdf, R.string.export_pdf_hint));
     TextView text = view.findViewById(R.id.export_format_text);
     text.setText(withHint(R.string.export_text, R.string.export_text_hint));
+    mFormat.setOnCheckedChangeListener((group, id) -> enableCover());
     mCancel.setOnClickListener(v -> dismiss());
     mSave.setOnClickListener(v -> chooseFile());
     mModel.getState().observe(getViewLifecycleOwner(), this::show);
@@ -117,13 +175,88 @@ public class TextExportSheet extends SecureBottomSheet {
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState) {
     super.onSaveInstanceState(outState);
+    outState.putString(STATE_FILTER, mFilter.encode());
     outState.putParcelable(STATE_FILE, mFile);
     outState.putBoolean(STATE_FILE_IS_PDF, mFileIsPdf);
   }
 
+  private int folderMonth() {
+    return requireArguments().getInt(ARG_FOLDER_MONTH);
+  }
+
   @NonNull
-  private String name() {
-    return requireArguments().getString(ARG_NAME, "");
+  private String searchName() {
+    return ExportPeriod.searchName(mFilter, mQuery, SearchChips.of(getResources()),
+        Locale.getDefault());
+  }
+
+  // --- Dates ---------------------------------------------------------------------------------------
+
+  private void setFilter(@NonNull SearchFilter filter) {
+    if (mFilter.equals(filter)) {
+      showDates(); // a tap on a chip unchecks it
+      return;
+    }
+    mFilter = filter;
+    mModel.select(filter);
+  }
+
+  private void showDates() {
+    mFrom.setText(withDate(R.string.export_from, mRange == null ? null : mRange.from));
+    mTo.setText(withDate(R.string.export_to, mRange == null ? null : mRange.to));
+    int today = Days.today();
+    for (ExportPeriod.Shortcut shortcut : ExportPeriod.Shortcut.values()) {
+      ((Chip) mShortcuts.findViewById(SHORTCUTS[shortcut.ordinal()]))
+          .setChecked(ExportPeriod.isChosen(shortcut, mFilter, today));
+    }
+  }
+
+  /** "From" in small letters with the date below. */
+  @NonNull
+  private CharSequence withDate(@StringRes int label, @Nullable Integer date) {
+    SpannableStringBuilder out = new SpannableStringBuilder(getString(label));
+    out.setSpan(new TextAppearanceSpan(requireContext(),
+        com.google.android.material.R.style.TextAppearance_Material3_BodySmall),
+        0, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    return out.append('\n').append(date == null ? "–" : DateLabels.shortDate(Days.year(date),
+        Days.month(date), Days.day(date), Locale.getDefault()));
+  }
+
+  private void pickDate(@NonNull String tag) {
+    FragmentManager fm = getChildFragmentManager();
+    if (fm.isStateSaved() || fm.findFragmentByTag(TAG_FROM) != null
+        || fm.findFragmentByTag(TAG_TO) != null) {
+      return;
+    }
+    boolean from = tag.equals(TAG_FROM);
+    int date = mRange == null ? Days.today() : from ? mRange.from : mRange.to;
+    MaterialDatePicker.Builder<Long> builder = MaterialDatePicker.Builder.datePicker()
+        .setTitleText(from ? R.string.export_from : R.string.export_to);
+    if (Days.year(date) >= PICKER_FIRST_YEAR && Days.year(date) <= PICKER_LAST_YEAR) {
+      builder.setSelection(DateLabels.toUtcMillis(Days.year(date), Days.month(date), Days.day(date)));
+    }
+    MaterialDatePicker<Long> picker = builder.build();
+    listenTo(picker, tag);
+    picker.show(fm, tag);
+  }
+
+  private void listenTo(@NonNull MaterialDatePicker<?> picker, @NonNull String tag) {
+    picker.addOnPositiveButtonClickListener(selection -> {
+      if (!(selection instanceof Long)) return;
+      int[] parts = DateLabels.fromUtcMillis((Long) selection);
+      int date = Days.number(parts[0], parts[1], parts[2]);
+      // The other date follows if it would be on the wrong side.
+      setFilter(tag.equals(TAG_FROM)
+          ? ExportPeriod.own(mFilter, date, mRange == null ? date : Math.max(date, mRange.to))
+          : ExportPeriod.own(mFilter, mRange == null ? date : Math.min(date, mRange.from), date));
+    });
+  }
+
+  // --- Saving --------------------------------------------------------------------------------------
+
+  private void enableCover() {
+    mCover.setEnabled(mFormat.isEnabled()
+        && mFormat.getCheckedRadioButtonId() == R.id.export_format_pdf);
   }
 
   /** The label with a smaller second line. */
@@ -141,7 +274,9 @@ public class TextExportSheet extends SecureBottomSheet {
   private void chooseFile() {
     if (!mModel.isReady() || mFile != null) return;
     boolean pdf = mFormat.getCheckedRadioButtonId() == R.id.export_format_pdf;
-    String file = ExportText.fileName(getString(R.string.export_file_name, name()),
+    String name = ExportPeriod.name(mFilter, mQuery, folderMonth(),
+        SearchChips.of(getResources()), Locale.getDefault()).replace('–', '-');
+    String file = ExportText.fileName(getString(R.string.export_file_name, name),
         getString(R.string.app_name)) + (pdf ? ".pdf" : ".txt");
     if (!AppLock.launchExternal(() -> (pdf ? mCreatePdf : mCreateText).launch(file))) {
       mStatus.setText(R.string.backup_error_no_picker);
@@ -157,9 +292,11 @@ public class TextExportSheet extends SecureBottomSheet {
   }
 
   private void writeIfPossible() {
-    if (mFile != null && mModel.isReady() && !AppLock.isLocked()) {
-      mModel.write(mFile, name(), mFileIsPdf);
-    }
+    if (mFile == null || mRange == null || !mModel.isReady() || AppLock.isLocked()) return;
+    mModel.write(mFile, new TextExportViewModel.Style(mFileIsPdf, mCover.isChecked(),
+        ExportPeriod.isSearch(mFilter, mQuery) ? searchName() : getString(R.string.export_cover_title),
+        ExportPeriod.heading(mFilter, mQuery, folderMonth(), mRange,
+            SearchChips.of(getResources()), Locale.getDefault()), mRange));
   }
 
   private void show(@NonNull TextExportViewModel.State state) {
@@ -167,7 +304,19 @@ public class TextExportSheet extends SecureBottomSheet {
     setCancelable(!writing);
     mCancel.setEnabled(!writing);
     mSave.setEnabled(mModel.isReady() && mFile == null);
+    mFormat.setEnabled(!writing);
     for (int i = 0; i < mFormat.getChildCount(); i++) mFormat.getChildAt(i).setEnabled(!writing);
+    for (int i = 0; i < mShortcuts.getChildCount(); i++) {
+      mShortcuts.getChildAt(i).setEnabled(!writing);
+    }
+    mFrom.setEnabled(!writing);
+    mTo.setEnabled(!writing);
+    enableCover();
+    if (state.step != TextExportViewModel.Step.LOADING) {
+      mRange = ExportPeriod.range(mFilter, folderMonth(), state.rows);
+    }
+    showDates();
+    int count = state.rows.size();
     mProgress.setVisibility(writing ? View.VISIBLE : View.INVISIBLE);
     switch (state.step) {
       case LOADING:
@@ -177,15 +326,15 @@ public class TextExportSheet extends SecureBottomSheet {
         mStatus.setText(R.string.export_load_failed);
         break;
       case READY:
-        mStatus.setText(state.count == 0 ? getString(R.string.entry_count_none) : getResources()
-            .getQuantityString(R.plurals.entry_count, state.count, state.count));
+        mStatus.setText(count == 0 ? getString(R.string.entry_count_none) : getResources()
+            .getQuantityString(R.plurals.entry_count, count, count));
         writeIfPossible();
         break;
       case WRITING:
-        mProgress.setMax(state.count);
+        mProgress.setMax(count);
         mProgress.setProgressCompat(state.written, true);
-        mStatus.setText(state.written < state.count
-            ? getString(R.string.export_progress, state.written + 1, state.count)
+        mStatus.setText(state.written < count
+            ? getString(R.string.export_progress, state.written + 1, count)
             : getString(R.string.export_finishing));
         break;
       default:
@@ -194,7 +343,7 @@ public class TextExportSheet extends SecureBottomSheet {
         FragmentActivity activity = requireActivity();
         dismissAllowingStateLoss();
         say(activity, saved ? getResources().getQuantityString(
-            R.plurals.export_done, state.count, state.count) : getString(R.string.export_failed));
+            R.plurals.export_done, count, count) : getString(R.string.export_failed));
         break;
     }
   }

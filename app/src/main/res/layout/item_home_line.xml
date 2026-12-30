@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One-line row of the home list (HomeAdapter): unsaved entries or look back. It has either the
+<!-- One-line row of the home list (HomeAdapter): unsaved entries. It has either the
      button or the chevron. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -24,7 +24,7 @@
         android:layout_height="24dp"
         android:importantForAccessibility="no"
         app:tint="?attr/colorPrimary"
-        tools:src="@drawable/ic_history" />
+        tools:src="@drawable/ic_edit_note" />
 
     <TextView
         android:id="@+id/text_home_line"
@@ -34,7 +34,7 @@
         android:layout_marginVertical="8dp"
         android:layout_weight="1"
         android:textAppearance="?attr/textAppearanceBodyLarge"
-        tools:text="On this day, 2" />
+        tools:text="Unsaved entry, 12 Dec" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/button_home_line"

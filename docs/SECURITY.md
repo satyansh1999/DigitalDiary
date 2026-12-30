@@ -495,7 +495,7 @@ picks, also while the app is locked or closed. For that, the app must know the b
 
 ## 12. PDF and text files (v6.0)
 
-"Save as PDF or text" (month and year menus, month screen, Search) writes entries to a file that is
+"Save as PDF or text" (month and year menus, month screen, Search and, since v6.1, Settings) writes entries to a file that is
 **not encrypted**. The sheet says so before the file is made: "Anyone who gets this file can read it.
 Unlike a backup, it is not encrypted."
 

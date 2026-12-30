@@ -357,9 +357,7 @@ public class SearchFragment extends Fragment {
         if (results == null) return true;
         hideKeyboard();
         SearchViewModel.Request request = results.request;
-        TextExport.start(SearchFragment.this, request.filter, request.query,
-            SearchChips.resultName(request.query, request.filter, SearchChips.of(getResources()),
-                Locale.getDefault()));
+        TextExport.start(SearchFragment.this, request.filter, request.query);
         return true;
       }
     }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);

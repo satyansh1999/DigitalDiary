@@ -1,13 +1,13 @@
 package io.github.satyanshs.digitaldiary;
 
-import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -33,7 +33,8 @@ import java.util.Locale;
  * Calendar screen (nav destination {@code calendarFragment}) with two views, chosen at the top.
  *
  * <p><b>Month:</b> a grid of days ({@link CalendarGrid}, the week starts as the locale says). A day
- * has the face of its mood, or a dot if its entries have none; today has a ring. A tap opens the
+ * is on a circle in the colour of its mood, or in an empty one if its entries have none; today has
+ * a ring. The summary and the legend below say the colours in words. A tap opens the
  * only entry of the day, or {@link CalendarDaySheet} if there are none or several; a long press
  * always opens the sheet.
  *
@@ -138,16 +139,20 @@ public class CalendarFragment extends Fragment {
     }
   }
 
-  /** The five digits of the year view, between "Awful" and "Great". */
-  private static void addLegend(@NonNull LinearLayout row) {
-    LayoutInflater inflater = LayoutInflater.from(row.getContext());
-    for (int mood = DiaryEntry.MOOD_MIN; mood <= DiaryEntry.MOOD_MAX; mood++) {
-      TextView digit = (TextView) inflater.inflate(R.layout.item_calendar_legend, row, false);
-      digit.setText(String.format(Locale.getDefault(), "%d", mood));
-      digit.setTextColor(YearMoodsView.onShade(row.getContext(), mood));
-      ViewCompat.setBackgroundTintList(digit,
-          ColorStateList.valueOf(YearMoodsView.shade(row.getContext(), mood)));
-      row.addView(digit, mood); // after "Awful"
+  /** The five faces with their names and "No mood", below both views. */
+  private static void addLegend(@NonNull ViewGroup legend) {
+    LayoutInflater inflater = LayoutInflater.from(legend.getContext());
+    int size = legend.getResources().getDimensionPixelSize(R.dimen.calendar_legend_face);
+    for (int mood = DiaryEntry.MOOD_MIN; mood <= DiaryEntry.MOOD_MAX + 1; mood++) {
+      TextView item = (TextView) inflater.inflate(R.layout.item_calendar_legend, legend, false);
+      boolean none = mood > DiaryEntry.MOOD_MAX;
+      item.setText(none ? R.string.search_no_mood : MoodPicker.labelFor(mood));
+      Drawable face = none ? MoodColours.outline(legend.getContext(), MaterialColors.getColor(legend,
+              com.google.android.material.R.attr.colorOnSurfaceVariant))
+          : MoodColours.face(legend.getContext(), mood);
+      face.setBounds(0, 0, size, size);
+      item.setCompoundDrawablesRelative(face, null, null, null);
+      legend.addView(item);
     }
   }
 
@@ -188,7 +193,7 @@ public class CalendarFragment extends Fragment {
       entries += moods.entries(month);
       days += moods.daysWritten(month);
     }
-    renderSummary(view, title, loaded, entries, days);
+    renderSummary(view, title, loaded, entries, days, moods.usualMood());
   }
 
   private void renderMonth(@NonNull View view, @NonNull String title, int today) {
@@ -218,15 +223,23 @@ public class CalendarFragment extends Fragment {
       ViewGroup row = (ViewGroup) rows.getChildAt(cell / CalendarGrid.COLUMNS);
       bindDay(row.getChildAt(cell % CalendarGrid.COLUMNS), grid.dayAt(cell), moods, entries, today);
     }
-    renderSummary(view, title, loaded, moods.entries(month), moods.daysWritten(month));
+    renderSummary(view, title, loaded, moods.entries(month), moods.daysWritten(month),
+        moods.usualMood(month));
   }
 
+  /** "18 entries on 17 days, mostly Good". */
   private void renderSummary(@NonNull View view, @NonNull String title, boolean loaded, int entries,
-                             int days) {
+                             int days, int usualMood) {
     TextView summary = view.findViewById(R.id.text_calendar_summary);
     if (!loaded) return; // the old one for a moment, so that TalkBack doesn't read "No entries"
-    summary.setText(entries == 0 ? getString(R.string.calendar_month_none, title)
-        : getResources().getQuantityString(R.plurals.calendar_month_summary, entries, days, entries));
+    if (entries == 0) {
+      summary.setText(getString(R.string.calendar_month_none, title));
+      return;
+    }
+    String text = getResources().getQuantityString(R.plurals.calendar_month_summary, entries, days,
+        entries);
+    summary.setText(usualMood == YearMoods.NONE ? text
+        : getString(R.string.calendar_year_mostly, text, getString(MoodPicker.labelFor(usualMood))));
   }
 
   /** @param day 0 for a cell before the 1st or after the last day */
@@ -243,15 +256,19 @@ public class CalendarFragment extends Fragment {
 
     TextView number = cell.findViewById(R.id.text_calendar_day);
     number.setText(String.format(locale, "%d", day));
-    number.setBackgroundResource(isToday ? R.drawable.bg_calendar_today : 0);
-    cell.setBackgroundResource(day == mPage.highlight ? R.drawable.bg_calendar_highlight : 0);
-    number.setTextColor(MaterialColors.getColor(cell, day == mPage.highlight
+    boolean highlighted = day == mPage.highlight;
+    cell.setBackgroundResource(highlighted ? R.drawable.bg_calendar_highlight : 0);
+    int plain = MaterialColors.getColor(cell, highlighted
         ? com.google.android.material.R.attr.colorOnPrimaryContainer
-        : com.google.android.material.R.attr.colorOnSurface));
-    ImageView face = cell.findViewById(R.id.image_calendar_mood);
-    if (mood != YearMoods.NONE) face.setImageResource(MoodPicker.iconFor(mood));
-    else if (entries > 0) face.setImageResource(R.drawable.bg_calendar_dot);
-    else face.setImageDrawable(null);
+        : com.google.android.material.R.attr.colorOnSurface);
+    number.setTextColor(mood != YearMoods.NONE ? MoodColours.on(cell.getContext()) : plain);
+    if (mood != YearMoods.NONE) {
+      number.setBackground(MoodColours.circle(MoodColours.of(cell.getContext(), mood)));
+    } else {
+      number.setBackground(entries > 0 ? MoodColours.outline(cell.getContext(), plain) : null);
+    }
+    cell.findViewById(R.id.ring_calendar_today).setVisibility(isToday ? View.VISIBLE : View.GONE);
+    fitCircle(number);
 
     // "December 12, Good, 2 entries"
     StringBuilder label = new StringBuilder(DateLabels.dayMonth(year, month, day, locale));
@@ -262,7 +279,7 @@ public class CalendarFragment extends Fragment {
           getResources().getQuantityString(R.plurals.entry_count, entries, entries));
     }
     cell.setContentDescription(label);
-    cell.setSelected(day == mPage.highlight);
+    cell.setSelected(highlighted);
     cell.setOnClickListener(v -> {
       List<EntryPreview> onDay = entriesOn(monthEntries, day);
       if (onDay.size() == 1) {
@@ -274,6 +291,19 @@ public class CalendarFragment extends Fragment {
     cell.setOnLongClickListener(v -> showDaySheet(year, month, day));
     ViewCompat.replaceAccessibilityAction(cell, AccessibilityActionCompat.ACTION_LONG_CLICK,
         getString(R.string.calendar_open_day), null);
+  }
+
+  /** Keeps the circle round and as large as the number needs when the font is large. */
+  private static void fitCircle(@NonNull TextView number) {
+    Resources res = number.getResources();
+    int size = Math.max(res.getDimensionPixelSize(R.dimen.calendar_day_circle),
+        Math.min(res.getDimensionPixelSize(R.dimen.calendar_day_circle_max),
+            Math.round(number.getPaint().measureText("30") * 1.5f)));
+    ViewGroup.LayoutParams params = number.getLayoutParams();
+    if (params.width == size) return;
+    params.width = size;
+    params.height = size;
+    number.setLayoutParams(params);
   }
 
   private boolean showDaySheet(int year, int month, int day) {

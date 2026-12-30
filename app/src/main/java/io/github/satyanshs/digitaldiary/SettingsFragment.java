@@ -140,6 +140,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     onClick(R.string.pref_key_change_pin, () -> PinFlows.showChangePin(activity));
     onClick(R.string.pref_key_security_question, () -> PinFlows.showChangeSecurityQuestion(activity));
     onClick(R.string.pref_key_export, () -> BackupFlows.startExport(activity));
+    onClick(R.string.pref_key_save_as_text, () -> TextExport.start(this, SearchFilter.NONE, null));
     onClick(R.string.pref_key_import, () -> BackupFlows.startImport(activity));
     onClick(R.string.pref_key_auto_backup, () ->
         NavHelper.navigate(this, SettingsFragmentDirections.openAutoBackupAction()));

@@ -1,5 +1,6 @@
 package io.github.satyanshs.digitaldiary;
 
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -100,6 +101,15 @@ public class CalendarDaySheet extends SecureBottomSheet {
       boolean hasTitle = entry.title != null && !entry.title.trim().isEmpty();
       ((TextView) row.findViewById(R.id.text_day_entry_title))
           .setText(hasTitle ? entry.title.trim() : untitled);
+      if (entry.mood != null && DiaryEntry.isValidMood(entry.mood)) {
+        TextView mood = row.findViewById(R.id.text_day_entry_mood);
+        int size = getResources().getDimensionPixelSize(R.dimen.calendar_legend_face);
+        Drawable face = MoodColours.face(mood.getContext(), entry.mood);
+        face.setBounds(0, 0, size, size);
+        mood.setCompoundDrawablesRelative(face, null, null, null);
+        mood.setText(MoodPicker.labelFor(entry.mood));
+        mood.setVisibility(View.VISIBLE);
+      }
       TextView preview = row.findViewById(R.id.text_day_entry_preview);
       String text = entry.preview == null ? "" : entry.preview.trim().replace('\n', ' ');
       preview.setText(text);

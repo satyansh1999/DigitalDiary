@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Save as PDF or text" (TextExportSheet): the format, the warning, and progress while saving. -->
+<!-- "Save as PDF or text" (TextExportSheet): the dates, the format, the warning,
+     and progress while saving. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -18,18 +19,94 @@
         android:id="@+id/export_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="3"
+        android:text="@string/export_title"
         android:textAppearance="?attr/textAppearanceHeadlineSmall"
-        android:textColor="?attr/colorOnSurface"
-        tools:text="Save “March 2026”" />
+        android:textColor="?attr/colorOnSurface" />
+
+    <TextView
+        android:id="@+id/export_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:visibility="gone"
+        tools:text="Found by the search “travel”" />
+
+    <!-- Each says its name and, in a second line, its date. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/export_from"
+          style="@style/Widget.DigitalDiary.ExportDate"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_weight="1"
+          tools:text="From\n5 Mar 2026" />
+
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/export_to"
+          style="@style/Widget.DigitalDiary.ExportDate"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_marginStart="8dp"
+          android:layout_weight="1"
+          tools:text="To\n18 Apr 2026" />
+    </LinearLayout>
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/export_shortcuts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        app:chipSpacingVertical="0dp">
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/export_this_month"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:saveEnabled="false"
+          android:text="@string/export_this_month" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/export_last_3_months"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:saveEnabled="false"
+          android:text="@string/export_last_3_months" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/export_this_year"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:saveEnabled="false"
+          android:text="@string/export_this_year" />
+
+      <com.google.android.material.chip.Chip
+          android:id="@+id/export_all"
+          style="@style/Widget.Material3.Chip.Filter"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:saveEnabled="false"
+          android:text="@string/export_whole_diary" />
+    </com.google.android.material.chip.ChipGroup>
 
     <!-- The number of entries, then the progress. -->
     <TextView
         android:id="@+id/export_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
         android:accessibilityLiveRegion="polite"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
@@ -56,6 +133,16 @@
           android:minHeight="48dp"
           android:text="@string/export_text" />
     </RadioGroup>
+
+    <!-- Only for a PDF. -->
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/export_cover"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingStart="32dp"
+        android:paddingEnd="0dp"
+        android:text="@string/export_cover" />
 
     <TextView
         android:id="@+id/export_warning"

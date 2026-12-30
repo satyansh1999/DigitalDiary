@@ -84,6 +84,8 @@
   <string name="pref_category_backup">Backup</string>
   <string name="pref_export">Export backup</string>
   <string name="pref_export_summary">Save an encrypted copy of your diary to a file</string>
+  <string name="pref_save_as_text">Save as PDF or text</string>
+  <string name="pref_save_as_text_summary">Save the entries of any dates to a file you can read or print</string>
   <string name="pref_import">Import backup</string>
   <string name="pref_import_summary">Add months and entries from a backup file. Nothing you already have is changed</string>
   <string name="pref_category_appearance">Appearance</string>
@@ -121,6 +123,7 @@
   <string name="pref_key_change_pin" translatable="false">change_pin</string>
   <string name="pref_key_security_question" translatable="false">security_question</string>
   <string name="pref_key_export" translatable="false">export_backup</string>
+  <string name="pref_key_save_as_text" translatable="false">save_as_text</string>
   <string name="pref_key_import" translatable="false">import_backup</string>
   <string name="pref_key_delete_all" translatable="false">delete_all</string>
   <string name="pref_key_version" translatable="false">version</string>

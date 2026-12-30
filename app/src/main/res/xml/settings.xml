@@ -80,6 +80,12 @@
         android:persistent="false"
         android:title="@string/pref_export" />
     <Preference
+        android:icon="@drawable/ic_description"
+        android:key="@string/pref_key_save_as_text"
+        android:persistent="false"
+        android:summary="@string/pref_save_as_text_summary"
+        android:title="@string/pref_save_as_text" />
+    <Preference
         android:icon="@drawable/ic_file_download"
         android:key="@string/pref_key_import"
         android:persistent="false"

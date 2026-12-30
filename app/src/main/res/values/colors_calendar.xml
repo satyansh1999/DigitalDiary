@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calendar, year view (YearMoodsView): the shades of the moods, the same in every theme. -->
+<!-- The moods in the calendar and in a saved PDF (MoodColours): Awful to Great, the same in every
+     theme, so there is no version of these for night. -->
 <resources>
-  <color name="mood_shade_1">#CDE9E2</color>
-  <color name="mood_shade_2">#9AD0C4</color>
-  <color name="mood_shade_3">#5FB0A1</color>
-  <color name="mood_shade_4">#2F7F72</color>
-  <color name="mood_shade_5">#145A50</color>
-  <!-- Digits on the shades 1 to 3, and on 4 and 5 -->
-  <color name="on_mood_shade_light">#0B2A25</color>
-  <color name="on_mood_shade_dark">#FFFFFF</color>
+  <color name="mood_1">#D9634C</color>
+  <color name="mood_2">#EBA27C</color>
+  <color name="mood_3">#E9D9A8</color>
+  <color name="mood_4">#86C2A5</color>
+  <color name="mood_5">#2FA084</color>
+  <!-- Dates and faces on all of them -->
+  <color name="on_mood">#14181F</color>
 </resources>
