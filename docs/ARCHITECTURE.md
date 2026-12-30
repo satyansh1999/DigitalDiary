@@ -1,6 +1,6 @@
 # Digital Diary architecture and developer guide
 
-This guide describes how the app is built so that it can be changed safely. It describes version 6.0 of the app. Build instructions are in [BUILDING.md](BUILDING.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
+This guide describes how the app is built so that it can be changed safely. It describes version 6.1 of the app. Build instructions are in [BUILDING.md](BUILDING.md); the PIN, lockout, screen protection and backup encryption are specified in [SECURITY.md](SECURITY.md), which this guide links to rather than repeats.
 
 All Java sources are in one package, `io.github.satyanshs.digitaldiary`, under [app/src/main/java/io/github/satyanshs/digitaldiary/](../app/src/main/java/io/github/satyanshs/digitaldiary/). Class names below refer to files in that folder.
 
@@ -98,7 +98,7 @@ DigitalDiary/
         │                               values-v23, values-v27, values-v31), strings per area
         │                               (strings_home, strings_search, strings_stats, ...),
         │                               settings.xml, auto_backup.xml, launcher icons for the disguises
-        ├── test/                       JVM unit tests (429 tests in 42 classes, plus FakeClock and InMemoryKeyValueStore)
+        ├── test/                       JVM unit tests (440 tests in 43 classes, plus FakeClock and InMemoryKeyValueStore)
         └── androidTest/                Instrumented tests (53 tests in 11 classes: DAO, repository, migration,
                                         screens, dialogs, launcher aliases, crypto)
 ```
@@ -118,7 +118,7 @@ flowchart TD
     subgraph Screens["Fragments and sheets (nav_graph.xml)"]
         UI["MonthFragment, MonthPickerSheet, DayFragment,<br/>DayViewFragment, DayEditFragment, SettingsFragment,<br/>AutoBackupFragment, TrashFragment"]
         Discover["SearchFragment, CalendarFragment, StatsFragment<br/>and their sheets and ViewModels,<br/>EntryPagesViewModel, LookBackSheet"]
-        Logic["DraftPolicy, Tags, WordCount, EntrySearch, EntryPages,<br/>LookBack, CalendarGrid, YearMoods, StreakCalculator, DiaryStats"]
+        Logic["DraftPolicy, Tags, WordCount, EntrySearch, EntryPages,<br/>LookBack, CalendarGrid, YearMoods, MoodColours, StreakCalculator, DiaryStats"]
         Helpers["NavHelper, Dialogs, ConfirmDialogFragment,<br/>DateLabels, ThemePrefs, PrivacyPrefs, LauncherAliases"]
     end
     subgraph Security["Lock and PIN"]
@@ -139,7 +139,7 @@ flowchart TD
         Upkeep["Upkeep<br/>(once a day on opening, WorkManager)"]
         AutoB["AutoBackup<br/>OwnBackups, SafBackupFolder, PasswordBox"]
         AutoPrefs[("auto_backup<br/>SharedPreferences")]
-        TextExp["TextExport, TextExportSheet,<br/>TextExportViewModel, ExportText, ExportPdf"]
+        TextExp["TextExport, TextExportSheet,<br/>TextExportViewModel, ExportPeriod, ExportText, ExportPdf"]
     end
     subgraph Data["Data"]
         VM["AppViewModel"]
@@ -253,7 +253,8 @@ Every class, by area:
 | | `Days` | Dates as one number, `20261230`; also works for impossible dates of old entries. |
 | | `EntrySearch`, `SearchFilter`, `TextFold` | Finds entries in the loaded rows; immutable filters with a text form for nav arguments; text without case and accents. |
 | | `SearchSnippet` | Snippet around the first match in the whole text, and the match range to highlight. |
-| | `CalendarGrid`, `YearMoods` | Month layout (blank cells, rows, column order for any first weekday) and date arithmetic (`epochDay`, `dayOfWeek`, `daysInMonth`); entries and mood per day of a year. |
+| | `MoodColours` | The five mood colours, the circle and outline drawables and the faces. |
+| | `CalendarGrid`, `YearMoods` | Month layout (blank cells, rows, column order for any first weekday) and date arithmetic (`epochDay`, `dayOfWeek`, `daysInMonth`); entries and mood per day of a year, usual mood of a month and of the year. |
 | | `StreakCalculator`, `DayRun` | Current and longest streak of days with entries; runs of days with or without entries. |
 | | `DiaryStats`, `StatsPeriod`, `StatsStep` | Every figure of the statistics screen for one period; the period; one bar of a chart. |
 | | `PeriodWords`, `WordIndex`, `CommonWords` | Words that stand out in a period; which words are in which entries; English and Hindi words left out. |
@@ -304,8 +305,9 @@ Every class, by area:
 | | `BackupFolder`, `SafBackupFolder`, `BackupFrequency` | The chosen folder (interface and Storage Access Framework version); daily, weekly or monthly. |
 | | `PasswordBox` | Encrypts the stored password with a key in the Android Keystore. |
 | | `AutoBackupFragment`, `AutoBackupViewModel`, `AutoBackupNotice` | Its settings screen (`res/xml/auto_backup.xml`), the changes made there, and the message on the home screen when backups fail. |
-| Text export | `TextExport`, `TextExportSheet`, `TextExportViewModel` | Entry point (`start`), sheet (format, warning, progress) and the work behind it. |
-| | `ExportText`, `ExportPdf` | Text layout and file name (pure Java); the same on A4 pages. |
+| Text export | `TextExport`, `TextExportSheet`, `TextExportViewModel` | Entry points (`start`, `startMonth`), sheet (dates, format, cover, warning, progress) and the work behind it. |
+| | `ExportPeriod` | Shortcuts and own dates as a `SearchFilter`, the dates shown, file name and heading (pure Java). |
+| | `ExportText`, `ExportPdf` | Which entries, months and text layout (pure Java); the journal on A4 pages. |
 | Screen protection | `SecureWindows` | Sets `FLAG_SECURE` on an Activity or dialog window (unless `BuildConfig.SECURE_WINDOWS` is false). |
 | | `SecureBottomSheet` | Base of the secure sheets: secure, fully expanded, not draggable, optional dark theme. |
 | | `SecureDialogFragment` | Base of the secure dialogs (backup, confirm, delete all, month/year picker). |
@@ -538,7 +540,7 @@ Going back is `NavHostFragment.findNavController(this).popBackStack()`; deleting
 | `SearchFragment` | Filter sheets | `SearchDatesSheet`, `SearchTagsSheet`, `SearchMoodsSheet` (`SecureBottomSheet`), child fragment manager |
 | `CalendarFragment` | Day sheet; month/year picker | `CalendarDaySheet` (`SecureBottomSheet`), `MonthYearPickerDialog` (`SecureDialogFragment`), child fragment manager |
 | `StatsFragment` | Cards; all tags or hidden words; longest silence | `StatsCardsSheet`, `StatsListSheet`, `StatsSilenceSheet` (`SecureBottomSheet`), child fragment manager |
-| `TextExport.start` | Save as PDF or text | `TextExportSheet`, Activity fragment manager (it outlives the screen) |
+| `TextExport.start`, `startMonth` | Save as PDF or text | `TextExportSheet`, Activity fragment manager (it outlives the screen) |
 | `SettingsFragment`, `AutoBackupFragment` | Theme, App icon, Backup reminder; how often to back up | `SecureListPreferenceDialog` |
 | `AutoBackupFragment` | Password of the automatic backup | `BackupPasswordSheet.newAutomatic` |
 | `PinFlows` | `PinSheet`, `SecurityQuestionSheet` (EDIT) | Activity fragment manager; result via Fragment Result API (`PinFlows.RESULT_OK`) |
@@ -662,7 +664,9 @@ What is stored where, and what that means, is in [SECURITY.md sections 9, 11 and
 
 **Trash.** `delete` and `deleteFolderForUndo` move entries to `trash_table`; Undo takes them out again. `TrashFragment` lists `getTrash()` with the days left; a tap offers Restore and Delete for good, the menu Restore all and Empty trash. `purgeTrash` deletes entries after 30 days, when `Upkeep` runs.
 
-**Save as PDF or text.** `TextExport.start(fragment, filter, query, name)` is called from the month and year menus, the month screen and Search. `TextExportSheet` shows the number of entries, the format and the warning that the file is not encrypted, then opens `CreateDocument` under `AppLock.launchExternal`. `TextExportViewModel` finds the entries (`ExportText.select`, the same rules as Search, oldest first) and writes them on its own thread, only while the app is unlocked; a file that fails is deleted. `ExportPdf` lays out one paragraph at a time on A4 pages with `PdfDocument`, so long entries are never cut.
+**Save as PDF or text.** `TextExport.start(fragment, filter, query)` is called from the year menu, Search and Settings, `startMonth(fragment, folder)` from the month menu and the month screen. A month is first chosen by its folder (`SearchFilter.withFolder`), so entries dated outside it are included; once a date or a shortcut is used, only dates count (`ExportPeriod`). A range up to the last day of a month ends on day 31 (`Days.monthEnd`), so that impossible dates of old versions (31 February) are not lost.
+
+`TextExportSheet` has the dates, the number of entries, the format, the cover switch and the warning that the file is not encrypted, then opens `CreateDocument` under `AppLock.launchExternal`. `TextExportViewModel` finds the entries (`ExportText.select`, the same rules as Search, oldest first) and writes them on its own thread, only while the app is unlocked; a file that fails is deleted. `ExportPdf` runs twice over the entries, first only measuring: that gives the total for "Page 2 of 9" and the page of each month for the contents. It lays out one paragraph at a time on A4 pages with `PdfDocument`, so long entries are never cut. A month begins on a new page, and so does an entry that has no room on the rest of a page (`fits`).
 
 ## Writing: editor, drafts, tags and reading screen
 
@@ -692,7 +696,7 @@ What is stored where, and what that means, is in [SECURITY.md sections 9, 11 and
 
 - **Search.** The field searches 250 ms after the last keystroke (at once with the keyboard's search key). `SearchViewModel` keeps query and `SearchFilter` under `search_*` keys and runs `EntrySearch.find` on its own thread; `LatestJob` drops results that a newer search has overtaken. `TextFold` ignores case and Latin, Greek and Cyrillic accents. Results are latest first; without query and filter the latest 20 entries are shown. The arguments `query` and `filter` set the first search. Cards show a `SearchSnippet`: the first match in the whole text, starting a few words before it with "…" when it is far in, highlighted in bold on `colorPrimaryContainer`. The field honours the private keyboard setting.
 - **Filters.** `SearchFilter` is immutable: favourites, moods (also none), dates, tags (`TagMode` ANY, ALL or NONE), and a weekday or whole word that only Statistics sets. All of them apply together. `encode` and `decode` turn it into text for nav arguments and saved state. `SearchChips` decides order and label of the chips; Dates, Tags and Mood open a sheet whose choice applies at once.
-- **Calendar.** `CalendarGrid` computes the blank cells, the rows (4-6) and the column order for any month and first day of the week, plus `epochDay`, `dayOfWeek`, `daysInMonth` (proleptic Gregorian). A day shows the face of its mood (`YearMoods`: that of the day's latest entry with one), or a dot if its entries have none; today has a ring. ‹ ›, a swipe (`SwipeLayout`) and Today change the month; the title opens `MonthYearPickerDialog`. A day with one entry opens it; other days, and any long press, open `CalendarDaySheet`, whose button writes an entry for that day (`addEntryAction` with `date`). The year view (`YearMoodsView`) has a column per month and a row per day, with the mood as a digit on a shade of green; a tap opens that month with the day highlighted. Month or year, the page shown and the highlight are saved state (`calendar_*` keys).
+- **Calendar.** `CalendarGrid` computes the blank cells, the rows (4-6) and the column order for any month and first day of the week, plus `epochDay`, `dayOfWeek`, `daysInMonth` (proleptic Gregorian). A day is a circle in the colour of its mood (`YearMoods`: that of the day's latest entry with one; `MoodColours`), or an outline if its entries have none; today has a ring. ‹ ›, a swipe (`SwipeLayout`) and Today change the month; the title opens `MonthYearPickerDialog`. A day with one entry opens it; other days, and any long press, open `CalendarDaySheet`, whose button writes an entry for that day (`addEntryAction` with `date`). The year view (`YearMoodsView`) draws twelve small months, three, four or six across depending on the width, with a dot per day; a tap opens that month, and screen readers get one node per month with its days written and usual mood. Colour is never the only sign: both views have the legend, and the month, the day list and the spoken labels name the mood. Month or year and the page shown are saved state (`calendar_*` keys).
 - **Look back.** `LookBack` finds entries of the same day and of the same week (three days either side) in earlier years; 29 February counts as 28 February. The home line shows the counts, `LookBackSheet` the entries, newest first, and a random entry that is not one of the last ten shown (`HomePrefs`, ids only).
 - **Statistics.** `StatsPeriod` is a week, month, year, the whole diary or own dates, never past today; ‹ › step through the first three. `StatsViewModel` computes `DiaryStats` on its own thread whenever the rows, the period or the hidden words change. The cards (`StatsLayout.Card`): totals (entries, words, favourites, streaks, longest silence), year by year, entry length, moods, weekdays, words and tags. `StatsCards` fills them; nearly everything opens Search with the period and that item as filter. `StatsCardsSheet` hides and orders the cards.
   - Impossible dates count in the totals but not where a real day is needed; entries dated after today don't count yet.
@@ -752,7 +756,7 @@ Theme.Material3.Dark.NoActionBar
 - **Widget styles** in `values/themes.xml`: `Widget.DigitalDiary.ExtendedFab` (secondary-coloured FABs), `.Button.Tonal`, `.ListCard`, `.MonthButton` (with the `res/color/month_button_*` state lists), `.EditorField`, `.DestructiveDialogButton`.
 - **Overlays:** `ThemeOverlay.DigitalDiary.MaterialAlertDialog` (and `.Destructive`, red positive button, used by `Dialogs.destructive`), `ThemeOverlay.DigitalDiary.BottomSheetDialog` (edge-to-edge, `adjustResize`). `SecureBottomSheet.useDarkTheme()` switches a security sheet to Material 3's dark bottom-sheet theme (the RECOVER sheet over the black lock screen).
 - **Colour themes.** A second appearance setting, Settings → Colour theme, chooses one of the `ColourTheme` values: Indigo (default), Wallpaper (API 31+ only), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine or Dracula. `ColourThemeSheet` stores the value under key `colour_theme` in the default `SharedPreferences` through `ThemePrefs.saveColourTheme`, then recreates the Activity. Each themed Activity (`MainActivity`, `PinSetupActivity`) calls `ThemePrefs.applyColourTheme(this)` first in `onCreate`, before `super.onCreate`, so restored dialogs and sheets get it too. That applies the theme's `ThemeOverlay.DigitalDiary.Palette.*` style with `Theme.applyStyle(overlay, true)`, or `DynamicColors.applyToActivityIfAvailable` for Wallpaper; Indigo applies nothing. The overlays live in `values/themes_palettes.xml` (light) and `values-night/themes_palettes.xml` (dark) under the same names, so they combine with the separate night mode. They replace only colour roles. An unknown value, or Wallpaper below Android 12, falls back to Indigo. `LockScreenActivity` never applies a colour theme. The previews read each palette from `ThemePrefs.previewContext`, a `ContextThemeWrapper` of `Theme.DigitalDiary` plus the overlay.
-- Code and layouts use theme attributes (`?attr/colorPrimary`, `MaterialColors.getColor(...)`) rather than `@color/md_theme_*` directly. Custom views read `colorPrimary`, `colorPrimaryContainer` and friends at run time. The one exception is the calendar's year view: its shades of green mean moods and are the same in every theme (`YearMoodsView`, `colors_calendar.xml`).
+- Code and layouts use theme attributes (`?attr/colorPrimary`, `MaterialColors.getColor(...)`) rather than `@color/md_theme_*` directly. Custom views read `colorPrimary`, `colorPrimaryContainer` and friends at run time. The one exception is the five mood colours of the calendar and the PDF, which are the same in every theme (`mood_1` to `mood_5` in `colors_calendar.xml`, used through `MoodColours`).
 - **App icon** (v6.0): the vectors `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` (Android 13+ themed icons).
 - `targetSdk` is 34, so the app does not have to handle API 35's forced edge-to-edge layout (bottom sheets opt in to edge-to-edge themselves).
 
@@ -791,7 +795,7 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.0: **429 JVM tests in 42 classes** and **53 instrumented tests in 11 classes**.
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.1: **440 JVM tests in 43 classes** and **57 instrumented tests in 12 classes**.
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
@@ -810,7 +814,8 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `EntryDateComparatorTest` | JVM | 9 | Ordering by year, month, day, then `created_at`, then id; `PREVIEWS` with `rowId` for pre-v5 rows. |
 | `EntryPagesTest` | JVM | 6 | Order of the pages, entries found, changed dates, a deleted entry replaced by its neighbour, packing ids for the saved state. |
 | `EntrySearchTest` | JVM | 8 | Latest entries, accents, tag modes, moods, dates, weekday and whole word, `encode`/`decode`, `Days` numbers. |
-| `ExportTextTest` | JVM | 9 | Layout of the text file, which entries and in which order, dates, progress, file names. |
+| `ExportPeriodTest` | JVM | 8 | Shortcuts (also across New Year), own dates, the dates shown, names and headings. |
+| `ExportTextTest` | JVM | 11 | Layout of the text file, month headings, the line with mood and tags, which entries and in which order, dates, progress, file names. |
 | `HashtagParserTest` | JVM | 10 | Tags in order, allowed characters, punctuation, `#` inside a word, numbers alone, case-insensitive duplicates, other scripts, line starts, over-long tags. |
 | `HomeRowTest` | JVM | 5 | Years open and closed, equality of rows. |
 | `HomeSummaryTest` | JVM | 3 | Days this month, impossible dates, empty diary. |
@@ -836,13 +841,14 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `TrashedEntryTest` | JVM | 2 | Days left. |
 | `WordCountTest` | JVM | 11 | Spaces, punctuation, apostrophes and hyphens, numbers, accents and combining marks, Devanagari, CJK per character, reading time. |
 | `WritingReminderTest` | JVM | 10 | Next trigger later today, tomorrow, exactly now, year end, midnight, both DST changes, a time skipped by DST, invalid minutes, tolerant reading of stored values. |
-| `YearMoodsTest` | JVM | 8 | Mood and entries per day, impossible dates, leap day, the usual mood of a month. |
+| `YearMoodsTest` | JVM | 9 | Mood and entries per day, impossible dates, leap day, the usual mood of a month and of a year. |
 | `ConfirmDialogFragmentTest` | Instrumented | 2 | A positive answer survives recreation; a negative answer is delivered. |
 | `DateLabelsDeviceTest` | Instrumented | 2 | Locale-dependent full, short and month-year labels from `AndroidDatePatterns`. |
 | `DayEditFragmentTest` | Instrumented | 2 | A newer draft is offered and restored; saving an entry deleted meanwhile offers Save as new. |
 | `DayFragmentTest` | Instrumented | 2 | `FragmentScenario` with a `TestNavHostController`: the "New entry" FAB navigates to `dayEditFragment`; a new-entry draft shows the draft card. |
 | `DiaryDaoTest` | Instrumented | 10 | In-memory Room: previews (truncation, tie-break), rows with the whole text, moods of a year, stats rows, `setFavorite`, `deleteEverything`, null group, pre-v5 same-day order, counts with orphans, entries on one day. |
 | `DiaryRepositoryTest` | Instrumented | 15 | Timestamps, update of a deleted row, a failed write reported instead of crashing, month undo, drafts, `setFavorite`, saving creates or changes the month, trash (restore, 30 days, imports), import merging months and re-homing an empty-group row, export count, counts and `deleteAll`. |
+| `ExportPdfDeviceTest` | Instrumented | 4 | Pages are numbered to the last one, over several pages; the cover has no number and the contents follow it; months and entries that don't fit begin a page. |
 | `DiscoverScreensTest` | Instrumented | 11 | Calendar month from the arguments, recreation, swipe and year view; search pre-fills query and filter, dates sheet; statistics opens, also on a year, and keeps its period. |
 | `LauncherAliasesDeviceTest` | Instrumented | 2 | Every alias targets the lock screen, which is not exported; switching leaves one launcher entry. |
 | `MigrationTest` | Instrumented | 3 | `MigrationTestHelper` 1 → 2 and 2 → 3 keep the data, apply defaults and add the index and the trash; the migrated database opens with Room. |

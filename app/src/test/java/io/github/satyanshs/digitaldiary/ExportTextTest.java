@@ -31,6 +31,31 @@ public class ExportTextTest {
     public String tags(String tags) {
       return "Tags: " + tags;
     }
+
+    @Override
+    public String moodName(int mood) {
+      return "mood " + mood;
+    }
+
+    @Override
+    public String favouriteInLine(boolean first) {
+      return first ? "Favourite" : "favourite";
+    }
+
+    @Override
+    public String entries(int count) {
+      return count + " entries";
+    }
+
+    @Override
+    public String page(int page, int pages) {
+      return page + " of " + pages;
+    }
+
+    @Override
+    public String contents() {
+      return "Contents";
+    }
   };
 
   private static final ExportText.Heading HEADING =
@@ -62,10 +87,47 @@ public class ExportTextTest {
     full.tags = Tags.encode(Arrays.asList("travel", "family"));
     EntryRow plain = row(2026, 2, 2, null, "Only text");
     String line = "\n----------------------------------------\n\n";
-    assertEquals("March 2026\n2 entries\nSaved today\n"
-        + line + ExportText.date(2026, 2, 1, Locale.UK) + "\nA trip\nMood: 4\nFavourite\nTags: "
+    String monthLine = "========================================\n";
+    assertEquals("March 2026\n2 entries\nSaved today\n\n"
+        + monthLine + "March 2026, 2 entries\n" + monthLine + "\n" + ExportText.date(2026, 2, 1, Locale.UK) + "\nA trip\nMood: 4\nFavourite\nTags: "
         + String.join(", ", Tags.decode(full.tags)) + "\n\nFirst line\n\nनमस्ते 😀 #hills\n"
         + line + ExportText.date(2026, 2, 2, Locale.UK) + "\n\nOnly text\n", write(full, plain));
+  }
+
+  /** Each month once, in the order of the entries, and the same month of two years apart. */
+  @Test
+  public void months_haveAHeadingWithTheirNumberOfEntries() throws IOException {
+    EntryRow[] rows = {row(2023, 1, 31, "Impossible", "a"), row(2025, 2, 1, "b", "b"),
+        row(2026, 2, 1, "c", "c"), row(2026, 2, 1, "d", "d"), row(2026, 3, 1, "e", "e")};
+    List<ExportText.Month> months = ExportText.months(Arrays.asList(rows));
+    List<String> found = new ArrayList<>();
+    for (ExportText.Month month : months) {
+      found.add(month.name(Locale.UK) + " " + month.count + " " + month.first);
+    }
+    assertEquals(Arrays.asList("February 2023 1 0", "March 2025 1 1", "March 2026 2 2",
+        "April 2026 1 4"), found);
+    String text = write(rows);
+    int last = -1;
+    for (String heading : new String[]{"February 2023, 1 entries", "March 2025, 1 entries",
+        "March 2026, 2 entries", "April 2026, 1 entries"}) {
+      int at = text.indexOf("\n" + heading + "\n");
+      assertTrue(heading, at > last);
+      assertEquals(heading, at, text.lastIndexOf("\n" + heading + "\n"));
+      last = at;
+    }
+  }
+
+  @Test
+  public void line_hasMoodStarAndTagsInOne() {
+    EntryRow row = row(2026, 2, 1, "x", "x");
+    assertEquals("", ExportText.entry(row, WORDS, Locale.UK).line);
+    row.favorite = true;
+    row.tags = Tags.encode(Arrays.asList("travel"));
+    assertEquals("Favourite, travel", ExportText.entry(row, WORDS, Locale.UK).line);
+    row.mood = 5;
+    ExportText.Entry entry = ExportText.entry(row, WORDS, Locale.UK);
+    assertEquals("mood 5, favourite, travel", entry.line);
+    assertEquals(5, entry.mood);
   }
 
   @Test

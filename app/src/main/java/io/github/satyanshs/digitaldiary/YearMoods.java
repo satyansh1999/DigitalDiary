@@ -70,8 +70,19 @@ public final class YearMoods {
 
   /** The mood of most days of a month, the better one if two are equal; {@link #NONE} without any. */
   int usualMood(int month) {
+    return usualMood(new int[][]{mMoods[month]});
+  }
+
+  /** The same for the whole year. */
+  int usualMood() {
+    return usualMood(mMoods);
+  }
+
+  private static int usualMood(@NonNull int[][] months) {
     int[] days = new int[DiaryEntry.MOOD_MAX + 1];
-    for (int mood : mMoods[month]) if (mood != NONE) days[mood]++;
+    for (int[] month : months) {
+      for (int mood : month) if (mood != NONE) days[mood]++;
+    }
     int usual = NONE;
     for (int mood = DiaryEntry.MOOD_MIN; mood <= DiaryEntry.MOOD_MAX; mood++) {
       if (days[mood] > 0 && days[mood] >= days[usual]) usual = mood;

@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Calendar screen: behind the day that was tapped in the year view. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-  <corners android:radius="12dp" />
-  <solid android:color="?attr/colorPrimaryContainer" />
-</shape>

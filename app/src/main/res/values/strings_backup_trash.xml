@@ -94,8 +94,21 @@
   </plurals>
   <string name="trash_failed">That didn’t work. Try again.</string>
 
-  <!-- Save as PDF or text. %1$s = "March 2026", "2025", "travel" -->
-  <string name="export_title">Save “%1$s”</string>
+  <!-- Save as PDF or text -->
+  <string name="export_title">Save as PDF or text</string>
+  <!-- Below the title when it was opened from a search; %1$s = "travel" -->
+  <string name="export_search">Found by the search “%1$s”</string>
+  <string name="export_from">From</string>
+  <string name="export_to">To</string>
+  <string name="export_this_month">This month</string>
+  <string name="export_last_3_months">Last 3 months</string>
+  <string name="export_this_year">This year</string>
+  <string name="export_whole_diary">Whole diary</string>
+  <!-- Instead of "Whole diary" when it was opened from a search -->
+  <string name="export_all_dates">All dates</string>
+  <!-- %1$s = "travel", %2$s = "2026" or "5 Mar 2026 – 18 Apr 2026" -->
+  <string name="export_search_and_dates">%1$s, %2$s</string>
+  <string name="export_cover">Cover and contents</string>
   <string name="export_counting">Looking for the entries…</string>
   <string name="export_pdf">PDF</string>
   <string name="export_pdf_hint">Pages to read or print</string>
@@ -118,6 +131,13 @@
   <string name="export_mood">Mood: %1$s</string>
   <string name="export_favourite">★ Favourite</string>
   <string name="export_tags">Tags: %1$s</string>
+  <!-- In a line such as "Good, favourite, travel", or at its beginning -->
+  <string name="export_favourite_first">Favourite</string>
+  <string name="export_favourite_later">favourite</string>
+  <string name="export_page">Page %1$d of %2$d</string>
+  <string name="export_contents">Contents</string>
+  <!-- On the cover of the whole diary or of some dates -->
+  <string name="export_cover_title">My diary</string>
 
   <!-- Delete all data. The list has one line for each kind there is, such as "12 entries" -->
   <string name="pref_delete_all_summary_everything">Delete everything for good, also the trash</string>

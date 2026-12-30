@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One digit of the calendar's year legend (CalendarFragment), coloured in code. -->
+<!-- One mood of the calendar's legend (CalendarFragment): its face, added in code, and its name.
+     Screen readers read the description of the whole legend. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginStart="4dp"
-    android:background="@drawable/bg_calendar_shade"
-    android:gravity="center"
-    android:minWidth="24dp"
-    android:minHeight="24dp"
-    android:textAppearance="?attr/textAppearanceLabelMedium"
-    tools:text="3" />
+    android:drawablePadding="4dp"
+    android:gravity="center_vertical"
+    android:importantForAccessibility="no"
+    android:textAppearance="?attr/textAppearanceBodySmall"
+    android:textColor="?attr/colorOnSurfaceVariant"
+    tools:text="Good" />

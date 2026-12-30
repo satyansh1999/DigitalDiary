@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-What Digital Diary 6.0 does not do, or does not do well, and why. Security limits are explained in more depth in [SECURITY.md](SECURITY.md).
+What Digital Diary 6.1 does not do, or does not do well, and why. Security limits are explained in more depth in [SECURITY.md](SECURITY.md).
 
 - **The database is not encrypted.** The PIN protects the app's screens, not the files. Someone with root access, a forensic copy of an unlocked phone, or a debuggable build and `adb` can read the Room database (entries, unsaved drafts and the trash) and the PIN preferences directly. See [docs/SECURITY.md](SECURITY.md#1-threat-model).
 - **Small PIN keyspace.** Only the digits 1 to 6 exist, so a 5-digit PIN has 7,776 combinations. The persisted lockout is what slows guessing down. Someone with root can reset the lockout counters.
@@ -10,7 +10,7 @@ What Digital Diary 6.0 does not do, or does not do well, and why. Security limit
 - **The disguise is not complete.** Switching the app icon may close the app (it is locked again when reopened). The package name, the system Settings > Apps entry, the uninstall dialog and the daily writing reminder's notification header still say Digital Diary (Settings points this out when both are on).
 - **Upgrading from v4.0 removes a home-screen shortcut once.** The launcher entry moved from `.LockScreenActivity` to the `.LauncherDefault` alias, so a shortcut made with v4.0 may disappear; the app-list entry is unaffected.
 - **Old backups with `==>>` in the text.** In the v1.0 format a text containing `==>>` is ambiguous; such files usually fail validation and import nothing.
-- **Old entries can be in another month than their date.** Before v6.0 an entry stayed in the month it was written in. Such an entry stays there (its card shows the full date) until you save it with a date in another month. Saving a month as PDF or text has the entries of its list; "Filter this month" and a year's file go by date. Changing a month's month or year does not change its entries' dates.
+- **Old entries can be in another month than their date.** Before v6.0 an entry stayed in the month it was written in. Such an entry stays there (its card shows the full date) until you save it with a date in another month. Saving a month as PDF or text has the entries of its list, until you choose other dates; everything else ("Filter this month", any chosen dates) goes by date. Changing a month's month or year does not change its entries' dates.
 - **Not everything is screen-protected.** Toasts and the system file picker belong to Android, not to the app, so `FLAG_SECURE` does not cover them.
 - **Dictation's permission dialogs close on rotation.** Every other confirmation survives rotation since v5.0.
 - **Dependencies pinned for minSdk 21.** appcompat 1.7.1, Room 2.7.2, fragment 1.8.9, Navigation 2.9.8 and lifecycle 2.9.0 are the newest versions that support API 21; newer ones need minSdk 23. Lint lists them as outdated.

@@ -11,7 +11,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -111,26 +110,18 @@ public class DiscoverScreensTest {
   }
 
   @Test
-  public void calendarYearColumnOpensMonthWithDayHighlighted() {
+  public void calendarYearTapOpensMonth() {
     Bundle args = new CalendarFragmentArgs.Builder().setYear(2024).setMonth(1).build().toBundle();
-    FragmentScenario<CalendarFragment> scenario =
-        FragmentScenario.launchInContainer(CalendarFragment.class, args, R.style.Theme_DigitalDiary);
+    FragmentScenario.launchInContainer(CalendarFragment.class, args, R.style.Theme_DigitalDiary);
     onView(withId(R.id.button_calendar_year)).perform(click());
     onView(withId(R.id.year_calendar)).perform(onPartlyVisible(new GeneralClickAction(Tap.SINGLE, view -> {
       int[] at = new int[2];
       view.getLocationOnScreen(at);
-      // December, the row of the 3rd (the first of the 32 rows has the names of the months).
-      return new float[]{at[0] + ((YearMoodsView) view).centreOf(11),
-          at[1] + 3.5f * view.getHeight() / 32};
+      float[] third = ((YearMoodsView) view).centreOf(11, 3); // of December
+      return new float[]{at[0] + third[0], at[1] + third[1]};
     }, Press.PINPOINT, InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.BUTTON_PRIMARY)));
     onView(withId(R.id.button_calendar_title))
         .check(matches(withText(DateLabels.monthYear(11, 2024, Locale.getDefault()))));
-    scenario.onFragment(fragment -> {
-      CalendarGrid grid = CalendarGrid.of(2024, 11, Calendar.getInstance().getFirstDayOfWeek());
-      LinearLayout rows = fragment.requireView().findViewById(R.id.grid_calendar);
-      LinearLayout row = (LinearLayout) rows.getChildAt(grid.cellOf(3) / CalendarGrid.COLUMNS);
-      assertTrue(row.getChildAt(grid.cellOf(3) % CalendarGrid.COLUMNS).isSelected());
-    });
   }
 
   @Test

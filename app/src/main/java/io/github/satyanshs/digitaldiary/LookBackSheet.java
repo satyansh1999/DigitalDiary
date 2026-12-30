@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -21,13 +22,13 @@ import java.util.UUID;
 /**
  * Bottom sheet behind the home screen's look back line: entries of this day in earlier years, of
  * this week in earlier years, and a random entry with a button for another one ({@link LookBack}).
- * A tap on an entry closes the sheet and reads it. The random entry survives rotation; the last
+ * Each entry is a card; a tap closes the sheet and reads it. The random entry survives rotation; the last
  * ones shown are remembered by id ({@link HomePrefs}).
  */
 public class LookBackSheet extends SecureBottomSheet {
   static final String TAG = "look_back_sheet";
   private static final String STATE_RANDOM = "random_id";
-  /** Characters of the text shown for an entry without a title. */
+  /** Characters of the text that are used for the card. */
   private static final int PREVIEW_LENGTH = 200;
 
   private final Random mRandom = new Random();
@@ -144,7 +145,18 @@ public class LookBackSheet extends SecureBottomSheet {
     String title = title(entry);
     ((TextView) row.findViewById(R.id.text_look_back_when)).setText(when);
     ((TextView) row.findViewById(R.id.text_look_back_entry)).setText(title);
-    row.setContentDescription(getString(R.string.look_back_entry_description, when, title));
+    TextView preview = row.findViewById(R.id.text_look_back_preview);
+    preview.setText(start(entry));
+    boolean hasTitle = entry.title != null && !entry.title.trim().isEmpty();
+    preview.setVisibility(hasTitle && preview.length() > 0 ? View.VISIBLE : View.GONE);
+    String description = getString(R.string.look_back_entry_description, when, title);
+    if (entry.mood != null && DiaryEntry.isValidMood(entry.mood)) {
+      ImageView mood = row.findViewById(R.id.image_look_back_mood);
+      mood.setImageDrawable(MoodColours.face(mood.getContext(), entry.mood));
+      mood.setVisibility(View.VISIBLE);
+      description += ", " + getString(MoodPicker.labelFor(entry.mood));
+    }
+    row.setContentDescription(description);
     row.setOnClickListener(v -> read(entry.id));
     parent.addView(row);
   }
@@ -153,8 +165,14 @@ public class LookBackSheet extends SecureBottomSheet {
   @NonNull
   private String title(@NonNull EntryRow entry) {
     if (entry.title != null && !entry.title.trim().isEmpty()) return entry.title.trim();
+    String text = start(entry);
+    return text.isEmpty() ? getString(R.string.entry_untitled) : text;
+  }
+
+  /** The beginning of the text on one line, "" if there is none. */
+  @NonNull
+  private static String start(@NonNull EntryRow entry) {
     String text = entry.text == null ? "" : entry.text.trim();
-    if (text.isEmpty()) return getString(R.string.entry_untitled);
     return text.substring(0, Math.min(PREVIEW_LENGTH, text.length())).replace('\n', ' ');
   }
 

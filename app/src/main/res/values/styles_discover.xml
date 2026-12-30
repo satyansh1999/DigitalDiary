@@ -8,4 +8,24 @@
 
   <!-- Day number of a calendar cell. -->
   <style name="TextAppearance.DigitalDiary.Discover.CalendarDay" parent="TextAppearance.Material3.BodyLarge" />
+
+  <!-- "From" and "To" of the save sheet: a name and a date, one below the other. -->
+  <style name="Widget.DigitalDiary.ExportDate" parent="Widget.Material3.Button.OutlinedButton">
+    <item name="android:gravity">start|center_vertical</item>
+    <item name="android:textAlignment">viewStart</item>
+    <item name="android:ellipsize">none</item>
+    <item name="android:minHeight">56dp</item>
+    <item name="android:paddingLeft">16dp</item>
+    <item name="android:paddingRight">8dp</item>
+    <item name="android:insetTop">0dp</item>
+    <item name="android:insetBottom">0dp</item>
+    <item name="android:textColor">?attr/colorOnSurface</item>
+    <item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+  </style>
+
+  <!-- Shortcuts of the save sheet: no fill of their own, a sheet has another colour than a screen. -->
+  <style name="Widget.DigitalDiary.SheetChip" parent="Widget.Material3.Chip.Filter">
+    <item name="chipSurfaceColor">@android:color/transparent</item>
+    <item name="chipBackgroundColor">@color/sheet_chip_background</item>
+  </style>
 </resources>

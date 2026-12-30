@@ -185,19 +185,16 @@ final class HomeAdapter extends ListAdapter<HomeRow, HomeAdapter.Holder> {
     }
   }
 
+  /** The quiet line "Look back" or "On this day, 2". */
   private final class LookBackHolder extends Holder {
-    private final TextView mText = itemView.findViewById(R.id.text_home_line);
-
     LookBackHolder(@NonNull ViewGroup parent) {
-      super(parent, R.layout.item_home_line);
-      ((ImageView) itemView.findViewById(R.id.image_home_line)).setImageResource(R.drawable.ic_history);
-      itemView.findViewById(R.id.button_home_line).setVisibility(View.GONE);
+      super(parent, R.layout.item_home_look_back);
       itemView.setOnClickListener(v -> mListener.onOpenLookBack());
     }
 
     @Override
     void bind(@NonNull HomeRow row) {
-      mText.setText(row.text);
+      ((TextView) itemView).setText(row.text);
       itemView.setContentDescription(row.description);
     }
   }

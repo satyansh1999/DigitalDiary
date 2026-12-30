@@ -207,8 +207,8 @@ public class MonthFragment extends Fragment implements HomeAdapter.Listener {
   private HomeRow lookBackRow(@NonNull HomeSummary summary) {
     int count = summary.onThisDay > 0 ? summary.onThisDay : summary.thisWeek;
     if (count == 0) {
-      String random = getString(R.string.look_back_random);
-      return HomeRow.lookBack(random, random);
+      String title = getString(R.string.look_back_title);
+      return HomeRow.lookBack(title, title);
     }
     String part = getString(summary.onThisDay > 0 ? R.string.look_back_day : R.string.look_back_week);
     return HomeRow.lookBack(getString(R.string.look_back_line, part, String.valueOf(count)),
@@ -408,7 +408,7 @@ public class MonthFragment extends Fragment implements HomeAdapter.Listener {
 
   @Override
   public void onExportYear(int year) {
-    TextExport.start(this, SearchFilter.NONE.withYear(year), null, String.valueOf(year));
+    TextExport.start(this, SearchFilter.NONE.withYear(year), null);
   }
 
   @Override
@@ -439,8 +439,7 @@ public class MonthFragment extends Fragment implements HomeAdapter.Listener {
         NavHelper.navigate(this, action);
         return true;
       } else if (id == R.id.action_save_as_text) {
-        TextExport.start(this, SearchFilter.NONE.withFolder(folder.getId()), null,
-            monthTitle(folder));
+        TextExport.startMonth(this, folder);
         return true;
       } else if (id == R.id.action_change_month) {
         MonthFragmentDirections.EditMonthAction action = MonthFragmentDirections.editMonthAction();

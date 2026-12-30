@@ -1,29 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One entry in the look back sheet: "2 years ago" or the date, above the title. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- One entry in the look back sheet, a card of its own that opens it: "2 years ago" or the date,
+     the title and the beginning of the text, its mood and an arrow. -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.DigitalDiary.ListCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
-    android:gravity="center_vertical"
-    android:minHeight="56dp"
-    android:orientation="vertical"
-    android:paddingVertical="8dp">
+    android:layout_marginTop="8dp"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerHighest">
 
-  <TextView
-      android:id="@+id/text_look_back_when"
+  <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:textAppearance="?attr/textAppearanceLabelMedium"
-      android:textColor="?attr/colorOnSurfaceVariant"
-      tools:text="1 year ago" />
+      android:gravity="center_vertical"
+      android:minHeight="64dp"
+      android:orientation="horizontal"
+      android:paddingVertical="12dp"
+      android:paddingStart="16dp"
+      android:paddingEnd="12dp">
 
-  <TextView
-      android:id="@+id/text_look_back_entry"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:ellipsize="end"
-      android:maxLines="2"
-      android:textAppearance="?attr/textAppearanceBodyLarge"
-      tools:text="Trip to the hills" />
-</LinearLayout>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/text_look_back_when"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:textAppearance="?attr/textAppearanceLabelMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="1 year ago" />
+
+      <TextView
+          android:id="@+id/text_look_back_entry"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:textAppearance="?attr/textAppearanceTitleMedium"
+          tools:text="Trip to the hills" />
+
+      <TextView
+          android:id="@+id/text_look_back_preview"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="1"
+          android:textAppearance="?attr/textAppearanceBodyMedium"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          tools:text="Woke early and took the train." />
+    </LinearLayout>
+
+    <!-- The card's description names the mood. -->
+    <ImageView
+        android:id="@+id/image_look_back_mood"
+        android:layout_width="@dimen/entry_badge_icon_size"
+        android:layout_height="@dimen/entry_badge_icon_size"
+        android:layout_marginStart="8dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        tools:srcCompat="@drawable/ic_mood_4"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="8dp"
+        android:importantForAccessibility="no"
+        app:srcCompat="@drawable/ic_chevron_right"
+        app:tint="?attr/colorOnSurfaceVariant" />
+  </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

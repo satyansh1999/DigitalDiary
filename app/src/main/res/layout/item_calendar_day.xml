@@ -1,36 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One day cell of the calendar grid (CalendarFragment): day number, mood face or dot. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- One day of the calendar's month (CalendarFragment): the number on a circle in the colour of its
+     mood, set in code, and a ring around today. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
     android:layout_height="match_parent"
     android:layout_weight="1"
     android:foreground="?attr/selectableItemBackground"
-    android:gravity="center_horizontal"
-    android:minHeight="60dp"
-    android:orientation="vertical"
-    android:paddingVertical="2dp"
+    android:minHeight="52dp"
     tools:ignore="UnusedAttribute">
 
   <TextView
       android:id="@+id/text_calendar_day"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
+      android:layout_width="@dimen/calendar_day_circle"
+      android:layout_height="@dimen/calendar_day_circle"
+      android:layout_gravity="center"
+      android:layout_margin="4dp"
       android:gravity="center"
       android:importantForAccessibility="no"
+      android:includeFontPadding="false"
       android:maxLines="1"
-      android:minWidth="30dp"
-      android:minHeight="30dp"
       android:textAppearance="@style/TextAppearance.DigitalDiary.Discover.CalendarDay"
       tools:text="20" />
 
-  <ImageView
-      android:id="@+id/image_calendar_mood"
-      android:layout_width="24dp"
-      android:layout_height="24dp"
-      android:importantForAccessibility="no"
-      android:scaleType="centerInside"
-      app:tint="?attr/colorPrimary"
-      tools:src="@drawable/ic_mood_4" />
-</LinearLayout>
+  <View
+      android:id="@+id/ring_calendar_today"
+      android:layout_width="44dp"
+      android:layout_height="44dp"
+      android:layout_gravity="center"
+      android:background="@drawable/bg_calendar_today"
+      android:visibility="gone" />
+</FrameLayout>

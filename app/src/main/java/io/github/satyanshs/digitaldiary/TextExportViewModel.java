@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Finds the entries for {@link TextExportSheet} and writes the file, off the main thread and also
@@ -35,22 +36,48 @@ public class TextExportViewModel extends AndroidViewModel {
 
   static final class State {
     @NonNull final Step step;
-    /** The number of entries. */
-    final int count;
+    /** The entries, oldest first. */
+    @NonNull final List<EntryRow> rows;
     /** How many of them are written. */
     final int written;
 
-    private State(@NonNull Step step, int count, int written) {
+    private State(@NonNull Step step, @NonNull List<EntryRow> rows, int written) {
       this.step = step;
-      this.count = count;
+      this.rows = rows;
       this.written = written;
+    }
+  }
+
+  /** What the file is called and says besides the entries. */
+  static final class Style {
+    final boolean pdf;
+    /** With a cover and a list of the months; only for a PDF. */
+    final boolean cover;
+    /** Title of the cover: "My diary", "travel". */
+    @NonNull final String title;
+    /** {@link ExportPeriod#heading}. */
+    @NonNull final String heading;
+    @NonNull final ExportPeriod.Range range;
+
+    Style(boolean pdf, boolean cover, @NonNull String title, @NonNull String heading,
+          @NonNull ExportPeriod.Range range) {
+      this.pdf = pdf;
+      this.cover = cover;
+      this.title = title;
+      this.heading = heading;
+      this.range = range;
     }
   }
 
   private final MutableLiveData<State> mState = new MutableLiveData<>();
   private final ExecutorService mExecutor =
       Executors.newSingleThreadExecutor(r -> new Thread(r, "DigitalDiary-export"));
-  @NonNull private List<EntryRow> mRows = Collections.emptyList();
+  /** The diary; null until it is loaded. */
+  @Nullable private List<EntryRow> mAll;
+  @Nullable private String mQuery;
+  @NonNull private SearchFilter mFilter = SearchFilter.NONE;
+  /** Counts the calls of {@link #select}, so that an old one doesn't replace a newer one. */
+  private final AtomicInteger mSelection = new AtomicInteger();
 
   public TextExportViewModel(@NonNull Application application) {
     super(application);
@@ -63,89 +90,152 @@ public class TextExportViewModel extends AndroidViewModel {
 
   boolean isReady() {
     State state = mState.getValue();
-    return state != null && state.step == Step.READY && state.count > 0;
+    return state != null && state.step == Step.READY && !state.rows.isEmpty();
   }
 
-  /** Finds the entries, the first time only. */
+  /** Loads the diary and finds the entries, the first time only. */
   @MainThread
   void load(@NonNull SearchFilter filter, @Nullable String query) {
     if (mState.getValue() != null) return;
-    mState.setValue(new State(Step.LOADING, 0, 0));
+    mFilter = filter;
+    mQuery = query;
+    mState.setValue(new State(Step.LOADING, Collections.emptyList(), 0));
     DiaryRepository.getInstance().loadRows(new DiaryRepository.ResultCallback<List<EntryRow>>() {
       @Override
       public void onSuccess(List<EntryRow> all) {
-        // Not on the main thread, because of the tags and the search text.
-        mExecutor.execute(() -> {
-          List<EntryRow> found = ExportText.select(all, query, filter);
-          mRows = found;
-          mState.postValue(new State(Step.READY, found.size(), 0));
-        });
+        mAll = all;
+        select(mFilter);
       }
 
       @Override
       public void onError(Exception e) {
-        mState.setValue(new State(Step.LOAD_FAILED, 0, 0));
+        mState.setValue(new State(Step.LOAD_FAILED, Collections.emptyList(), 0));
       }
+    });
+  }
+
+  /** Finds the entries of other dates. */
+  @MainThread
+  void select(@NonNull SearchFilter filter) {
+    mFilter = filter;
+    List<EntryRow> all = mAll;
+    if (all == null) return; // load() does it
+    int selection = mSelection.incrementAndGet();
+    mState.setValue(new State(Step.LOADING, Collections.emptyList(), 0));
+    // Not on the main thread, because of the tags and the search text.
+    mExecutor.execute(() -> {
+      List<EntryRow> found = ExportText.select(all, mQuery, filter);
+      if (selection == mSelection.get()) mState.postValue(new State(Step.READY, found, 0));
     });
   }
 
   /** Writes the entries to a new file, which is deleted again if that fails. */
   @MainThread
-  void write(@NonNull Uri uri, @NonNull String name, boolean pdf) {
-    if (!isReady()) return;
-    int count = mRows.size();
-    mState.setValue(new State(Step.WRITING, count, 0));
+  void write(@NonNull Uri uri, @NonNull Style style) {
+    State state = mState.getValue();
+    if (state == null || !isReady()) return;
+    List<EntryRow> rows = state.rows;
+    mState.setValue(new State(Step.WRITING, rows, 0));
     BackupTarget file = new UriFile(getApplication(), uri);
     mExecutor.execute(() -> {
       Step end = Step.SAVED;
       try (OutputStream out = new BufferedOutputStream(file.openOutput())) {
-        write(out, name, pdf, count);
+        write(out, style, rows);
         out.flush();
       } catch (Exception | OutOfMemoryError e) {
         end = Step.FAILED;
       }
       if (end == Step.FAILED) file.delete();
-      mState.postValue(new State(end, count, count));
+      mState.postValue(new State(end, rows, rows.size()));
     });
   }
 
   @WorkerThread
-  private void write(@NonNull OutputStream out, @NonNull String name, boolean pdf, int count)
+  private void write(@NonNull OutputStream out, @NonNull Style style, @NonNull List<EntryRow> rows)
       throws IOException {
     Application app = getApplication();
     Locale locale = Locale.getDefault();
-    int today = Days.today();
-    ExportText.Heading heading = new ExportText.Heading(name, Arrays.asList(
-        app.getResources().getQuantityString(R.plurals.entry_count, count, count),
-        app.getString(R.string.export_saved_on,
-            ExportText.date(Days.year(today), Days.month(today), Days.day(today), locale))));
-    ExportText.Words words = new ExportText.Words() {
-      @NonNull
-      @Override
-      public String mood(int mood) {
-        return app.getString(R.string.export_mood, app.getString(MoodPicker.labelFor(mood)));
-      }
-
-      @NonNull
-      @Override
-      public String favourite() {
-        return app.getString(R.string.export_favourite);
-      }
-
-      @NonNull
-      @Override
-      public String tags(@NonNull String tags) {
-        return app.getString(R.string.export_tags, tags);
-      }
-    };
+    ExportText.Words words = new Words(app);
+    ExportText.Heading heading = new ExportText.Heading(style.heading, Arrays.asList(
+        words.entries(rows.size()),
+        app.getString(R.string.export_saved_on, date(Days.today(), locale))));
     ExportText.Progress progress =
-        written -> mState.postValue(new State(Step.WRITING, count, written));
-    if (pdf) {
-      ExportPdf.write(out, heading, mRows, words, locale, progress);
+        written -> mState.postValue(new State(Step.WRITING, rows, written));
+    if (style.pdf) {
+      int[] colours = new int[DiaryEntry.MOOD_MAX];
+      for (int i = 0; i < colours.length; i++) {
+        colours[i] = MoodColours.of(app, DiaryEntry.MOOD_MIN + i);
+      }
+      String from = date(style.range.from, locale), to = date(style.range.to, locale);
+      ExportPdf.Cover cover = !style.cover ? null : new ExportPdf.Cover(style.title,
+          from.equals(to) ? from : app.getString(R.string.search_dates_between, from, to));
+      ExportPdf.write(out, heading, cover, rows, words, colours, locale, progress);
     } else {
       Writer writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8));
-      ExportText.write(writer, heading, mRows, words, locale, progress);
+      ExportText.write(writer, heading, rows, words, locale, progress);
       writer.flush();
+    }
+  }
+
+  @NonNull
+  private static String date(int date, @NonNull Locale locale) {
+    return ExportText.date(Days.year(date), Days.month(date), Days.day(date), locale);
+  }
+
+  /** The app's texts for the file. */
+  private static final class Words implements ExportText.Words {
+    private final Application mApp;
+
+    Words(@NonNull Application app) {
+      mApp = app;
+    }
+
+    @NonNull
+    @Override
+    public String mood(int mood) {
+      return mApp.getString(R.string.export_mood, moodName(mood));
+    }
+
+    @NonNull
+    @Override
+    public String favourite() {
+      return mApp.getString(R.string.export_favourite);
+    }
+
+    @NonNull
+    @Override
+    public String tags(@NonNull String tags) {
+      return mApp.getString(R.string.export_tags, tags);
+    }
+
+    @NonNull
+    @Override
+    public String moodName(int mood) {
+      return mApp.getString(MoodPicker.labelFor(mood));
+    }
+
+    @NonNull
+    @Override
+    public String favouriteInLine(boolean first) {
+      return mApp.getString(first ? R.string.export_favourite_first : R.string.export_favourite_later);
+    }
+
+    @NonNull
+    @Override
+    public String entries(int count) {
+      return mApp.getResources().getQuantityString(R.plurals.entry_count, count, count);
+    }
+
+    @NonNull
+    @Override
+    public String page(int page, int pages) {
+      return mApp.getString(R.string.export_page, page, pages);
+    }
+
+    @NonNull
+    @Override
+    public String contents() {
+      return mApp.getString(R.string.export_contents);
     }
   }
 

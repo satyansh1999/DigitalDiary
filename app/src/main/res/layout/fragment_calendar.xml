@@ -2,7 +2,7 @@
 <!--
   Calendar screen (CalendarFragment): Month | Year, the header (‹ title ›), a summary line with
   "Today", then the month (weekday headers and rows of item_calendar_day.xml, added in code) or the
-  year (YearMoodsView and its legend). A swipe to the side changes the month or year.
+  year (YearMoodsView), and the legend. A swipe to the side changes the month or year.
 -->
 <io.github.satyanshs.digitaldiary.SwipeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -145,64 +145,23 @@
           android:orientation="vertical"
           android:visibility="gone">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/calendar_legend_description"
-            android:focusable="true"
-            android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingBottom="8dp">
-
-          <LinearLayout
-              android:id="@+id/legend_calendar"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:gravity="center_vertical"
-              android:importantForAccessibility="noHideDescendants"
-              android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/mood_1"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/mood_5"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-          </LinearLayout>
-
-          <LinearLayout
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:layout_marginTop="6dp"
-              android:gravity="center_vertical"
-              android:importantForAccessibility="noHideDescendants"
-              android:orientation="horizontal">
-
-            <View
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:background="@drawable/bg_calendar_no_mood" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/calendar_legend_no_mood"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
-          </LinearLayout>
-        </LinearLayout>
-
         <io.github.satyanshs.digitaldiary.YearMoodsView
             android:id="@+id/year_calendar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
       </LinearLayout>
+
+      <!-- The colours of the moods, for both views; the items are added in code. -->
+      <com.google.android.material.chip.ChipGroup
+          android:id="@+id/legend_calendar"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginHorizontal="8dp"
+          android:layout_marginTop="8dp"
+          android:contentDescription="@string/calendar_legend_description"
+          android:focusable="true"
+          app:chipSpacingHorizontal="12dp"
+          app:chipSpacingVertical="6dp" />
     </LinearLayout>
   </androidx.core.widget.NestedScrollView>
 </io.github.satyanshs.digitaldiary.SwipeLayout>

@@ -11,64 +11,126 @@ import android.text.StaticLayout;
 import android.text.TextDirectionHeuristic;
 import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Puts the entries of {@link TextExport} on A4 pages, black on white whatever the theme. Android
- * lays out the lines, so Hindi, emoji and right-to-left text look as they do in the app.
+ * Puts the entries of {@link TextExport} on A4 pages like a printed journal, on white whatever the
+ * theme: a heading for each month, the day in the left margin, and next to it the title, one line
+ * with the mood, star and tags, and the text. At the foot are the dates and "Page 3 of 9". A cover
+ * and a list of the months can come first. Android lays out the lines, so Hindi, emoji and
+ * right-to-left text look as they do in the app.
  *
- * <p>One paragraph is laid out at a time and lines are never divided between pages, so an entry of
- * any length flows on without a lost or cut line, and only the finished pages stay in memory.
+ * <p>A month begins on a new page, and an entry that does not fit on the rest of a page begins on
+ * the next one. Only an entry longer than a page is divided: one paragraph is laid out at a time and
+ * lines are never cut, so it flows on without a lost line, and only the finished pages stay in memory.
+ *
+ * <p>The number of pages and the pages of the months are only known at the end, so everything is
+ * done twice: first only measured ({@link #mDocument} is null), then drawn.
  */
 final class ExportPdf {
+
+  /** The first page, followed by the list of the months. */
+  static final class Cover {
+    @NonNull final String title;
+    /** "1 March 2026 – 18 April 2026". */
+    @NonNull final String dates;
+
+    Cover(@NonNull String title, @NonNull String dates) {
+      this.title = title;
+      this.dates = dates;
+    }
+  }
+
   // Points, 72 to an inch.
   private static final int PAGE_WIDTH = 595;
   private static final int PAGE_HEIGHT = 842;
   private static final int MARGIN = 56;
   private static final int WIDTH = PAGE_WIDTH - 2 * MARGIN;
-  private static final int BOTTOM = PAGE_HEIGHT - 64;
-  private static final int PAGE_NUMBER_Y = PAGE_HEIGHT - 32;
-  private static final float LINE_SPACING = 1.25f;
+  private static final int BOTTOM = PAGE_HEIGHT - 72;
+  private static final int FOOTER_Y = PAGE_HEIGHT - 38;
+  /** The column of the day, and where the entries begin. */
+  private static final int DAY_WIDTH = 48;
+  private static final int ENTRY_X = MARGIN + DAY_WIDTH + 8;
+  private static final int ENTRY_WIDTH = PAGE_WIDTH - MARGIN - ENTRY_X;
+  /** Least height of an entry, for its day and weekday. */
+  private static final int DAY_HEIGHT = 36;
+  private static final int COVER_Y = 270;
+  private static final float LINE_SPACING = 1.3f;
   private static final int LINE_GAP = 3;
-  private static final int ENTRY_GAP = 14;
+  private static final int ENTRY_GAP = 20;
+  private static final int CONTENTS_LINE = 22;
+  private static final float DOT_RADIUS = 3.5f;
+  private static final int DOT_SPACE = 13;
 
-  private final PdfDocument mDocument = new PdfDocument();
-  private final TextPaint mName = paint(20, true);
-  private final TextPaint mDate = paint(10, true);
-  private final TextPaint mTitle = paint(14, true);
-  private final TextPaint mSmall = paint(10, false);
-  private final TextPaint mText = paint(11, false);
-  private final Paint mRule = new Paint();
-  private PdfDocument.Page mPage;
+  private static final int INK = Color.rgb(0x22, 0x22, 0x22);
+  private static final int GREY = Color.rgb(0x5F, 0x5F, 0x5F);
+
+  private final TextPaint mCoverTitle = paint(30, false, INK);
+  private final TextPaint mHeading = paint(21, false, INK);
+  private final TextPaint mDay = paint(24, false, INK);
+  private final TextPaint mTitle = paint(14, true, INK);
+  private final TextPaint mText = paint(11, false, INK);
+  private final TextPaint mSmall = paint(9.5f, false, GREY);
+  private final Paint mShape = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+  private final ExportText.Heading mHead;
+  @Nullable private final Cover mCover;
+  private final List<EntryRow> mRows;
+  private final List<ExportText.Month> mMonths;
+  private final ExportText.Words mWords;
+  private final int[] mMoodColours;
+  private final Locale mLocale;
+
+  /** Null while only measuring. */
+  @Nullable private PdfDocument mDocument;
+  @Nullable private PdfDocument.Page mPage;
   private int mPageNumber;
   private float mY;
+  /** From measuring: the number of pages, and the page on which each month begins. */
+  private int mPages;
+  private final int[] mMonthPages;
 
-  private ExportPdf() {
-    mRule.setColor(Color.GRAY);
-    mRule.setStrokeWidth(0.5f);
+  private ExportPdf(@NonNull ExportText.Heading head, @Nullable Cover cover,
+                    @NonNull List<EntryRow> rows, @NonNull ExportText.Words words,
+                    @NonNull int[] moodColours, @NonNull Locale locale) {
+    mHead = head;
+    mCover = cover;
+    mRows = rows;
+    mMonths = ExportText.months(rows);
+    mMonthPages = new int[mMonths.size()];
+    mWords = words;
+    mMoodColours = moodColours;
+    mLocale = locale;
   }
 
+  /**
+   * @param heading     its name is at the foot of the pages, its lines on the cover, or else at
+   *                    the end
+   * @param cover       null for none
+   * @param rows        oldest first
+   * @param moodColours of the moods 1 to 5
+   */
   static void write(@NonNull OutputStream out, @NonNull ExportText.Heading heading,
-                    @NonNull List<EntryRow> rows, @NonNull ExportText.Words words,
+                    @Nullable Cover cover, @NonNull List<EntryRow> rows,
+                    @NonNull ExportText.Words words, @NonNull int[] moodColours,
                     @NonNull Locale locale, @NonNull ExportText.Progress progress)
       throws IOException {
-    ExportPdf pdf = new ExportPdf();
+    ExportPdf pdf = new ExportPdf(heading, cover, rows, words, moodColours, locale);
+    int count = rows.size();
+    // Measuring takes about as long as drawing: half of the progress each.
+    pdf.writePages(done -> progress.onWritten(done / 2));
+    pdf.mPages = pdf.mPageNumber;
+    pdf.mDocument = new PdfDocument();
     try {
-      pdf.newPage();
-      pdf.draw(heading.name, pdf.mName);
-      for (String line : heading.lines) pdf.draw(line, pdf.mSmall);
-      for (int i = 0; i < rows.size(); i++) {
-        pdf.drawEntry(ExportText.entry(rows.get(i), words, locale));
-        progress.onWritten(i + 1);
-      }
-      pdf.finishPage();
+      pdf.writePages(done -> progress.onWritten((count + done) / 2));
       pdf.mDocument.writeTo(out);
     } finally {
       pdf.finishPage(); // else closing fails and hides what went wrong
@@ -76,38 +138,169 @@ final class ExportPdf {
     }
   }
 
-  private void drawEntry(@NonNull ExportText.Entry entry) {
-    mY += ENTRY_GAP;
-    List<StaticLayout> head = new ArrayList<>();
-    head.add(layout(entry.date, mDate));
-    if (!entry.title.isEmpty()) head.add(layout(entry.title, mTitle));
-    for (String detail : entry.details) head.add(layout(detail, mSmall));
-    // Room for the head and two lines of text, so that no date stands alone at the end of a page.
-    float needed = ENTRY_GAP + 2 * mText.getTextSize() * 1.6f;
-    for (StaticLayout layout : head) needed += layout.getHeight() + LINE_GAP;
-    if (mY + needed > BOTTOM && needed < BOTTOM - MARGIN) {
+  private void writePages(@NonNull ExportText.Progress progress) {
+    mPageNumber = 0;
+    if (mCover != null) {
       newPage();
-    } else {
-      mPage.getCanvas().drawLine(MARGIN, mY, MARGIN + WIDTH, mY, mRule);
-      mY += ENTRY_GAP;
+      drawCover(mCover);
+      newPage();
+      drawContents();
     }
-    draw(entry.date, mDate);
-    if (!entry.title.isEmpty()) draw(entry.title, mTitle);
-    for (String detail : entry.details) draw(detail, mSmall);
-    if (entry.text.isEmpty()) return;
-    mY += LINE_GAP;
-    int start = 0;
-    while (start <= entry.text.length()) {
-      int end = entry.text.indexOf('\n', start);
-      if (end < 0) end = entry.text.length();
-      draw(entry.text.substring(start, end), mText);
-      start = end + 1;
+    newPage();
+    int next = 0;
+    for (int i = 0; i < mRows.size(); i++) {
+      EntryRow row = mRows.get(i);
+      if (next < mMonths.size() && mMonths.get(next).first == i) {
+        if (next > 0) newPage();
+        drawMonth(next++);
+      } else if (fits(row)) {
+        mY += ENTRY_GAP;
+      } else {
+        newPage();
+      }
+      drawEntry(row);
+      progress.onWritten(i + 1);
+    }
+    if (mCover == null) {
+      mY += ENTRY_GAP;
+      for (String line : mHead.lines) draw(line, mSmall, ENTRY_X, ENTRY_WIDTH);
+    }
+    finishPage();
+  }
+
+  // --- Cover and contents ----------------------------------------------------------------------------
+
+  private void drawCover(@NonNull Cover cover) {
+    mY = COVER_Y;
+    drawCentred(cover.title, mCoverTitle);
+    mY += 14;
+    if (mPage != null) {
+      mShape.setStyle(Paint.Style.FILL);
+      mShape.setColor(INK);
+      mPage.getCanvas().drawRect(PAGE_WIDTH / 2f - 20, mY, PAGE_WIDTH / 2f + 20, mY + 1, mShape);
+    }
+    mY += 20;
+    drawCentred(cover.dates, mText);
+    mY += 24;
+    for (String line : mHead.lines) drawCentred(line, mSmall);
+  }
+
+  private void drawCentred(@NonNull String text, @NonNull TextPaint paint) {
+    StaticLayout layout = layout(text, paint, WIDTH, Layout.Alignment.ALIGN_CENTER,
+        TextDirectionHeuristics.FIRSTSTRONG_LTR);
+    draw(layout, MARGIN, mY);
+    mY += layout.getHeight() + LINE_GAP;
+  }
+
+  /** A line for each month: its name, the number of its entries, its page. */
+  private void drawContents() {
+    draw(mWords.contents(), mHeading, MARGIN, WIDTH);
+    mY += 10;
+    int year = mMonths.isEmpty() ? 0 : mMonths.get(0).year;
+    for (int i = 0; i < mMonths.size(); i++) {
+      ExportText.Month month = mMonths.get(i);
+      if (month.year != year) mY += CONTENTS_LINE / 2f;
+      year = month.year;
+      if (mY + CONTENTS_LINE > BOTTOM) newPage();
+      if (mPage != null) {
+        float baseline = mY + 14;
+        Canvas canvas = mPage.getCanvas();
+        canvas.drawText(month.name(mLocale), MARGIN, baseline, mText);
+        canvas.drawText(mWords.entries(month.count), MARGIN + WIDTH / 2f, baseline, mSmall);
+        String page = String.format(mLocale, "%d", mMonthPages[i]);
+        canvas.drawText(page, MARGIN + WIDTH - mText.measureText(page), baseline, mText);
+      }
+      mY += CONTENTS_LINE;
     }
   }
 
+  // --- Months and entries ------------------------------------------------------------------------------
+
+  /** The heading of a month, at the top of a page. */
+  private void drawMonth(int index) {
+    ExportText.Month month = mMonths.get(index);
+    mMonthPages[index] = mPageNumber;
+    draw(month.name(mLocale), mHeading, MARGIN, WIDTH);
+    draw(mWords.entries(month.count), mSmall, MARGIN, WIDTH);
+    mY += 12;
+  }
+
+  /** Whether the whole entry has room on the rest of the page, after a gap. */
+  private boolean fits(@NonNull EntryRow row) {
+    ExportText.Entry entry = ExportText.entry(row, mWords, mLocale);
+    float room = BOTTOM - mY - ENTRY_GAP;
+    if (room < DAY_HEIGHT) return false;
+    // As drawEntry() does it; the gap below the last line may be cut off.
+    room += LINE_GAP;
+    if (!entry.title.isEmpty()) {
+      room -= layout(entry.title, mTitle, ENTRY_WIDTH).getHeight() + LINE_GAP;
+    }
+    if (!entry.line.isEmpty()) {
+      room -= layout(entry.line, mSmall, entry.mood == 0 ? ENTRY_WIDTH : ENTRY_WIDTH - DOT_SPACE)
+          .getHeight() + LINE_GAP;
+    }
+    int start = 0;
+    while (!entry.text.isEmpty() && start <= entry.text.length() && room >= 0) {
+      int end = entry.text.indexOf('\n', start);
+      if (end < 0) end = entry.text.length();
+      room -= layout(entry.text.substring(start, end), mText, ENTRY_WIDTH).getHeight() + LINE_GAP;
+      start = end + 1;
+    }
+    return room >= 0;
+  }
+
+  private void drawEntry(@NonNull EntryRow row) {
+    ExportText.Entry entry = ExportText.entry(row, mWords, mLocale);
+    int page = mPageNumber;
+    float top = mY;
+    drawDay(row);
+    if (!entry.title.isEmpty()) draw(entry.title, mTitle, ENTRY_X, ENTRY_WIDTH);
+    if (!entry.line.isEmpty()) drawLine(entry);
+    if (!entry.text.isEmpty()) {
+      int start = 0;
+      while (start <= entry.text.length()) {
+        int end = entry.text.indexOf('\n', start);
+        if (end < 0) end = entry.text.length();
+        draw(entry.text.substring(start, end), mText, ENTRY_X, ENTRY_WIDTH);
+        start = end + 1;
+      }
+    }
+    if (page == mPageNumber) mY = Math.max(mY, top + DAY_HEIGHT);
+  }
+
+  /** The number of the day in the margin, with the weekday below. */
+  private void drawDay(@NonNull EntryRow row) {
+    if (mPage == null) return;
+    Canvas canvas = mPage.getCanvas();
+    canvas.drawText(String.format(mLocale, "%d", row.day), MARGIN, mY + 19, mDay);
+    if (row.hasRealDate()) {
+      canvas.drawText(DateLabels.shortWeekday(row.year, row.month, row.day, mLocale), MARGIN,
+          mY + 32, mSmall);
+    }
+  }
+
+  /** Mood, star and tags, after a dot in the colour of the mood. */
+  private void drawLine(@NonNull ExportText.Entry entry) {
+    if (entry.mood == 0) {
+      draw(entry.line, mSmall, ENTRY_X, ENTRY_WIDTH);
+      return;
+    }
+    StaticLayout layout = layout(entry.line, mSmall, ENTRY_WIDTH - DOT_SPACE);
+    float middle = layout.getLineBaseline(0) - mSmall.getTextSize() * 0.33f;
+    if (mY + layout.getLineBottom(0) > BOTTOM) newPage(); // so that the dot is beside it
+    if (mPage != null) {
+      mShape.setStyle(Paint.Style.FILL);
+      mShape.setColor(mMoodColours[entry.mood - DiaryEntry.MOOD_MIN]);
+      mPage.getCanvas().drawCircle(ENTRY_X + DOT_RADIUS, mY + middle, DOT_RADIUS, mShape);
+    }
+    draw(entry.line, mSmall, ENTRY_X + DOT_SPACE, ENTRY_WIDTH - DOT_SPACE);
+  }
+
+  // --- Text and pages ------------------------------------------------------------------------------------
+
   /** Draws one paragraph, on as many pages as it needs. */
-  private void draw(@NonNull String text, @NonNull TextPaint paint) {
-    StaticLayout layout = layout(text, paint);
+  private void draw(@NonNull String text, @NonNull TextPaint paint, int x, int width) {
+    StaticLayout layout = layout(text, paint, width);
     int count = layout.getLineCount();
     int line = 0;
     while (line < count) {
@@ -121,66 +314,85 @@ final class ExportPdf {
         }
         next++; // a line higher than a page; not at these sizes
       }
-      StaticLayout part = layout;
-      if (line > 0 || next < count) {
-        // Only these lines. Drawing all of them behind a clip could cut off high letters.
-        part = layout(text.substring(layout.getLineStart(line), layout.getLineEnd(next - 1)), paint,
-            layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
-                ? TextDirectionHeuristics.RTL : TextDirectionHeuristics.LTR);
+      if (mPage != null) {
+        StaticLayout part = layout;
+        if (line > 0 || next < count) {
+          // Only these lines. Drawing all of them behind a clip could cut off high letters.
+          part = layout(text.substring(layout.getLineStart(line), layout.getLineEnd(next - 1)),
+              paint, width, Layout.Alignment.ALIGN_NORMAL,
+              layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+                  ? TextDirectionHeuristics.RTL : TextDirectionHeuristics.LTR);
+        }
+        draw(part, x, mY);
       }
-      Canvas canvas = mPage.getCanvas();
-      canvas.save();
-      canvas.translate(MARGIN, mY);
-      part.draw(canvas);
-      canvas.restore();
       mY += layout.getLineBottom(next - 1) - top;
       line = next;
     }
     mY += LINE_GAP;
   }
 
+  private void draw(@NonNull StaticLayout layout, float x, float y) {
+    if (mPage == null) return;
+    Canvas canvas = mPage.getCanvas();
+    canvas.save();
+    canvas.translate(x, y);
+    layout.draw(canvas);
+    canvas.restore();
+  }
+
   private void newPage() {
     finishPage();
     mPageNumber++;
-    mPage = mDocument.startPage(
-        new PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, mPageNumber).create());
+    if (mDocument != null) {
+      mPage = mDocument.startPage(
+          new PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, mPageNumber).create());
+    }
     mY = MARGIN;
   }
 
   private void finishPage() {
-    if (mPage == null) return;
-    String number = String.valueOf(mPageNumber);
-    mPage.getCanvas().drawText(number, (PAGE_WIDTH - mSmall.measureText(number)) / 2,
-        PAGE_NUMBER_Y, mSmall);
+    if (mPage == null || mDocument == null) return;
+    if (mCover == null || mPageNumber > 1) { // the cover has no footer
+      Canvas canvas = mPage.getCanvas();
+      String page = mWords.page(mPageNumber, mPages);
+      float width = mSmall.measureText(page);
+      canvas.drawText(page, MARGIN + WIDTH - width, FOOTER_Y, mSmall);
+      CharSequence name = TextUtils.ellipsize(mHead.name.replace('\n', ' '), mSmall,
+          WIDTH - width - 24, TextUtils.TruncateAt.END);
+      canvas.drawText(name, 0, name.length(), MARGIN, FOOTER_Y, mSmall);
+    }
     mDocument.finishPage(mPage);
     mPage = null;
   }
 
   @NonNull
-  private static TextPaint paint(int size, boolean bold) {
+  private static TextPaint paint(float size, boolean bold, int colour) {
     // Without hinting for a screen, so the letters keep their places at every zoom.
     TextPaint paint = new TextPaint(
         Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
-    paint.setColor(Color.BLACK);
+    paint.setColor(colour);
     paint.setTextSize(size);
-    paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+    paint.setTypeface(Typeface.create(Typeface.SERIF, bold ? Typeface.BOLD : Typeface.NORMAL));
     return paint;
   }
 
   @NonNull
-  private static StaticLayout layout(@NonNull String text, @NonNull TextPaint paint) {
-    return layout(text, paint, TextDirectionHeuristics.FIRSTSTRONG_LTR);
+  private static StaticLayout layout(@NonNull String text, @NonNull TextPaint paint, int width) {
+    return layout(text, paint, width, Layout.Alignment.ALIGN_NORMAL,
+        TextDirectionHeuristics.FIRSTSTRONG_LTR);
   }
 
   @NonNull
   @SuppressWarnings("deprecation") // the constructor, for Android 5
-  private static StaticLayout layout(@NonNull String text, @NonNull TextPaint paint,
+  private static StaticLayout layout(@NonNull String text, @NonNull TextPaint paint, int width,
+                                     @NonNull Layout.Alignment alignment,
                                      @NonNull TextDirectionHeuristic direction) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
       // Always finds the direction itself.
-      return new StaticLayout(text, paint, WIDTH, Layout.Alignment.ALIGN_NORMAL, LINE_SPACING, 0, true);
+      return new StaticLayout(text, paint, width, alignment, LINE_SPACING, 0, true);
     }
-    StaticLayout.Builder builder = StaticLayout.Builder.obtain(text, 0, text.length(), paint, WIDTH)
+    StaticLayout.Builder builder = StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
+        .setAlignment(alignment)
         .setLineSpacing(0, LINE_SPACING)
         .setTextDirection(direction);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

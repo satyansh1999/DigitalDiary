@@ -1,6 +1,6 @@
 # Features
 
-Everything Digital Diary 6.0 does, by area. For what changed in each version see [CHANGELOG.md](../CHANGELOG.md).
+Everything Digital Diary 6.1 does, by area. For what changed in each version see [CHANGELOG.md](../CHANGELOG.md).
 
 ## PIN lock
 
@@ -20,7 +20,7 @@ Everything Digital Diary 6.0 does, by area. For what changed in each version see
 - **Calendar and Statistics** cards show how many days you wrote this month and your current streak ("Streak 4").
 - **Write** opens today's entry: the unsaved one if there is one, else today's latest entry, else an empty one. Hold it to choose another day. For a second entry on the same day use **New entry for today** in the editor's ⋮ menu, or the calendar.
 - **Unsaved entries.** A line names the day of an entry you never saved, with **Continue**. If there are several it opens a list. Hold the line to discard it. The line never shows diary text.
-- **Look back.** One line for entries from today's date in earlier years ("On this day, 2"), else from this week in earlier years (three days either side), else a random one. It opens a sheet with all three; the random entry has a button for another one and avoids the last ten.
+- **Look back.** A small grey line for entries from today's date in earlier years ("On this day, 2"), else from this week in earlier years (three days either side), else just "Look back" for a random one. It opens a sheet with all three, each entry on a card that opens it; the random entry has a button for another one and avoids the last ten.
 - **Years.** Months are grouped by year with the number of entries. Tap a year to open or close it; the latest is open at first and your choice is remembered. Hold a year for **Save as PDF or text** and **Statistics of 2025**. The + on the latest year opens **New month**: a year (arrows or typing) and a grid of twelve months. You rarely need it, because a month appears by itself when you save an entry in it.
 - **A month's ⋮ menu** (or a long press): **Filter this month** (opens Search with the month set), **Save as PDF or text**, **Change month**, **Delete month**. Deleting says how many entries move to the trash and can be undone.
 
@@ -45,8 +45,8 @@ All computed on the device.
 
 - **Search** looks through titles and text as you type, ignoring capitals and accents ("cafe" finds "Café"). Before you type anything it shows your 20 latest entries. Each result shows the date, star, mood, title, the text around the match with the match highlighted, and the tags.
 - **Filters** in Search: **Dates** (this month, this year, any year, or your own dates), **Tags** (any of these, all of these, or no tags), **Mood** (several at once, also "No mood") and **Favourites**. A filter in use shows its value with a ✕; **Clear all** removes them all. **Save as PDF or text** in the ⋮ menu saves what was found.
-- **Calendar, Month** shows the mood of each day as a face (of the latest entry that has one) and a dot for a day without a mood. Swipe or use the arrows to change the month; tap the title to choose one. Tap a day to read its entry, or to see the list if there are several or none. Hold a day to add another entry.
-- **Calendar, Year** is a grid with a column for each month and a row for each day; the number and shade show the mood, from 1 (Awful) to 5 (Great). Tap a month to open it.
+- **Calendar, Month** shows each date on a circle in the colour of its mood (of the latest entry that has one), or in an outline if you wrote without a mood. Today has a ring, and a legend under the month names the five colours. Swipe or use the arrows to change the month; tap the title to choose one. Tap a day to read its entry, or to see the list with the mood of each entry if there are several or none. Hold a day to add another entry.
+- **Calendar, Year** shows twelve small months with a dot for each day: in the colour of its mood, an outline without a mood, faint if you wrote nothing. Tap a month to open it.
 - **Statistics** for a **Week**, **Month**, **Year**, **All** or your **Own dates**, with arrows to go back and forward:
   - Entries, words, favourites, longest streak, current streak (days in a row with an entry) and the **longest silence**, which opens the entries before and after it. Streaks and silences are cut at the edges of the period ("part of 11 days").
   - **Year by year:** entries in each year. For a week or month it compares the same dates in every year.
@@ -59,7 +59,13 @@ All computed on the device.
 
 ## Save as PDF or text
 
-In the ⋮ menu of a month, on a long press of a year, and in Search for whatever was found (a tag, for example). You choose PDF or text and where to save. The app warns you first: unlike a backup, anyone who gets this file can read it. The file has the date, title, mood, star, tags and whole text of every entry, oldest first. It can't be imported again; use a backup for that.
+In the ⋮ menu of a month, on a long press of a year, in Search for whatever was found (a tag, for example), and in **Settings > Backup**.
+
+- **Dates.** Choose **From** and **To**, or tap **This month**, **Last 3 months** (this month and the two before), **This year** or **Whole diary**. From a month or a year its dates are already filled in. From a search only what was found is saved, and the widest choice is **All dates**. The sheet shows how many entries that is.
+- **PDF** is laid out like a journal: a heading for each month with its number of entries, the day in the margin, the title, one line with mood, favourite and tags, and the whole text. Each month begins on a new page. An entry that doesn't fit on the rest of a page begins on the next one; only an entry longer than a page is divided. Each page has the dates and its number. **Cover and contents** adds a first page and a list of the months with their pages.
+- **Text** is a plain file with the same month headings.
+
+Then you choose where to save. The app warns you first: unlike a backup, anyone who gets this file can read it. Entries are in order, oldest first. The file can't be imported again; use a backup for that.
 
 ## Trash
 
@@ -72,7 +78,7 @@ The gear icon on the home screen.
 - **Security:** Change PIN, Change security question, Lock now, Private keyboard.
 - **Privacy:** App icon (Digital Diary, Notes, Calculator or Weather).
 - **Reminders:** **Daily writing reminder** (off by default) sends a notification, "Time to write", every day at the **Reminder time** you pick (9:00 PM unless you change it). With **Skip days I wrote** (on by default) there is no reminder on a day that already has an entry dated today. Tapping the notification opens today's entry after your PIN. The notification never contains diary text. On Android 13 and newer, switching the reminder on asks for permission to send notifications; if notifications are blocked, the app says so and offers a shortcut to the notification settings. The reminder comes back by itself after the phone restarts.
-- **Backup:** Export backup (its summary shows when you last exported: never, today, yesterday or N days ago), Import backup (see below), **Backup reminder**: Off, 7, 14, 30 (default) or 90 days. When your last backup is older than that, the home screen shows a message with an **Export** button, at most once a day and only while the diary is unlocked; it is never a notification. It isn't needed, and isn't shown, while the automatic backup is on.
+- **Backup:** Export backup (its summary shows when you last exported: never, today, yesterday or N days ago), Import backup (see below), [Save as PDF or text](#save-as-pdf-or-text), **Backup reminder**: Off, 7, 14, 30 (default) or 90 days. When your last backup is older than that, the home screen shows a message with an **Export** button, at most once a day and only while the diary is unlocked; it is never a notification. It isn't needed, and isn't shown, while the automatic backup is on.
 - **Appearance:** Theme: System default, Light or Dark. **Colour theme:** a sheet with a preview of each palette: Indigo (default), Wallpaper (your wallpaper's colours, Android 12+), Nord, Solarized, Gruvbox, Catppuccin, Rosé Pine and Dracula. Every palette has a light and a dark version and works with any Theme setting. The lock screen stays black whatever you choose.
 - **Data:** [Automatic backup](#automatic-backup), [Trash](#trash) and **Delete all data**. Delete all data asks for your PIN, then lists how many months, entries, trashed entries and unsaved drafts will be deleted for good, with an **Export first** button. After deleting, the app compacts its database so the deleted text is not left behind in its files. The words you hid in the statistics are forgotten too. Files in your automatic backup folder are not deleted.
 - **About:** app name and version.

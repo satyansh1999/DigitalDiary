@@ -15,75 +15,69 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.google.android.material.color.MaterialColors;
 
+import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * A year as one grid: a column for each month and a row for each day, with the mood of the day as
- * a digit on a shade of green (the same in all colour themes). Days with entries but no mood are
- * outlined, today has a ring. The cells are too small to be targets of their own: a tap opens the
- * month of its column. TalkBack and the keyboard have one element per month.
+ * A year as twelve small months, three across (more on a wide screen). A day is a dot in the
+ * colour of its mood ({@link MoodColours}), an outline if it has entries but no mood, and a faint
+ * dot without entries; today has a ring. The days are too small to be targets of their own: a tap
+ * opens the month. TalkBack and the keyboard have one element per month.
  */
 public class YearMoodsView extends View {
 
-  interface OnDayListener {
-    /** @param day the row that was tapped, or 0 if the month was chosen without a day */
-    void onDay(int month, int day);
+  interface OnMonthListener {
+    void onMonth(int month);
   }
 
-  private static final int[] SHADES = {R.color.mood_shade_1, R.color.mood_shade_2,
-      R.color.mood_shade_3, R.color.mood_shade_4, R.color.mood_shade_5};
-  private static final int MONTHS = 12, DAYS = 31;
+  private static final int MONTHS = 12;
+  /** Every month has room for six weeks, so that the months of a line end at the same height. */
+  private static final int WEEKS = 6;
 
   private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final RectF mCell = new RectF();
+  private final RectF mBox = new RectF();
   private final float mDensity;
-  private final int mLabelColor, mOutlineColor, mRingColor;
+  private final int mLabelColor, mOutlineColor, mFaintColor, mRingColor;
+  private final int mFirstDayOfWeek = Calendar.getInstance().getFirstDayOfWeek();
   private final String[] mMonthNames = new String[MONTHS];
-  private final Locale mLocale = Locale.getDefault();
   private final Months mHelper;
+  @Nullable private OnMonthListener mListener;
 
-  private int mYear = 2000;
+  private int mYear;
+  private YearMoods mMoods = new YearMoods(0);
   private int mToday;
-  private YearMoods mMoods = new YearMoods(mYear);
-  @Nullable private OnDayListener mListener;
-  // Measured
-  private float mLabelWidth, mColumn, mRow, mLeft;
+
+  /** Months in a line. */
+  private int mColumns = 3;
+  /** Width of a month with half of the space on both sides, height with the space below. */
+  private float mMonthWidth, mMonthHeight;
+  /** Height of the name of a month, size of the square of a day. */
+  private float mTitle, mCell;
 
   public YearMoodsView(@NonNull Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
     mDensity = getResources().getDisplayMetrics().density;
-    mLabelColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant);
-    mOutlineColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutline);
-    mRingColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
-    mText.setTextAlign(Paint.Align.CENTER);
-    mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12,
+    mLabelColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
+    mOutlineColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant);
+    mFaintColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant);
+    mRingColor = mLabelColor;
+    mText.setColor(mLabelColor);
+    mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
         getResources().getDisplayMetrics()));
     for (int month = 0; month < MONTHS; month++) {
-      mMonthNames[month] = DateLabels.shortMonth(month, mLocale);
+      mMonthNames[month] = DateLabels.shortMonth(month, Locale.getDefault());
     }
     mHelper = new Months();
     ViewCompat.setAccessibilityDelegate(this, mHelper);
     setFocusable(true);
-  }
-
-  /** The shade of a mood (1 to 5). */
-  static int shade(@NonNull Context context, int mood) {
-    return ContextCompat.getColor(context, SHADES[mood - 1]);
-  }
-
-  /** The colour of the digit on {@link #shade}. */
-  static int onShade(@NonNull Context context, int mood) {
-    return ContextCompat.getColor(context, mood <= 3 ? R.color.on_mood_shade_light
-        : R.color.on_mood_shade_dark);
   }
 
   /** @param today {@link Days#number} */
@@ -95,19 +89,20 @@ public class YearMoodsView extends View {
     invalidate();
   }
 
-  void setOnDayListener(@Nullable OnDayListener listener) {
+  void setOnMonthListener(@Nullable OnMonthListener listener) {
     mListener = listener;
   }
 
   @Override
   protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
     int width = getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec);
-    mLabelWidth = mText.measureText("31") + 8 * mDensity;
-    float space = width - getPaddingLeft() - getPaddingRight() - mLabelWidth;
-    mColumn = Math.max(1, Math.min(space / MONTHS, 48 * mDensity));
-    mLeft = getPaddingLeft() + (space - mColumn * MONTHS) / 2; // in the middle of a wide screen
-    mRow = Math.max(24 * mDensity, mText.getFontSpacing() + 6 * mDensity);
-    float height = getPaddingTop() + getPaddingBottom() + mRow * (DAYS + 1);
+    float space = Math.max(1, width - getPaddingLeft() - getPaddingRight());
+    mColumns = space >= 800 * mDensity ? 6 : space >= 540 * mDensity ? 4 : 3;
+    mMonthWidth = space / mColumns;
+    mCell = Math.max(1, Math.min((mMonthWidth - 12 * mDensity) / CalendarGrid.COLUMNS, 24 * mDensity));
+    mTitle = mText.getFontSpacing() + 2 * mDensity;
+    mMonthHeight = mTitle + WEEKS * mCell + 8 * mDensity;
+    float height = getPaddingTop() + getPaddingBottom() + mMonthHeight * (MONTHS / mColumns);
     setMeasuredDimension(width, resolveSize((int) Math.ceil(height), heightMeasureSpec));
   }
 
@@ -115,101 +110,102 @@ public class YearMoodsView extends View {
     return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
   }
 
-  /** Left edge of a month; the numbers of the days are before January. */
+  /** Left edge of the days of a month, which are in the middle of its place. */
   private float left(int month) {
-    return isRtl() ? mLeft + (MONTHS - 1 - month) * mColumn : mLeft + mLabelWidth + month * mColumn;
+    int column = month % mColumns;
+    if (isRtl()) column = mColumns - 1 - column;
+    return getPaddingLeft() + column * mMonthWidth + (mMonthWidth - CalendarGrid.COLUMNS * mCell) / 2;
   }
 
-  /** Where the middle of a month's column is. */
+  private float top(int month) {
+    return getPaddingTop() + month / mColumns * mMonthHeight;
+  }
+
+  /** The middle of a day, as x and y. */
+  @NonNull
   @VisibleForTesting
-  float centreOf(int month) {
-    return left(month) + mColumn / 2;
+  float[] centreOf(int month, int day) {
+    int cell = CalendarGrid.of(mYear, month, mFirstDayOfWeek).cellOf(day);
+    int column = cell % CalendarGrid.COLUMNS;
+    if (isRtl()) column = CalendarGrid.COLUMNS - 1 - column;
+    return new float[]{left(month) + (column + 0.5f) * mCell,
+        top(month) + mTitle + (cell / CalendarGrid.COLUMNS + 0.5f) * mCell};
   }
 
   @Override
   protected void onDraw(@NonNull Canvas canvas) {
     super.onDraw(canvas);
-    float toBaseline = (mRow - mText.descent() - mText.ascent()) / 2;
-    float top = getPaddingTop();
-
-    boolean fits = true;
-    for (String name : mMonthNames) fits &= mText.measureText(name) <= mColumn - 2 * mDensity;
-    mText.setColor(mLabelColor);
+    boolean rtl = isRtl();
+    mText.setTextAlign(rtl ? Paint.Align.RIGHT : Paint.Align.LEFT);
     for (int month = 0; month < MONTHS; month++) {
-      String name = mMonthNames[month];
-      canvas.drawText(fits ? name : name.substring(0, name.offsetByCodePoints(0, 1)),
-          left(month) + mColumn / 2, top + toBaseline, mText);
-    }
-    float labels = isRtl() ? mLeft + MONTHS * mColumn + mLabelWidth / 2 : mLeft + mLabelWidth / 2;
-
-    for (int day = 1; day <= DAYS; day++) {
-      float y = top + day * mRow;
-      mText.setColor(mLabelColor);
-      canvas.drawText(String.format(mLocale, "%d", day), labels, y + toBaseline, mText);
-      for (int month = 0; month < MONTHS; month++) {
-        if (CalendarGrid.isValidDate(mYear, month, day)) {
-          drawDay(canvas, month, day, left(month), y, toBaseline);
-        }
+      // In line with the first dot, which is smaller than its square.
+      float inset = 0.1f * mCell;
+      canvas.drawText(mMonthNames[month],
+          rtl ? left(month) + CalendarGrid.COLUMNS * mCell - inset : left(month) + inset,
+          top(month) - mText.ascent(), mText);
+      for (int day = 1; day <= CalendarGrid.daysInMonth(mYear, month); day++) {
+        drawDay(canvas, month, day);
       }
     }
-
     int focused = mHelper.getKeyboardFocusedVirtualViewId();
     if (focused >= 0) {
-      mCell.set(left(focused), top, left(focused) + mColumn, top + (DAYS + 1) * mRow);
-      drawOutline(canvas, mRingColor, 2 * mDensity, 4 * mDensity);
+      mPaint.setStyle(Paint.Style.STROKE);
+      mPaint.setStrokeWidth(2 * mDensity);
+      mPaint.setColor(mRingColor);
+      mBox.set(left(focused) - 4 * mDensity, top(focused),
+          left(focused) + CalendarGrid.COLUMNS * mCell + 4 * mDensity,
+          top(focused) + mMonthHeight - 4 * mDensity);
+      canvas.drawRoundRect(mBox, 4 * mDensity, 4 * mDensity, mPaint);
     }
   }
 
-  private void drawDay(@NonNull Canvas canvas, int month, int day, float x, float y, float toBaseline) {
-    float gap = 1.5f * mDensity, radius = 4 * mDensity;
+  private void drawDay(@NonNull Canvas canvas, int month, int day) {
+    float[] centre = centreOf(month, day);
     int mood = mMoods.mood(month, day);
-    mCell.set(x + gap, y + gap, x + mColumn - gap, y + mRow - gap);
     if (mood != YearMoods.NONE) {
-      mPaint.setStyle(Paint.Style.FILL);
-      mPaint.setColor(shade(getContext(), mood));
-      canvas.drawRoundRect(mCell, radius, radius, mPaint);
-      mText.setColor(onShade(getContext(), mood));
-      canvas.drawText(String.format(mLocale, "%d", mood), x + mColumn / 2, y + toBaseline, mText);
+      drawDot(canvas, centre, 0.4f * mCell, MoodColours.of(getContext(), mood));
     } else if (mMoods.entries(month, day) > 0) {
-      drawOutline(canvas, mOutlineColor, 1 * mDensity, radius);
+      drawRing(canvas, centre, 0.4f * mCell, 1.25f * mDensity, mOutlineColor);
+    } else {
+      drawDot(canvas, centre, 0.13f * mCell, mFaintColor);
     }
     if (Days.number(mYear, month, day) == mToday) {
-      mCell.set(x, y, x + mColumn, y + mRow);
-      drawOutline(canvas, mRingColor, 2 * mDensity, radius + gap);
+      drawRing(canvas, centre, 0.56f * mCell, 1.5f * mDensity, mRingColor);
     }
   }
 
-  private void drawOutline(@NonNull Canvas canvas, int color, float width, float radius) {
+  private void drawDot(@NonNull Canvas canvas, @NonNull float[] centre, float radius, int color) {
+    mPaint.setStyle(Paint.Style.FILL);
+    mPaint.setColor(color);
+    canvas.drawCircle(centre[0], centre[1], radius, mPaint);
+  }
+
+  /** @param radius to the outer edge */
+  private void drawRing(@NonNull Canvas canvas, @NonNull float[] centre, float radius, float width,
+                        int color) {
     mPaint.setStyle(Paint.Style.STROKE);
     mPaint.setStrokeWidth(width);
     mPaint.setColor(color);
-    mCell.inset(width / 2, width / 2);
-    canvas.drawRoundRect(mCell, radius, radius, mPaint);
+    canvas.drawCircle(centre[0], centre[1], radius - width / 2, mPaint);
   }
 
   // --- Touch, keyboard and TalkBack ----------------------------------------------------------------
 
-  /** The month of the column at {@code x}, or -1. */
-  private int monthAt(float x) {
-    for (int month = 0; month < MONTHS; month++) {
-      if (x >= left(month) && x < left(month) + mColumn) return month;
-    }
-    return -1;
-  }
-
-  /** The day of the row at {@code y}; 0 for the names of the months and for days a month hasn't. */
-  private int dayAt(int month, float y) {
-    int day = (int) ((y - getPaddingTop()) / mRow);
-    return CalendarGrid.isValidDate(mYear, month, day) ? day : 0;
+  /** The month at this place, or -1. */
+  private int monthAt(float x, float y) {
+    int column = (int) Math.floor((x - getPaddingLeft()) / mMonthWidth);
+    int line = (int) Math.floor((y - getPaddingTop()) / mMonthHeight);
+    if (column < 0 || column >= mColumns || line < 0 || line >= MONTHS / mColumns) return -1;
+    return line * mColumns + (isRtl() ? mColumns - 1 - column : column);
   }
 
   @Override
   public boolean onTouchEvent(@NonNull MotionEvent event) {
     if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-      int month = monthAt(event.getX());
+      int month = monthAt(event.getX(), event.getY());
       if (month >= 0) {
         performClick();
-        if (mListener != null) mListener.onDay(month, dayAt(month, event.getY()));
+        if (mListener != null) mListener.onMonth(month);
       }
     }
     return true;
@@ -239,7 +235,7 @@ public class YearMoodsView extends View {
   /** "March, 12 days written, mostly Good". */
   @NonNull
   private String describe(int month) {
-    String name = DateLabels.monthName(month, mLocale);
+    String name = DateLabels.monthName(month, Locale.getDefault());
     int days = mMoods.daysWritten(month);
     if (days == 0) return getResources().getString(R.string.calendar_year_month_none, name);
     String text = getResources().getQuantityString(R.plurals.calendar_year_month, days, name, days);
@@ -257,7 +253,7 @@ public class YearMoodsView extends View {
 
     @Override
     protected int getVirtualViewAt(float x, float y) {
-      int month = monthAt(x);
+      int month = monthAt(x, y);
       return month < 0 ? INVALID_ID : month;
     }
 
@@ -276,15 +272,16 @@ public class YearMoodsView extends View {
       node.setContentDescription(describe(month));
       node.setClickable(true);
       node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
-      mBounds.set((int) left(month), 0, Math.max((int) left(month) + 1, (int) (left(month) + mColumn)),
-          Math.max(1, getHeight()));
+      int x = (int) left(month), y = (int) top(month);
+      mBounds.set(x, y, Math.max(x + 1, (int) (left(month) + CalendarGrid.COLUMNS * mCell)),
+          Math.max(y + 1, (int) (top(month) + mMonthHeight)));
       node.setBoundsInParent(mBounds);
     }
 
     @Override
     protected boolean onPerformActionForVirtualView(int month, int action, @Nullable Bundle arguments) {
       if (action != AccessibilityNodeInfoCompat.ACTION_CLICK || mListener == null) return false;
-      mListener.onDay(month, 0);
+      mListener.onMonth(month);
       return true;
     }
   }

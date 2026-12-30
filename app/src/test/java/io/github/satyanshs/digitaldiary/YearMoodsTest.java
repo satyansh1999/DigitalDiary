@@ -89,4 +89,13 @@ public class YearMoodsTest {
     assertEquals(5, moods.mood(11, 25));
     assertEquals(0, YearMoods.ofMonth(2026, Collections.<EntryPreview>emptyList()).entries(11));
   }
+
+  @Test
+  public void usualMoodOfTheYear_countsTheDaysOfAllMonths() {
+    assertEquals(YearMoods.NONE, year(2026, entry(0, 1, null)).usualMood());
+    // February is mostly 5, but the year has more days with a 2.
+    assertEquals(2, year(2026, entry(0, 1, 2), entry(1, 1, 5), entry(1, 2, 5), entry(2, 1, 2),
+        entry(3, 1, 2)).usualMood());
+    assertEquals(4, year(2026, entry(0, 1, 2), entry(1, 1, 4)).usualMood());
+  }
 }
