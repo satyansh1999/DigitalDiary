@@ -39,6 +39,29 @@ public final class Migrations {
       + "`mood` INTEGER, `favorite` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, "
       + "PRIMARY KEY(`draft_key`))";
 
+  /**
+   * 2 &rarr; 3 (v6.0): {@code diary_table} and {@code entry_draft} get {@code tags}
+   * ({@code TEXT NOT NULL DEFAULT ''}); new table {@code trash_table}. No row is changed.
+   */
+  public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+    @Override
+    public void migrate(@NonNull SupportSQLiteDatabase db) {
+      db.execSQL("ALTER TABLE `diary_table` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''");
+      db.execSQL("ALTER TABLE `entry_draft` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''");
+      db.execSQL(CREATE_TRASH_V3);
+    }
+  };
+
+  /** {@code trash_table} as created by schema 3 (copied from {@code schemas/.../3.json}). */
+  static final String CREATE_TRASH_V3 =
+      "CREATE TABLE IF NOT EXISTS `trash_table` (`folder_year` INTEGER NOT NULL, "
+      + "`folder_month` INTEGER NOT NULL, `deleted_at` INTEGER NOT NULL, `id` TEXT NOT NULL, "
+      + "`group` TEXT, `text` TEXT, `desc` TEXT, `day` INTEGER NOT NULL, "
+      + "`month` INTEGER NOT NULL, `year` INTEGER NOT NULL, "
+      + "`created_at` INTEGER NOT NULL DEFAULT 0, `updated_at` INTEGER NOT NULL DEFAULT 0, "
+      + "`favorite` INTEGER NOT NULL DEFAULT 0, `mood` INTEGER, "
+      + "`tags` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))";
+
   /** Every migration, in order; pass to {@code Room.databaseBuilder(...).addMigrations}. */
-  public static final Migration[] ALL = {MIGRATION_1_2};
+  public static final Migration[] ALL = {MIGRATION_1_2, MIGRATION_2_3};
 }

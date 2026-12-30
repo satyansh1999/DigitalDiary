@@ -183,7 +183,7 @@ final class ImportPlanner {
     return row.getYear() * 12 + row.getMonth();
   }
 
-  private static DiaryEntry newFolder(int year, int month, long now) {
+  static DiaryEntry newFolder(int year, int month, long now) {
     DiaryEntry folder = new DiaryEntry(); // random id, group = FOLDER_GROUP, day 1
     folder.setYear(year);
     folder.setMonth(month);
@@ -205,6 +205,7 @@ final class ImportPlanner {
     c.setUpdatedAt(e.getUpdatedAt());
     c.setFavorite(e.isFavorite());
     c.setMood(e.getMood());
+    c.setTags(e.getTags());
     return c;
   }
 }

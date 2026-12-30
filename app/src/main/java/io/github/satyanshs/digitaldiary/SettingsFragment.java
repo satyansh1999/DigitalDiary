@@ -41,7 +41,7 @@ import com.google.android.material.timepicker.MaterialTimePicker;
 import com.google.android.material.timepicker.TimeFormat;
 
 import java.util.Calendar;
-
+import java.util.List;
 
 /**
  * Settings screen ({@code res/xml/settings.xml}; nav_graph {@code settingsFragment}, opened
@@ -61,13 +61,14 @@ import java.util.Calendar;
  *       {@link PrivacyPrefs#getLastBackupAt}), Import backup &rarr; {@link BackupFlows} (they own
  *       the password sheets, file pickers and result messages); Backup reminder (Off / 7 / 14 /
  *       30 / 90 days, {@link PrivacyPrefs#KEY_BACKUP_REMINDER_DAYS}; shown by
- *       {@link MainActivity}).</li>
+ *       {@link MainActivity}, but not while the automatic backup is on).</li>
+ *   <li><b>Data</b>: Automatic backup &rarr; {@link AutoBackupFragment}; Trash &rarr;
+ *       {@link TrashFragment}; Delete all data. That asks for the PIN first
+ *       ({@link PinFlows#requirePin}, request key {@link #REQUEST_DELETE_ALL}), then shows a
+ *       confirmation with what there is and an "Export first" button
+ *       ({@link DeleteAllDialogFragment}, survives rotation).</li>
  *   <li><b>Appearance</b>: Theme (System default / Light / Dark) &rarr; {@link ThemePrefs};
  *       Colour theme &rarr; {@link ColourThemeSheet}.</li>
- *   <li><b>Data</b>: Delete all data. Asks for the PIN first
- *       ({@link PinFlows#requirePin}, request key {@link #REQUEST_DELETE_ALL}), then shows a
- *       confirmation with the number of months and entries and an "Export first" button
- *       ({@link DeleteAllDialogFragment}, survives rotation).</li>
  *   <li><b>About</b>: app name and version.</li>
  * </ul>
  */
@@ -101,7 +102,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
   private boolean mEnableReminderWhenAllowed;
 
   private AppViewModel mViewModel;
-  /** Current number of months and entries, for the "Delete all data" confirmation. */
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -141,10 +141,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     onClick(R.string.pref_key_security_question, () -> PinFlows.showChangeSecurityQuestion(activity));
     onClick(R.string.pref_key_export, () -> BackupFlows.startExport(activity));
     onClick(R.string.pref_key_import, () -> BackupFlows.startImport(activity));
+    onClick(R.string.pref_key_auto_backup, () ->
+        NavHelper.navigate(this, SettingsFragmentDirections.openAutoBackupAction()));
+    onClick(R.string.pref_key_trash, () ->
+        NavHelper.navigate(this, SettingsFragmentDirections.openTrashAction()));
     onClick(R.string.pref_key_delete_all, this::startDeleteAll);
     onClick(R.string.pref_key_lock_now, () -> MainActivity.lockNow(activity));
     setUpAppIcon(activity);
-    setUpBackupReminder(activity);
     setUpWritingReminder();
     updateExportSummary();
 
@@ -192,6 +195,20 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         deleteAll.setIcon(icon);
       }
     }
+    Preference autoBackup = findPreference(getString(R.string.pref_key_auto_backup));
+    AutoBackup.getInstance().getState().observe(getViewLifecycleOwner(), state -> {
+      if (autoBackup != null) {
+        autoBackup.setSummary(AutoBackupFragment.summary(requireContext(), state));
+        autoBackup.setEnabled(AutoBackup.isSupported());
+      }
+      setUpBackupReminder(requireContext());
+    });
+    Preference trash = findPreference(getString(R.string.pref_key_trash));
+    mViewModel.getTrash().observe(getViewLifecycleOwner(), entries -> {
+      if (trash == null) return;
+      trash.setSummary(entries.isEmpty() ? getString(R.string.trash_summary_empty)
+          : getResources().getQuantityString(R.plurals.trash_summary, entries.size(), entries.size()));
+    });
     // A time picker restored after rotation has lost its listener: attach it again.
     Fragment picker = getChildFragmentManager().findFragmentByTag(REMINDER_TIME_TAG);
     if (picker instanceof MaterialTimePicker) attachTimePicker((MaterialTimePicker) picker);
@@ -469,7 +486,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     export.setSummary(getString(R.string.pref_export_summary) + "\n" + last);
   }
 
-  /** Backup reminder list: Off / Every 7, 14, 30, 90 days. */
+  /**
+   * Backup reminder list: Off / Every 7, 14, 30, 90 days. Called again when the automatic backup
+   * is turned on or off, which changes the summary.
+   */
   private void setUpBackupReminder(@NonNull Context context) {
     ListPreference reminder = findPreference(getString(R.string.pref_key_backup_reminder_days));
     if (reminder == null) return;
@@ -490,6 +510,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
       reminder.setValue(String.valueOf(PrivacyPrefs.get(context).getBackupReminderDays()));
     }
     reminder.setSummaryProvider(p -> {
+      if (AutoBackup.getInstance().isEnabled()) {
+        return getString(R.string.pref_backup_reminder_not_needed);
+      }
       int days = PrivacyPrefs.get(requireContext()).getBackupReminderDays();
       String value = ((ListPreference) p).getValue();
       if (value != null) {
@@ -515,47 +538,58 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
   }
 
-  /** Receives the month and entry counts for "Delete all data". */
+  // --- Data: delete all --------------------------------------------------------------------------
+
+  /** Receives what "Delete all data" would delete. */
   private interface CountsConsumer {
-    void accept(int months, int entries);
+    void accept(@NonNull DeleteAllDialogFragment.Counts counts);
+  }
+
+  /** A step of {@link #countThen}: an error ends the counting with a message. */
+  private abstract class Count<T> implements DiaryRepository.ResultCallback<T> {
+    @Override
+    public void onError(Exception e) {
+      if (isAdded()) showSnackbar(getString(R.string.delete_all_count_failed));
+    }
   }
 
   /**
-   * Counts months and entries straight from the database (B6: entries whose month is missing
-   * are included), then hands both to {@code then} if this screen is still attached.
+   * Counts everything straight from the database (entries whose month is missing are included),
+   * then hands it to {@code then} if this screen is still attached.
    */
   private void countThen(@NonNull CountsConsumer then) {
-    mViewModel.countFolders(new DiaryRepository.ResultCallback<Integer>() {
+    DeleteAllDialogFragment.Counts counts = new DeleteAllDialogFragment.Counts();
+    mViewModel.countFolders(new Count<Integer>() {
       @Override
       public void onSuccess(Integer months) {
-        mViewModel.countEntries(new DiaryRepository.ResultCallback<Integer>() {
+        counts.months = months;
+        mViewModel.countEntries(new Count<Integer>() {
           @Override
           public void onSuccess(Integer entries) {
-            if (isAdded()) then.accept(months, entries);
-          }
-
-          @Override
-          public void onError(Exception e) {
-            onCountFailed();
+            counts.entries = entries;
+            mViewModel.countTrash(new Count<Integer>() {
+              @Override
+              public void onSuccess(Integer trash) {
+                counts.trash = trash;
+                mViewModel.getOpenDrafts(new Count<List<EntryDraft>>() {
+                  @Override
+                  public void onSuccess(List<EntryDraft> drafts) {
+                    counts.drafts = drafts.size();
+                    if (isAdded()) then.accept(counts);
+                  }
+                });
+              }
+            });
           }
         });
-      }
-
-      @Override
-      public void onError(Exception e) {
-        onCountFailed();
       }
     });
   }
 
-  private void onCountFailed() {
-    if (isAdded()) showSnackbar(getString(R.string.delete_all_count_failed));
-  }
-
   /** "Delete all data": nothing to do if empty, otherwise ask for the PIN first. */
   private void startDeleteAll() {
-    countThen((months, entries) -> {
-      if (months == 0 && entries == 0) {
+    countThen(counts -> {
+      if (counts.isEmpty()) {
         showSnackbar(getString(R.string.delete_all_empty));
       } else {
         PinFlows.requirePin(requireActivity(), REQUEST_DELETE_ALL,
@@ -566,10 +600,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
   /** After the PIN check: count again, then the final confirmation or "Export first". */
   private void confirmDeleteAll() {
-    countThen((months, entries) -> {
+    countThen(counts -> {
       FragmentManager fm = getChildFragmentManager();
       if (fm.isStateSaved() || fm.findFragmentByTag(DELETE_ALL_TAG) != null) return;
-      DeleteAllDialogFragment.newInstance(months, entries).show(fm, DELETE_ALL_TAG);
+      boolean backupsStay = AutoBackup.getInstance().current().fileCount > 0;
+      DeleteAllDialogFragment.newInstance(counts, backupsStay).show(fm, DELETE_ALL_TAG);
     });
   }
 
@@ -577,8 +612,21 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     if (choice == DeleteAllDialogFragment.CHOICE_EXPORT) {
       BackupFlows.startExport(requireActivity());
     } else if (choice == DeleteAllDialogFragment.CHOICE_DELETE) {
-      mViewModel.deleteAll();
-      showSnackbar(getString(R.string.all_data_deleted));
+      new HomePrefs(requireContext()).clear();
+      new StatsPrefs(requireContext()).clearHiddenWords();
+      Context app = requireContext().getApplicationContext();
+      mViewModel.deleteAll(new DiaryRepository.ResultCallback<Void>() {
+        @Override
+        public void onSuccess(Void result) {
+          showSnackbar(app.getString(R.string.all_data_deleted));
+        }
+
+        @Override
+        public void onError(Exception e) {
+          // A toast, because the user must learn of it even after leaving this screen.
+          Toast.makeText(app, R.string.delete_all_failed, Toast.LENGTH_LONG).show();
+        }
+      });
     }
   }
 

@@ -68,9 +68,40 @@ public class SearchSnippetTest {
   }
 
   @Test
-  public void indexOfIgnoreCase() {
-    assertEquals(4, SearchSnippet.indexOfIgnoreCase("The Trip", "trip"));
-    assertEquals(-1, SearchSnippet.indexOfIgnoreCase("The", "there"));
-    assertEquals(-1, SearchSnippet.indexOfIgnoreCase(null, "x"));
+  public void ignoresAccentsAndHighlightsTheOriginalLetters() {
+    SearchSnippet s = SearchSnippet.of("Au Café Müller", "cafe mu");
+    assertEquals("Café Mü", s.text.substring(s.matchStart, s.matchEnd));
+    s = SearchSnippet.of("cafe\u0301 noir", "café"); // e + combining accent
+    assertEquals("cafe\u0301", s.text.substring(s.matchStart, s.matchEnd));
+  }
+
+  @Test
+  public void deepMatchIsShownWithBothEndsCut() {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < 1000; i++) text.append("filler ");
+    text.append("needle ");
+    for (int i = 0; i < 1000; i++) text.append("filler ");
+    SearchSnippet s = SearchSnippet.of(text.toString(), "NEEDLE");
+    assertEquals("needle", s.text.substring(s.matchStart, s.matchEnd));
+    assertTrue(s.text.startsWith("…"));
+    assertTrue(s.text.endsWith("…"));
+    assertTrue(s.text.length() < 500);
+  }
+
+  @Test
+  public void wholeWordOnly() {
+    SearchSnippet s = SearchSnippet.ofWord("carpet, car and cart", "car");
+    assertEquals(8, s.matchStart);
+    assertFalse(SearchSnippet.ofWord("carpet", "car").hasMatch());
+  }
+
+  @Test
+  public void titlesAreNeverCut() {
+    String title = "A very long title that goes on and on until at last it reaches the Café";
+    SearchSnippet s = SearchSnippet.whole(title, " CAFE");
+    assertEquals(title, s.text);
+    assertEquals("Café", match(s));
+    assertFalse(SearchSnippet.whole(title, "tea").hasMatch());
+    assertFalse(SearchSnippet.whole(title, " ").hasMatch());
   }
 }

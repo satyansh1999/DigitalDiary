@@ -1,32 +1,33 @@
 package io.github.satyanshs.digitaldiary;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
-import androidx.lifecycle.Transformations;
 import androidx.lifecycle.ViewModel;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * State of the search screen ({@link SearchFragment}): the query and the filters, kept in the
- * {@link SavedStateHandle} so they survive rotation and process death, and the results of
- * {@link DiaryRepository#search} for them.
- *
- * <p>With a blank query and no filter the screen is idle: {@link #getResults()} delivers a
- * {@link Results} with {@code idle == true} and no rows instead of listing the whole diary.
+ * State of the search screen ({@link SearchFragment}) and its sheets: the query and the filter,
+ * kept in the {@link SavedStateHandle} so they survive rotation and process death, and what
+ * {@link EntrySearch} finds for them in the whole diary. The search runs off the main thread.
  */
 public class SearchViewModel extends ViewModel {
   // Keys must differ from the screen's nav arguments, which the SavedStateHandle also holds.
   private static final String KEY_QUERY = "search_query";
-  private static final String KEY_FAVOURITES = "search_favourites";
-  private static final String KEY_MOOD = "search_mood";
-  private static final String KEY_YEAR = "search_year";
+  private static final String KEY_FILTER = "search_filter";
   private static final String KEY_INITIALISED = "search_initialised";
 
   /** What is being searched for. */
@@ -39,69 +40,111 @@ public class SearchViewModel extends ViewModel {
       this.filter = filter;
     }
 
-    /** @return true for a blank query without filters. */
+    /** @return true for a blank query without filters, which finds the latest entries */
     public boolean isIdle() {
       return query.trim().isEmpty() && filter.isEmpty();
     }
   }
 
-  /** Rows found for a {@link Request}. */
+  /** Entries found for a {@link Request}, latest first. */
   public static final class Results {
     @NonNull public final Request request;
-    @NonNull public final List<EntryPreview> rows;
+    @NonNull public final List<EntryRow> rows;
 
-    Results(@NonNull Request request, @NonNull List<EntryPreview> rows) {
+    Results(@NonNull Request request, @NonNull List<EntryRow> rows) {
       this.request = request;
       this.rows = rows;
     }
+  }
 
-    public boolean isIdle() {
-      return request.isIdle();
+  /** What the diary has to filter by. */
+  public static final class Choices {
+    /** The most recently used first. */
+    @NonNull public final List<TagUse> tags;
+    /** Years with entries, newest first. */
+    @NonNull public final List<Integer> years;
+
+    Choices(@NonNull List<TagUse> tags, @NonNull List<Integer> years) {
+      this.tags = tags;
+      this.years = years;
     }
   }
 
   private final SavedStateHandle mState;
-  private final DiaryRepository mRepository;
   private final MutableLiveData<Request> mRequest = new MutableLiveData<>();
-  private final LiveData<Results> mResults;
-  private final LiveData<List<Integer>> mYears;
+  private final MediatorLiveData<Results> mResults = new MediatorLiveData<>();
+  private final MutableLiveData<Choices> mChoices = new MutableLiveData<>();
+  private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
+  private final Handler mMain = new Handler(Looper.getMainLooper());
+  private final LatestJob<Results> mSearch = new LatestJob<>(mWorker, mMain::post);
+  private final LatestJob<Choices> mCollect = new LatestJob<>(mWorker, mMain::post);
+  /** The diary, oldest first; null until loaded. */
+  @Nullable private List<EntryRow> mRows;
 
   public SearchViewModel(@NonNull SavedStateHandle state) {
-    this(state, DiaryRepository.getInstance());
-  }
-
-  SearchViewModel(@NonNull SavedStateHandle state, @NonNull DiaryRepository repository) {
     mState = state;
-    mRepository = repository;
     mRequest.setValue(currentRequest());
-    mResults = Transformations.switchMap(mRequest, request -> {
-      if (request.isIdle()) {
-        return new MutableLiveData<>(new Results(request, Collections.<EntryPreview>emptyList()));
-      }
-      return Transformations.map(mRepository.search(request.query, request.filter),
-          rows -> new Results(request, rows == null ? Collections.<EntryPreview>emptyList() : rows));
+    mResults.addSource(mRequest, request -> search());
+    mResults.addSource(DiaryRepository.getInstance().getRows(), rows -> {
+      if (rows == null) return;
+      mRows = rows;
+      search();
+      mCollect.run(() -> new Choices(TagUse.of(rows), years(rows)), mChoices::setValue);
     });
-    MediatorLiveData<List<Integer>> years = new MediatorLiveData<>();
-    years.addSource(mRepository.statsRows(), rows -> years.setValue(distinctYears(rows)));
-    mYears = years;
   }
 
-  /** Sets the query from the screen's {@code query} argument, the first time only. */
-  void initQuery(@Nullable String query) {
-    if (Boolean.TRUE.equals(mState.get(KEY_INITIALISED))) return;
+  private void search() {
+    List<EntryRow> rows = mRows;
+    if (rows == null) return;
+    Request request = currentRequest();
+    mSearch.run(() -> new Results(request, EntrySearch.find(rows, request.query, request.filter)),
+        mResults::setValue);
+  }
+
+  @Override
+  protected void onCleared() {
+    mWorker.shutdown();
+  }
+
+  /**
+   * Sets query and filter from the screen's arguments, the first time only.
+   *
+   * @return whether this was the first time, so the screen has just been opened
+   */
+  boolean init(@Nullable String query, @Nullable String filter) {
+    if (Boolean.TRUE.equals(mState.get(KEY_INITIALISED))) return false;
     mState.set(KEY_INITIALISED, true);
     if (query != null) setQuery(query);
+    setFilter(SearchFilter.decode(filter));
+    return true;
   }
 
+  /** Delivers nothing until the diary has been read. */
   @NonNull
   public LiveData<Results> getResults() {
     return mResults;
   }
 
-  /** Years that have entries, newest first (choices of the Year filter). */
+  /** The entries found, latest first; empty when nothing is searched for or nothing was found. */
   @NonNull
-  public LiveData<List<Integer>> getYears() {
-    return mYears;
+  public List<UUID> resultIds() {
+    List<UUID> ids = new ArrayList<>();
+    Results results = mResults.getValue();
+    if (results == null || results.request.isIdle()) return ids;
+    for (EntryRow row : results.rows) ids.add(row.id);
+    return ids;
+  }
+
+  /** Query and filter as they are now; the results follow a little later. */
+  @NonNull
+  public LiveData<Request> getRequest() {
+    return mRequest;
+  }
+
+  /** Delivers nothing until the diary has been read. */
+  @NonNull
+  public LiveData<Choices> getChoices() {
+    return mChoices;
   }
 
   @NonNull
@@ -112,11 +155,7 @@ public class SearchViewModel extends ViewModel {
 
   @NonNull
   public SearchFilter getFilter() {
-    Boolean favourites = mState.get(KEY_FAVOURITES);
-    Integer mood = mState.get(KEY_MOOD);
-    Integer year = mState.get(KEY_YEAR);
-    return SearchFilter.NONE.withFavoritesOnly(Boolean.TRUE.equals(favourites))
-        .withMood(mood).withYear(year);
+    return SearchFilter.decode(mState.get(KEY_FILTER));
   }
 
   public void setQuery(@NonNull String query) {
@@ -127,9 +166,7 @@ public class SearchViewModel extends ViewModel {
 
   public void setFilter(@NonNull SearchFilter filter) {
     if (filter.equals(getFilter())) return;
-    mState.set(KEY_FAVOURITES, filter.favoritesOnly);
-    mState.set(KEY_MOOD, filter.mood);
-    mState.set(KEY_YEAR, filter.year);
+    mState.set(KEY_FILTER, filter.encode());
     mRequest.setValue(currentRequest());
   }
 
@@ -138,13 +175,9 @@ public class SearchViewModel extends ViewModel {
   }
 
   @NonNull
-  static List<Integer> distinctYears(@Nullable List<EntryStat> rows) {
-    List<Integer> years = new ArrayList<>();
-    if (rows == null) return years;
-    for (EntryStat row : rows) {
-      if (!years.contains(row.year)) years.add(row.year);
-    }
-    Collections.sort(years, Collections.<Integer>reverseOrder());
-    return years;
+  private static List<Integer> years(@NonNull List<EntryRow> rows) {
+    TreeSet<Integer> years = new TreeSet<>(Collections.<Integer>reverseOrder());
+    for (EntryRow row : rows) years.add(row.year);
+    return new ArrayList<>(years);
   }
 }

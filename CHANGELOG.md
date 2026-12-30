@@ -2,6 +2,45 @@
 
 Versions of Digital Diary, newest first. `versionCode` is the number Android uses to order installs.
 
+## v6.0 (versionCode 7): tags, swiping, new home, statistics for any period, automatic backup
+
+Installs over v5.x and keeps all entries. Backups of every older version can still be imported. A backup made with v6.0 can't be imported into v5.1 or older.
+
+Writing and reading:
+- **Tags.** Add tags to an entry with the Tags button; #words in the text count as tags too.
+- **Swipe between entries** on the reading screen, through the whole diary or through what a search found.
+- **Write** opens today's entry; hold it for another day.
+- Leaving the editor with changes offers **Save** besides Discard and Keep editing.
+- **An entry moves to the month of its date** when it is saved, and months are created when they are needed.
+- **Unsaved entries** show on the home screen.
+- **Trash:** deleted entries can be restored for 30 days.
+- The writing reminder opens today's entry after the PIN.
+
+Finding things:
+- **Home** has a search field at the top, cards for the calendar and statistics, years that open and close, and one line for looking back: this day, this week in earlier years, or a random entry. The current month opens at its latest entry.
+- **Search** ignores accents, starts with the latest entries, shows the text around the match, and filters by dates, tags (any, all or none), several moods, no mood and favourites.
+- **Calendar** shows moods, has a year view, changes month with a swipe, and adds another entry with a long press.
+- **Statistics** for a week, month, year, all or your own dates: year by year, entry length, longest silence, words of the period, tags over time. Tap a figure to see its entries; hide and reorder the cards.
+
+Backup and export:
+- **Automatic backup** to a folder you choose: encrypted, every day, week or month, keeping the newest five.
+- **Save as PDF or text:** a month, a year, or what a search found.
+
+Under the hood:
+- New app icon, "Emerald page". The disguised icons are unchanged.
+- **Database schema v3** (`MIGRATION_2_3`): a `tags` column for entries and drafts, and a `trash_table`. No existing row is changed.
+- **Backup payload v3:** one more column, `tags`. The encryption is unchanged.
+- Drafts are kept per entry, not per month, so several new entries can be unsaved at once.
+- Search and statistics work on the loaded diary instead of SQL queries, which is what makes accents, tags and whole words possible.
+- New dependency: AndroidX WorkManager, for the automatic backup. It adds the permissions `WAKE_LOCK`, `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE`; there is still no `INTERNET` permission.
+
+Bug fixes:
+- Leaving the app while an entry was being saved could leave a draft of the saved entry behind.
+- Delete all data said that everything was deleted even if deleting failed.
+- On Android 10 and newer, the reminder to export a backup did not appear when returning to the open app.
+
+Tests: 429 JVM tests in 42 classes and 53 instrumented tests in 11 classes, all passing. Lint: 0 errors.
+
 ## v5.1 (versionCode 6): daily writing reminder
 
 - **Daily writing reminder.** Settings > Reminders can send a notification every day at a time you choose (9:00 PM by default), skipping days that already have an entry dated today unless you turn that off. Off by default. The notification's text is fixed and never contains diary text; tapping it opens the lock screen. It uses an exact alarm, comes back after a restart, an app update or a clock or time-zone change, and asks for the notification permission on Android 13+ only when you switch it on.

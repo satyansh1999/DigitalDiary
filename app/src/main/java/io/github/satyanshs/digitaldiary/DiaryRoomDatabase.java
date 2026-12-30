@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
  * by {@link DiaryRepository} (file name {@code digital_diary.db}) with
  * {@link Migrations#ALL} and {@link #SECURE_DELETE}.
  *
- * <p><b>Schema version 2</b> (app v5.0; version 1 was v1.0-v4.0). Any change to an entity's
+ * <p><b>Schema version 3</b> (app v6.0; 2 was v5.x, 1 was v1.0-v4.0). Any change to an entity's
  * columns requires bumping {@code version}, adding a {@code Migration} to {@link Migrations} and
  * a case to {@code MigrationTest}; otherwise Room throws on open for existing users. Never use
  * {@code fallbackToDestructiveMigration()} - it would silently wipe users' diaries. Room exports
@@ -26,7 +26,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
  *
  * <p>{@link DiaryTypeConverters} lets Room store {@link java.util.UUID} fields as TEXT.
  */
-@Database(entities = {DiaryEntry.class, EntryDraft.class}, version = 2, exportSchema = true)
+@Database(entities = {DiaryEntry.class, EntryDraft.class, TrashedEntry.class},
+        version = 3, exportSchema = true)
 @TypeConverters(DiaryTypeConverters.class)
 public abstract class DiaryRoomDatabase extends RoomDatabase {
     /** @return the DAO for {@code diary_table} and {@code entry_draft}. */

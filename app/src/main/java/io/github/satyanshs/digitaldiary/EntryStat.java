@@ -8,6 +8,8 @@ import androidx.room.ColumnInfo;
  * mood, sizes), from {@link DiaryEntryDAO#statsRows}. No entry text is loaded.
  */
 public class EntryStat {
+  @ColumnInfo(name = "id")
+  public java.util.UUID id;
   @ColumnInfo(name = "year")
   public int year;
 

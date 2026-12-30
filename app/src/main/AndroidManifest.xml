@@ -137,6 +137,13 @@
 
     <!-- The daily writing reminder's alarm. Not exported: only this app's own PendingIntent
          reaches it. -->
+    <activity
+        android:name=".ReminderTapActivity"
+        android:excludeFromRecents="true"
+        android:exported="false"
+        android:noHistory="true"
+        android:taskAffinity=""
+        android:theme="@android:style/Theme.NoDisplay" />
     <receiver
         android:name=".WritingReminderReceiver"
         android:exported="false" />

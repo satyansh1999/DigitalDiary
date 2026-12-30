@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   MainActivity: a toolbar (the support action bar, driven by NavigationUI) above the
-  NavHostFragment that shows the screens of nav_graph.xml.
+  NavHostFragment that shows the screens of nav_graph.xml. On the home screen the toolbar is its
+  header: a search button, and Lock and Settings from menu_home.xml.
 -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -20,7 +21,31 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize" />
+        android:layout_height="?attr/actionBarSize">
+
+      <!-- Home screen only: a button that looks like a search field, in place of the title. -->
+      <com.google.android.material.button.MaterialButton
+          android:id="@+id/button_home_search"
+          style="@style/Widget.Material3.Button.UnelevatedButton"
+          android:layout_width="match_parent"
+          android:layout_height="48dp"
+          android:layout_marginEnd="4dp"
+          android:gravity="start|center_vertical"
+          android:insetTop="0dp"
+          android:insetBottom="0dp"
+          android:maxLines="1"
+          android:paddingStart="16dp"
+          android:paddingEnd="16dp"
+          android:text="@string/home_search"
+          android:textAppearance="?attr/textAppearanceBodyLarge"
+          android:textColor="?attr/colorOnSurfaceVariant"
+          android:visibility="gone"
+          app:backgroundTint="?attr/colorSurfaceContainerHigh"
+          app:icon="@drawable/ic_search"
+          app:iconPadding="12dp"
+          app:iconTint="?attr/colorOnSurfaceVariant"
+          app:rippleColor="?attr/colorOnSurfaceVariant" />
+    </com.google.android.material.appbar.MaterialToolbar>
   </com.google.android.material.appbar.AppBarLayout>
 
   <androidx.fragment.app.FragmentContainerView

@@ -3,22 +3,18 @@ package io.github.satyanshs.digitaldiary;
 import android.app.Application;
 import android.content.ContentResolver;
 import android.net.Uri;
-import android.provider.DocumentsContract;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.PluralsRes;
 import androidx.annotation.StringRes;
-import androidx.annotation.WorkerThread;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.List;
 
@@ -152,14 +148,17 @@ public class BackupViewModel extends AndroidViewModel {
   /** Encrypts all rows, writes them to {@code uri}, reads the file back and verifies it. */
   @MainThread
   void runExport(@NonNull Uri uri) {
-    final ContentResolver resolver = getApplication().getContentResolver();
+    final BackupTarget file = new UriFile(getApplication(), uri);
     final char[] password = mExportPassword;
     mExportPassword = null;
     if (password == null) {
       // Process death while the picker was open: the password is gone (it is never saved).
-      SecurityExecutor.execute(() -> deleteQuietly(resolver, uri), new SecurityExecutor.Callback<Boolean>() {
+      SecurityExecutor.execute(() -> {
+        file.delete();
+        return null;
+      }, new SecurityExecutor.Callback<Void>() {
         @Override
-        public void onSuccess(Boolean result) {}
+        public void onSuccess(Void result) {}
 
         @Override
         public void onError(@NonNull Exception e) {}
@@ -170,7 +169,7 @@ public class BackupViewModel extends AndroidViewModel {
     mState.setValue(State.EXPORTING);
     DiaryRepository.getInstance().exportEntries(entries -> {
       try {
-        writeAndVerify(resolver, uri, entries, password);
+        BackupWriter.writeAndVerify(file, entries, password);
       } finally {
         Arrays.fill(password, '\0');
       }
@@ -188,53 +187,6 @@ public class BackupViewModel extends AndroidViewModel {
         finish(messageFor(e, R.string.backup_error_write));
       }
     });
-  }
-
-  @WorkerThread
-  private static void writeAndVerify(ContentResolver resolver, Uri uri, List<DiaryEntry> entries,
-                                     char[] password) throws Exception {
-    BackupCrypto.Sealed sealed = BackupFiles.createEncrypted(entries, password);
-    try {
-      try (OutputStream out = openForWrite(resolver, uri)) {
-        out.write(sealed.file);
-      }
-      List<DiaryEntry> check;
-      try (InputStream in = resolver.openInputStream(uri)) {
-        if (in == null) throw new IOException("Cannot reopen " + uri);
-        byte[] written = BackupFiles.readAll(in, BackupFiles.MAX_FILE_BYTES);
-        check = BackupFiles.readEncrypted(written, sealed.keys);
-      } catch (BackupException | IOException e) {
-        throw new BackupException(BackupException.Reason.VERIFY_FAILED, "Verification failed", e);
-      }
-      if (check.size() != entries.size()) {
-        throw new BackupException(BackupException.Reason.VERIFY_FAILED, "Row count differs");
-      }
-    } catch (Exception e) {
-      deleteQuietly(resolver, uri); // don't leave a broken or empty backup behind
-      throw e;
-    } finally {
-      sealed.keys.wipe();
-    }
-  }
-
-  /** "wt" (truncate) where supported, else "w" (a freshly created document is empty anyway). */
-  private static OutputStream openForWrite(ContentResolver resolver, Uri uri) throws IOException {
-    OutputStream out;
-    try {
-      out = resolver.openOutputStream(uri, "wt");
-    } catch (FileNotFoundException | IllegalArgumentException | UnsupportedOperationException e) {
-      out = resolver.openOutputStream(uri, "w");
-    }
-    if (out == null) throw new IOException("Cannot open " + uri);
-    return out;
-  }
-
-  private static boolean deleteQuietly(ContentResolver resolver, Uri uri) {
-    try {
-      return DocumentsContract.deleteDocument(resolver, uri);
-    } catch (Exception e) {
-      return false;
-    }
   }
 
   // --- Import ----------------------------------------------------------------------------------

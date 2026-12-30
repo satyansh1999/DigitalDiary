@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic backup, trash, "Save as PDF or text" and "Delete all data" (v6). -->
+<resources>
+  <string name="title_auto_backup">Automatic backup</string>
+  <string name="title_trash">Trash</string>
+
+  <!-- Automatic backup: summary in Settings -->
+  <string name="auto_backup_off">Off</string>
+  <string name="auto_backup_not_supported">Needs Android 6 or newer</string>
+  <!-- %1$s = "Weekly", %2$s = "3 Dec 2026" -->
+  <string name="auto_backup_summary_last">%1$s, last on %2$s</string>
+  <!-- %1$s = "Weekly" -->
+  <string name="auto_backup_summary_none">%1$s, no backup yet</string>
+  <string name="pref_backup_reminder_not_needed">Not needed while automatic backup is on</string>
+
+  <!-- Automatic backup: its screen -->
+  <string name="auto_backup_switch_summary">Saves an encrypted backup to a folder you choose, without asking. The newest 5 are kept</string>
+  <string name="auto_backup_status">Status</string>
+  <string name="auto_backup_last">Last backup</string>
+  <string name="auto_backup_none_yet">None yet</string>
+  <string name="auto_backup_diary_empty">Your diary has no entries, so there is nothing to back up</string>
+  <string name="auto_backup_running">Making a backup…</string>
+  <string name="auto_backup_now">Back up now</string>
+  <string name="auto_backup_options">Options</string>
+  <string name="auto_backup_folder">Folder</string>
+  <string name="auto_backup_frequency">How often</string>
+  <string name="auto_backup_daily">Daily</string>
+  <string name="auto_backup_weekly">Weekly</string>
+  <string name="auto_backup_monthly">Monthly</string>
+  <string name="auto_backup_change_password">Change backup password</string>
+  <string name="auto_backup_change_password_summary">Earlier backups keep the old password</string>
+  <string name="auto_backup_note">Android decides the exact time and may delay a backup. If one is due when you open the app, it is made then.\n\nOnly backups that the app made by itself are deleted when new ones come. Your exports and other files are never touched.\n\nCopy a backup off the phone now and then: if you lose the phone, you lose the folder too.</string>
+
+  <!-- Automatic backup: what went wrong. %1$s in "since" = date and time -->
+  <string name="auto_backup_folder_lost">The app can no longer use the backup folder. Choose it again.</string>
+  <string name="auto_backup_password_lost">The backup password can no longer be read on this phone. Enter it again.</string>
+  <string name="auto_backup_storage_full">The last automatic backup failed because the storage is full.</string>
+  <string name="auto_backup_check_failed">The last automatic backup failed: the file could not be checked.</string>
+  <string name="auto_backup_failed">The last automatic backup failed.</string>
+  <string name="auto_backup_problem_since">Noticed on %1$s</string>
+  <string name="auto_backup_choose_folder">Tap to choose the folder</string>
+  <string name="auto_backup_enter_password">Tap to enter the password</string>
+  <string name="auto_backup_try_again">Tap to try again</string>
+  <string name="auto_backup_show">Show</string>
+
+  <!-- Automatic backup: messages after a change -->
+  <string name="auto_backup_turned_on">Automatic backup is on, and the first backup is made</string>
+  <string name="auto_backup_turned_on_empty">Automatic backup is on. The first backup is made when your diary has an entry</string>
+  <string name="auto_backup_turned_off">Automatic backup is off. The files stay in the folder</string>
+  <string name="auto_backup_made">Backup made and checked</string>
+  <string name="auto_backup_password_changed">Password changed. Earlier backups keep the old one</string>
+  <string name="auto_backup_folder_unusable">The app cannot use this folder. Choose another one.</string>
+  <string name="auto_backup_password_not_stored">This phone cannot store the password safely. Try again, or restart the phone.</string>
+  <string name="auto_backup_not_changed">That didn’t work. Try again.</string>
+
+  <!-- Automatic backup: password and PIN -->
+  <string name="auto_backup_password_title">Choose a backup password</string>
+  <string name="auto_backup_password_body">Every automatic backup is encrypted with it. You need it to open a backup on this or another phone.</string>
+  <string name="auto_backup_password_save">Save password</string>
+  <string name="auto_backup_password_turn_on">Turn on</string>
+  <string name="auto_backup_pin_turn_off">Enter your PIN to turn off automatic backup. The backup files stay in the folder.</string>
+  <string name="auto_backup_pin_password">Enter your PIN to change the backup password</string>
+
+  <!-- Trash -->
+  <plurals name="trash_summary">
+    <item quantity="one">%d deleted entry, kept for 30 days</item>
+    <item quantity="other">%d deleted entries, kept for 30 days</item>
+  </plurals>
+  <string name="trash_summary_empty">Empty</string>
+  <string name="trash_empty_title">The trash is empty</string>
+  <string name="trash_empty_hint">Deleted entries stay here for 30 days, so you can get them back. After that they are deleted for good.</string>
+  <plurals name="trash_days_left">
+    <item quantity="one">%d day left</item>
+    <item quantity="other">%d days left</item>
+  </plurals>
+  <string name="trash_restore">Restore</string>
+  <string name="trash_restore_all">Restore all</string>
+  <string name="trash_delete">Delete for good</string>
+  <string name="trash_delete_title">Delete this entry for good?</string>
+  <string name="trash_empty_action">Empty trash</string>
+  <string name="trash_empty_confirm_title">Empty the trash?</string>
+  <string name="trash_cannot_undo">This can’t be undone.</string>
+  <plurals name="trash_empty_confirm">
+    <item quantity="one">%d entry is deleted for good. This can’t be undone.</item>
+    <item quantity="other">%d entries are deleted for good. This can’t be undone.</item>
+  </plurals>
+  <plurals name="trash_restored">
+    <item quantity="one">%d entry restored</item>
+    <item quantity="other">%d entries restored</item>
+  </plurals>
+  <plurals name="trash_deleted">
+    <item quantity="one">%d entry deleted for good</item>
+    <item quantity="other">%d entries deleted for good</item>
+  </plurals>
+  <string name="trash_failed">That didn’t work. Try again.</string>
+
+  <!-- Save as PDF or text. %1$s = "March 2026", "2025", "travel" -->
+  <string name="export_title">Save “%1$s”</string>
+  <string name="export_counting">Looking for the entries…</string>
+  <string name="export_pdf">PDF</string>
+  <string name="export_pdf_hint">Pages to read or print</string>
+  <string name="export_text">Text</string>
+  <string name="export_text_hint">A plain file that every device can open</string>
+  <string name="export_warning">Anyone who gets this file can read it. Unlike a backup, it is not encrypted.</string>
+  <!-- %1$d of %2$d entries -->
+  <string name="export_progress">Saving entry %1$d of %2$d…</string>
+  <string name="export_finishing">Finishing the file…</string>
+  <plurals name="export_done">
+    <item quantity="one">%d entry saved</item>
+    <item quantity="other">%d entries saved</item>
+  </plurals>
+  <string name="export_failed">The file couldn’t be saved</string>
+  <string name="export_load_failed">Your entries couldn’t be read. Close this and try again.</string>
+  <!-- Suggested file name -->
+  <string name="export_file_name">Diary %1$s</string>
+  <!-- Inside the file. %1$s = a full date / the mood / the tags -->
+  <string name="export_saved_on">Saved on %1$s</string>
+  <string name="export_mood">Mood: %1$s</string>
+  <string name="export_favourite">★ Favourite</string>
+  <string name="export_tags">Tags: %1$s</string>
+
+  <!-- Delete all data. The list has one line for each kind there is, such as "12 entries" -->
+  <string name="pref_delete_all_summary_everything">Delete everything for good, also the trash</string>
+  <string name="delete_all_list">This deletes for good from this phone:</string>
+  <string name="delete_all_list_item">• %1$s</string>
+  <plurals name="delete_all_trash">
+    <item quantity="one">%d entry in the trash</item>
+    <item quantity="other">%d entries in the trash</item>
+  </plurals>
+  <plurals name="delete_all_drafts">
+    <item quantity="one">%d unsaved draft</item>
+    <item quantity="other">%d unsaved drafts</item>
+  </plurals>
+  <string name="delete_all_no_undo">This can’t be undone.</string>
+  <string name="delete_all_export_hint">Export a backup first if you might need your entries again.</string>
+  <string name="delete_all_export_hint_trash">Export a backup first if you might need your entries again. The trash is not part of it.</string>
+  <string name="delete_all_backups_stay">Files in your automatic backup folder are not deleted.</string>
+
+  <!-- Preference keys (not shown) -->
+  <string name="pref_key_auto_backup" translatable="false">auto_backup</string>
+  <string name="pref_key_trash" translatable="false">trash</string>
+  <string name="pref_key_auto_problem" translatable="false">auto_backup_problem</string>
+  <string name="pref_key_auto_enabled" translatable="false">auto_backup_enabled</string>
+  <string name="pref_key_auto_status" translatable="false">auto_backup_status</string>
+  <string name="pref_key_auto_last" translatable="false">auto_backup_last</string>
+  <string name="pref_key_auto_now" translatable="false">auto_backup_now</string>
+  <string name="pref_key_auto_options" translatable="false">auto_backup_options</string>
+  <string name="pref_key_auto_folder" translatable="false">auto_backup_folder</string>
+  <string name="pref_key_auto_frequency" translatable="false">auto_backup_frequency</string>
+  <string name="pref_key_auto_password" translatable="false">auto_backup_password</string>
+</resources>

@@ -14,6 +14,8 @@ import androidx.annotation.WorkerThread;
 import androidx.lifecycle.LiveData;
 import androidx.room.Room;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -227,22 +229,100 @@ public class DiaryRepository {
         submit(() -> mDiaryEntryDao.update(entry) > 0, callback);
     }
 
+    /**
+     * Saves a new entry into the month of its date, which is created if the diary doesn't have it
+     * yet, and deletes its draft. Sets the entry's group and both timestamps.
+     *
+     * @param draftKey the {@link EntryDraft#key} the editor used
+     */
+    public void saveNewEntry(@NonNull DiaryEntry entry, @NonNull String draftKey,
+                             @NonNull ResultCallback<DiaryEntry> callback) {
+        submit(() -> mDb.runInTransaction(() -> {
+            long now = mClock.currentTimeMillis();
+            entry.setCreatedAt(now);
+            entry.setUpdatedAt(now);
+            entry.setGroup(folderFor(entry.getYear(), entry.getMonth(), now));
+            mDiaryEntryDao.insert(entry);
+            mDiaryEntryDao.deleteDraft(draftKey);
+            return entry;
+        }), callback);
+    }
+
+    /**
+     * Saves the changes of an existing entry and deletes its drafts. If the month of its date has
+     * changed, the entry moves to that month (created if needed); otherwise it stays where it is,
+     * also when an older version filed it under another month.
+     *
+     * @param callback receives {@code false} if the entry was deleted meanwhile (nothing written)
+     */
+    public void saveChangedEntry(@NonNull DiaryEntry entry, @NonNull ResultCallback<Boolean> callback) {
+        submit(() -> mDb.runInTransaction(() -> {
+            DiaryEntry stored = mDiaryEntryDao.getEntryNow(entry.getId());
+            if (stored == null) return false;
+            long now = mClock.currentTimeMillis();
+            boolean moved = stored.getYear() != entry.getYear()
+                    || stored.getMonth() != entry.getMonth();
+            entry.setGroup(moved ? folderFor(entry.getYear(), entry.getMonth(), now)
+                    : stored.getGroup());
+            entry.setUpdatedAt(now);
+            mDiaryEntryDao.update(entry);
+            mDiaryEntryDao.deleteDraftsForEntry(entry.getId());
+            return true;
+        }), callback);
+    }
+
+    /** The folder of a month, created if missing. Of several, the one imports also choose. */
+    @WorkerThread
+    private UUID folderFor(int year, int month, long now) {
+        UUID found = null;
+        for (DiaryEntry folder : mDiaryEntryDao.getAllFoldersNow(DiaryEntry.FOLDER_GROUP)) {
+            if (folder.getYear() == year && folder.getMonth() == month
+                    && (found == null || folder.getId().toString().compareTo(found.toString()) < 0)) {
+                found = folder.getId();
+            }
+        }
+        if (found != null) return found;
+        DiaryEntry folder = ImportPlanner.newFolder(year, month, now);
+        mDiaryEntryDao.insert(folder);
+        return folder.getId();
+    }
+
     /** Fire-and-forget {@link #delete(DiaryEntry, ResultCallback)}. */
     public void delete(DiaryEntry entry) {
         delete(entry, ResultCallback.ignore());
     }
 
     /**
-     * Deletes a single row and its drafts (does not cascade to the day entries of a folder; use
-     * {@link #deleteFolder} for that).
+     * Moves a day entry, as it is stored, to the trash and deletes its drafts. Undo with
+     * {@link #restoreFromTrash}. (A month folder is simply deleted; see {@link #deleteFolder}.)
      *
-     * @param callback receives {@code true} if a row was deleted
+     * @param callback receives {@code true} if the row existed
      */
     public void delete(@NonNull DiaryEntry entry, @NonNull ResultCallback<Boolean> callback) {
+        UUID id = entry.getId();
         submit(() -> mDb.runInTransaction(() -> {
-            mDiaryEntryDao.deleteDraftsForEntry(entry.getId());
-            return mDiaryEntryDao.delete(entry) > 0;
+            DiaryEntry stored = mDiaryEntryDao.getEntryNow(id);
+            mDiaryEntryDao.deleteDraftsForEntry(id);
+            if (stored == null) return false;
+            if (!stored.isFolder()) {
+                DiaryEntry folder = stored.getGroup() == null ? null
+                        : mDiaryEntryDao.getEntryNow(stored.getGroup());
+                moveToTrash(Collections.singletonList(stored), folder);
+            }
+            return mDiaryEntryDao.delete(stored) > 0;
         }), callback);
+    }
+
+    /** Copies entries to the trash; {@code folder} is their month, null if it doesn't exist. */
+    @WorkerThread
+    private void moveToTrash(@NonNull List<DiaryEntry> entries, @Nullable DiaryEntry folder) {
+        long now = mClock.currentTimeMillis();
+        List<TrashedEntry> trashed = new ArrayList<>(entries.size());
+        for (DiaryEntry e : entries) {
+            DiaryEntry month = folder == null ? e : folder;
+            trashed.add(TrashedEntry.of(e, month.getYear(), month.getMonth(), now));
+        }
+        mDiaryEntryDao.insertTrashed(trashed);
     }
 
     /**
@@ -261,53 +341,135 @@ public class DiaryRepository {
     }
 
     /**
-     * Deletes month folder {@code folderId}, all of its day entries and their drafts.
+     * Deletes month folder {@code folderId} and moves its day entries to the trash.
      *
      * @param callback receives the number of rows deleted (folder + entries)
      */
     public void deleteFolder(@NonNull UUID folderId, @NonNull ResultCallback<Integer> callback) {
-        submit(() -> mDb.runInTransaction(() -> {
-            mDiaryEntryDao.deleteDraftsInFolder(folderId);
-            return mDiaryEntryDao.deleteFolder(folderId);
-        }), callback);
+        submit(() -> trashFolder(folderId).size(), callback);
     }
 
     /**
-     * Deletes month folder {@code folderId}, its day entries and drafts in one transaction, and
-     * hands back the deleted rows (folder row and entries, full rows) for an undo with
-     * {@link #restore}. Drafts are not restored.
+     * As {@link #deleteFolder}, but hands back the deleted rows (folder row and entries, full
+     * rows) for an undo with {@link #restore}. Drafts of the entries are not restored.
      *
      * @param callback receives the deleted rows (empty if the folder did not exist)
      */
     public void deleteFolderForUndo(@NonNull UUID folderId,
                                     @NonNull ResultCallback<List<DiaryEntry>> callback) {
-        submit(() -> mDiaryEntryDao.deleteFolderReturningRows(folderId), callback);
+        submit(() -> trashFolder(folderId), callback);
+    }
+
+    @WorkerThread
+    private List<DiaryEntry> trashFolder(@NonNull UUID folderId) {
+        return mDb.runInTransaction(() -> {
+            List<DiaryEntry> rows = mDiaryEntryDao.getFolderRowsNow(folderId);
+            DiaryEntry folder = null;
+            List<DiaryEntry> entries = new ArrayList<>();
+            for (DiaryEntry row : rows) {
+                if (row.isFolder()) folder = row;
+                else entries.add(row);
+            }
+            moveToTrash(entries, folder);
+            mDiaryEntryDao.deleteDraftsInFolder(folderId);
+            for (DiaryEntry row : entries) mDiaryEntryDao.deleteDraftsForEntry(row.getId());
+            mDiaryEntryDao.deleteFolder(folderId);
+            return rows;
+        });
     }
 
     /**
-     * Re-inserts {@code rows} (e.g. from {@link #deleteFolderForUndo}) unchanged, timestamps
-     * included, in one transaction. Rows whose id exists again are skipped, never overwritten.
+     * Undoes {@link #deleteFolderForUndo}: puts {@code rows} back unchanged, timestamps included,
+     * and takes them out of the trash. Rows whose id exists again are skipped, never overwritten.
      *
      * @param callback receives the number of rows inserted
      */
     public void restore(@NonNull List<DiaryEntry> rows, @NonNull ResultCallback<Integer> callback) {
-        submit(() -> {
+        submit(() -> mDb.runInTransaction(() -> {
             if (rows.isEmpty()) return 0;
             int added = 0;
             for (Long rowId : mDiaryEntryDao.insertAllIgnoringConflicts(rows)) {
                 if (rowId != null && rowId != -1L) added++;
             }
+            mDiaryEntryDao.deleteTrashedThatAreInDiary();
             return added;
-        }, callback);
+        }), callback);
     }
 
-    /** Fire-and-forget {@link #deleteAll(ResultCallback)}. */
-    public void deleteAll() {
-        deleteAll(ResultCallback.ignore());
+    // --- Trash -----------------------------------------------------------------------------------
+
+    /** @return LiveData of the deleted entries, last deleted first. */
+    public LiveData<List<TrashPreview>> getTrash() {
+        return mDiaryEntryDao.getTrash();
+    }
+
+    /** @param callback receives the number of entries in the trash */
+    public void countTrash(@NonNull ResultCallback<Integer> callback) {
+        submit(mDiaryEntryDao::countTrashNow, callback);
     }
 
     /**
-     * Deletes every row and every draft in one transaction, then scrubs the files: checkpoints
+     * Puts deleted entries back exactly as they were, into the month they were in, which is
+     * created again if it is gone. Ids that are not in the trash are ignored.
+     *
+     * @param callback receives the number of entries put back
+     */
+    public void restoreFromTrash(@NonNull List<UUID> ids, @NonNull ResultCallback<Integer> callback) {
+        submit(() -> mDb.runInTransaction(() -> {
+            int restored = 0;
+            for (UUID id : ids) {
+                TrashedEntry trashed = mDiaryEntryDao.getTrashedNow(id);
+                if (trashed == null) continue;
+                if (mDiaryEntryDao.getEntryNow(id) == null) {
+                    UUID group = trashed.entry.getGroup();
+                    DiaryEntry folder = group == null ? null : mDiaryEntryDao.getEntryNow(group);
+                    if (folder == null || !folder.isFolder()) {
+                        trashed.entry.setGroup(folderFor(trashed.folderYear, trashed.folderMonth,
+                                mClock.currentTimeMillis()));
+                    }
+                    mDiaryEntryDao.insert(trashed.entry);
+                    restored++;
+                }
+                mDiaryEntryDao.deleteTrashed(id);
+            }
+            return restored;
+        }), callback);
+    }
+
+    /** Deletes entries of the trash for good. */
+    public void deleteFromTrash(@NonNull List<UUID> ids, @NonNull ResultCallback<Integer> callback) {
+        submit(() -> {
+            int deleted = mDb.runInTransaction(() -> {
+                int count = 0;
+                for (UUID id : ids) count += mDiaryEntryDao.deleteTrashed(id);
+                return count;
+            });
+            checkpoint(mDb.getOpenHelper().getWritableDatabase());
+            return deleted;
+        }, callback);
+    }
+
+    /** Deletes everything in the trash for good. */
+    public void emptyTrash(@NonNull ResultCallback<Integer> callback) {
+        submit(() -> {
+            int deleted = mDiaryEntryDao.emptyTrash();
+            checkpoint(mDb.getOpenHelper().getWritableDatabase());
+            return deleted;
+        }, callback);
+    }
+
+    /** Deletes for good what has been in the trash for {@link TrashedEntry#KEEP_MILLIS}. */
+    public void purgeTrash(@NonNull ResultCallback<Integer> callback) {
+        submit(() -> {
+            int deleted = mDiaryEntryDao.purgeTrash(
+                mClock.currentTimeMillis() - TrashedEntry.KEEP_MILLIS);
+            if (deleted > 0) checkpoint(mDb.getOpenHelper().getWritableDatabase());
+            return deleted;
+        }, callback);
+    }
+
+    /**
+     * Deletes every row, the trash and every draft in one transaction, then scrubs the files: checkpoints
      * the write-ahead log into the database and truncates it, rebuilds the database with
      * {@code VACUUM} (so no freed page keeps old text; {@code secure_delete} already zeroes them)
      * and truncates the log again, since {@code VACUUM} itself writes through it. Irreversible.
@@ -380,48 +542,70 @@ public class DiaryRepository {
     }
 
     /**
-     * Saves (inserts or replaces) the draft of its editor target; sets its key from
-     * {@code folderId}/{@code entryId} and {@code updatedAt} to now. The object is handed to the
+     * Saves (inserts or replaces) a draft made with {@link EntryDraft#forEntry} or
+     * {@link EntryDraft#forNew} and sets {@code updatedAt} to now. The object is handed to the
      * executor: pass a fresh one each time, do not change it afterwards.
      */
     public void saveDraft(@NonNull EntryDraft draft, @NonNull ResultCallback<Void> callback) {
-        draft.key = EntryDraft.keyFor(draft.folderId, draft.entryId);
         draft.updatedAt = mClock.currentTimeMillis();
-        submit(() -> {
+        submit(() -> mDb.runInTransaction(() -> {
+            // Older versions used other keys for the drafts of existing entries.
+            if (draft.entryId != null) mDiaryEntryDao.deleteDraftsForEntry(draft.entryId);
             mDiaryEntryDao.upsertDraft(draft);
             return null;
-        }, callback);
+        }), callback);
     }
 
     /**
-     * Reads the draft for editing {@code entryId} (or a new entry if null) in {@code folderId}.
+     * Reads the draft of an existing entry or, with a null id, the draft with {@code key}.
      *
      * @param callback receives the draft, or {@code null} if there is none
      */
-    public void getDraft(@NonNull UUID folderId, @Nullable UUID entryId,
+    public void getDraft(@Nullable UUID entryId, @Nullable String key,
                          @NonNull ResultCallback<EntryDraft> callback) {
-        String key = EntryDraft.keyFor(folderId, entryId);
-        submit(() -> mDiaryEntryDao.getDraftNow(key), callback);
+        submit(() -> entryId != null ? mDiaryEntryDao.getDraftForEntryNow(entryId)
+                : key == null ? null : mDiaryEntryDao.getDraftNow(key), callback);
     }
 
-    /** Reads the most recently saved draft of any entry; {@code null} if there is none. */
-    public void getLatestDraft(@NonNull ResultCallback<EntryDraft> callback) {
-        submit(mDiaryEntryDao::getLatestDraftNow, callback);
-    }
-
-    /** Fire-and-forget {@link #clearDraft(UUID, UUID, ResultCallback)}. */
-    public void clearDraft(@NonNull UUID folderId, @Nullable UUID entryId) {
-        clearDraft(folderId, entryId, ResultCallback.ignore());
-    }
-
-    /** Deletes the draft for editing {@code entryId} (or a new entry if null) in {@code folderId}. */
-    public void clearDraft(@NonNull UUID folderId, @Nullable UUID entryId,
-                           @NonNull ResultCallback<Void> callback) {
-        String key = EntryDraft.keyFor(folderId, entryId);
+    /**
+     * Reads the drafts worth offering, last saved first: new entries with content, and changes of
+     * entries that still exist and differ ({@link DraftPolicy}).
+     */
+    public void getOpenDrafts(@NonNull ResultCallback<List<EntryDraft>> callback) {
         submit(() -> {
-            mDiaryEntryDao.deleteDraft(key);
-            return null;
+            List<EntryDraft> open = new ArrayList<>();
+            for (EntryDraft draft : mDiaryEntryDao.getDraftsNow()) {
+                if (draft.entryId == null) {
+                    if (DraftPolicy.hasContent(draft)) open.add(draft);
+                } else {
+                    DiaryEntry entry = mDiaryEntryDao.getEntryNow(draft.entryId);
+                    if (entry != null && DraftPolicy.shouldOfferForEntry(draft, entry)) open.add(draft);
+                }
+            }
+            return open;
         }, callback);
+    }
+
+    /** Finds what "Write" opens for a date ({@link Days#number}); see {@link WriteTarget}. */
+    public void findWriteTarget(int date, @NonNull ResultCallback<WriteTarget> callback) {
+        submit(() -> {
+            for (EntryDraft draft : mDiaryEntryDao.getDraftsNow()) {
+                if (draft.entryId == null && draft.date() == date && DraftPolicy.hasContent(draft)) {
+                    return new WriteTarget(date, null, draft.key);
+                }
+            }
+            return new WriteTarget(date, mDiaryEntryDao.getLatestEntryIdOnDayNow(Days.year(date),
+                    Days.month(date), Days.day(date), DiaryEntry.FOLDER_GROUP), null);
+        }, callback);
+    }
+
+    /** Deletes the drafts of an existing entry or, with a null id, the draft with {@code key}. */
+    public void clearDraft(@Nullable UUID entryId, @Nullable String key) {
+        submit(() -> {
+            if (entryId != null) mDiaryEntryDao.deleteDraftsForEntry(entryId);
+            else if (key != null) mDiaryEntryDao.deleteDraft(key);
+            return null;
+        }, ResultCallback.ignore());
     }
 
     // --- Reads ---------------------------------------------------------------------------------
@@ -462,35 +646,37 @@ public class DiaryRepository {
         return mDiaryEntryDao.getFolderSummaries(DiaryEntry.FOLDER_GROUP);
     }
 
-    /**
-     * @param query  text to find in titles and bodies (case-insensitive for ASCII, wildcards
-     *               matched literally); null or blank matches every entry
-     * @param filter favourites/mood/year filter, or null for {@link SearchFilter#NONE}
-     * @return LiveData of matching day-entry previews, newest first
-     */
-    public LiveData<List<EntryPreview>> search(@Nullable String query, @Nullable SearchFilter filter) {
-        SearchFilter f = filter == null ? SearchFilter.NONE : filter;
-        return mDiaryEntryDao.search(SearchQuery.containsPattern(query), f.favoritesOnly, f.mood,
-                f.year, DiaryEntry.FOLDER_GROUP);
+    /** @return LiveData of previews of the entries dated in a month (0-based), oldest first. */
+    public LiveData<List<EntryPreview>> getEntryPreviewsInMonth(int year, int month) {
+        return mDiaryEntryDao.getEntryPreviewsInMonth(year, month, DiaryEntry.FOLDER_GROUP);
+    }
+
+    /** @return LiveData of date and mood of the entries dated in a year, oldest first. */
+    public LiveData<List<EntryMood>> getEntryMoodsInYear(int year) {
+        return mDiaryEntryDao.getEntryMoodsInYear(year, DiaryEntry.FOLDER_GROUP);
     }
 
     /**
-     * @param month       0-based month
-     * @param day         day of month
-     * @param currentYear entries from this year and later are left out
-     * @return LiveData of previews of entries on the same month/day in earlier years, newest first
+     * @return LiveData of every day entry with its whole text, oldest first; filter it off the
+     *     main thread with {@link EntrySearch}
      */
-    public LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear) {
-        return mDiaryEntryDao.onThisDay(month, day, currentYear, DiaryEntry.FOLDER_GROUP);
+    public LiveData<List<EntryRow>> getRows() {
+        return mDiaryEntryDao.getRows(DiaryEntry.FOLDER_GROUP);
     }
 
-    /**
-     * @param month 0-based month
-     * @return LiveData of the days (ascending, distinct) of that month that have entries, by
-     *     entry date, regardless of folder
-     */
-    public LiveData<List<Integer>> entryDaysInMonth(int year, int month) {
-        return mDiaryEntryDao.entryDaysInMonth(year, month, DiaryEntry.FOLDER_GROUP);
+    /** Reads every day entry once, oldest first (exports). */
+    public void loadRows(@NonNull ResultCallback<List<EntryRow>> callback) {
+        submit(() -> mDiaryEntryDao.getRowsNow(DiaryEntry.FOLDER_GROUP), callback);
+    }
+
+    /** Reads the ids of all day entries in reading order, oldest first. */
+    public void loadEntryIds(@NonNull ResultCallback<List<UUID>> callback) {
+        submit(() -> mDiaryEntryDao.getEntryIdsNow(DiaryEntry.FOLDER_GROUP), callback);
+    }
+
+    /** Reads every tag of the diary, the most recently used first ({@link TagUse#of}). */
+    public void loadTags(@NonNull ResultCallback<List<TagUse>> callback) {
+        submit(() -> TagUse.of(mDiaryEntryDao.getRowsNow(DiaryEntry.FOLDER_GROUP)), callback);
     }
 
     /** @return LiveData of one {@link EntryStat} per day entry, oldest first (no text loaded). */
@@ -521,13 +707,26 @@ public class DiaryRepository {
     }
 
     /**
+     * Every row for an automatic backup ({@code AutoBackup}), in insertion order. The trash is not
+     * part of backups.
+     */
+    @WorkerThread
+    @NonNull
+    List<DiaryEntry> readAllNow() {
+        return mDiaryEntryDao.getAllEntriesNow();
+    }
+
+    /**
      * Backup import: on the background executor, gets all entries from {@code source} first
      * (so a parse error imports nothing), then, in one transaction, plans the import against the
      * current rows with {@link ImportPlanner} and inserts the result with
      * {@link DiaryEntryDAO#insertAllIgnoringConflicts(List)}. Existing rows are never changed:
      * rows whose id already exists are skipped; incoming months the diary already has are merged
      * into the existing month (B3); entries whose month folder is missing go into a folder for
-     * their month, created if needed (B6). {@code callback} receives the counts (day entries and
+     * their month, created if needed (B6). An entry that is in the trash leaves it and comes back as
+     * it was when it was deleted, not as it is in the backup: that may be older, and the diary's
+     * own version always wins.
+     * {@code callback} receives the counts (day entries and
      * months, see {@link ImportResult}), or the exception from {@code source} or the DB, on the
      * main thread.
      */
@@ -537,7 +736,7 @@ public class DiaryRepository {
                 List<DiaryEntry> entries = source.read();
                 long now = mClock.currentTimeMillis();
                 ImportResult result = mDb.runInTransaction(() -> {
-                    ImportPlanner.Plan plan = ImportPlanner.plan(entries,
+                    ImportPlanner.Plan plan = ImportPlanner.plan(withTrashedVersions(entries),
                             mDiaryEntryDao.getAllFoldersNow(DiaryEntry.FOLDER_GROUP),
                             new java.util.HashSet<>(mDiaryEntryDao.getAllIdsNow()), now);
                     int added = 0;
@@ -550,6 +749,8 @@ public class DiaryRepository {
                             }
                         }
                     }
+                    // What the backup brought back is no longer deleted.
+                    mDiaryEntryDao.deleteTrashedThatAreInDiary();
                     // The plan only holds new ids, so added == plan.entriesAdded; anything
                     // else was skipped by the database and counts as already present.
                     int skipped = plan.entriesPresent + (plan.entriesAdded - added);
@@ -560,6 +761,20 @@ public class DiaryRepository {
                 postError(callback, e);
             }
         });
+    }
+
+    /** {@code incoming}, with each entry that is in the trash replaced by its version there. */
+    @WorkerThread
+    @NonNull
+    private List<DiaryEntry> withTrashedVersions(@NonNull List<DiaryEntry> incoming) {
+        java.util.Set<UUID> trashed = new java.util.HashSet<>(mDiaryEntryDao.getTrashedIdsNow());
+        if (trashed.isEmpty()) return incoming;
+        List<DiaryEntry> rows = new java.util.ArrayList<>(incoming.size());
+        for (DiaryEntry row : incoming) {
+            boolean replace = !row.isFolder() && trashed.contains(row.getId());
+            rows.add(replace ? mDiaryEntryDao.getTrashedNow(row.getId()).entry : row);
+        }
+        return rows;
     }
 
     /** Runs {@code work} on the executor; result or exception goes to {@code callback} on the main thread. */

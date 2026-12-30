@@ -22,14 +22,8 @@ import java.util.Locale;
 /**
  * Bottom sheet of one calendar day ({@link CalendarFragment}, shown on its child
  * FragmentManager): the entries dated that day (tap to open), or "Nothing written on this day",
- * and a button to write an entry for that day:
- * <ul>
- *   <li>the diary has the day's month: "Write an entry for this day" opens the editor in that
- *       month with the day preset ({@code addEntryAction}, argument {@code day});</li>
- *   <li>it doesn't: "March 2026 isn't in your diary yet." and "Create March 2026 and write",
- *       which inserts the month folder (button disabled while writing, so a double tap can't
- *       create two) and then opens the editor.</li>
- * </ul>
+ * and a button to write one for that day ({@code addEntryAction}, argument {@code date}); its
+ * month is created when the entry is saved.
  * Secure, rotation-safe (arguments only; the data is observed again).
  */
 public class CalendarDaySheet extends SecureBottomSheet {
@@ -39,10 +33,8 @@ public class CalendarDaySheet extends SecureBottomSheet {
   private AppViewModel mViewModel;
   private int mYear, mMonth, mDay;
   private List<EntryPreview> mEntries = Collections.emptyList();
-  @Nullable private List<DiaryEntry> mFolders;
-  private boolean mCreating;
 
-  private TextView mCount, mHint;
+  private TextView mCount;
   private ViewGroup mRows;
   private MaterialButton mWrite;
 
@@ -86,17 +78,12 @@ public class CalendarDaySheet extends SecureBottomSheet {
     TextView title = view.findViewById(R.id.text_day_sheet_title);
     title.setText(DateLabels.fullDate(mYear, mMonth, mDay, Locale.getDefault()));
     mCount = view.findViewById(R.id.text_day_sheet_count);
-    mHint = view.findViewById(R.id.text_day_sheet_hint);
     mRows = view.findViewById(R.id.rows_day_sheet);
     mWrite = view.findViewById(R.id.button_day_sheet_write);
     mWrite.setOnClickListener(v -> write());
 
-    mViewModel.search(null, SearchFilter.NONE.withYear(mYear)).observe(getViewLifecycleOwner(), rows -> {
-      mEntries = CalendarFragment.entriesOn(CalendarViewModel.inMonth(rows, mMonth), mDay);
-      render();
-    });
-    mViewModel.getAllFolders().observe(getViewLifecycleOwner(), folders -> {
-      mFolders = folders;
+    mViewModel.getEntryPreviewsInMonth(mYear, mMonth).observe(getViewLifecycleOwner(), rows -> {
+      mEntries = CalendarFragment.entriesOn(rows, mDay);
       render();
     });
   }
@@ -121,55 +108,13 @@ public class CalendarDaySheet extends SecureBottomSheet {
       mRows.addView(row);
     }
 
-    if (mFolders == null) {
-      mWrite.setEnabled(false);
-      return;
-    }
-    String monthTitle = DateLabels.monthYear(mMonth, mYear, Locale.getDefault());
-    if (CalendarViewModel.findFolder(mFolders, mYear, mMonth) != null) {
-      mHint.setVisibility(View.GONE);
-      mWrite.setText(n == 0 ? R.string.calendar_write_for_day : R.string.calendar_write_another);
-    } else {
-      mHint.setVisibility(View.VISIBLE);
-      mHint.setText(getString(R.string.calendar_create_month_hint, monthTitle));
-      mWrite.setText(getString(R.string.calendar_create_month, monthTitle));
-    }
-    mWrite.setEnabled(!mCreating);
+    mWrite.setText(n == 0 ? R.string.calendar_write_for_day : R.string.calendar_write_another);
   }
 
-  /** Opens the editor for this day, creating the month folder first if needed. */
+  /** Opens the editor for a new entry on this day; its month is created when it is saved. */
   private void write() {
-    if (mCreating || mFolders == null) return;
-    DiaryEntry folder = CalendarViewModel.findFolder(mFolders, mYear, mMonth);
-    if (folder != null) {
-      openEditor(folder);
-      return;
-    }
-    mCreating = true;
-    mWrite.setEnabled(false);
-    DiaryEntry newFolder = new DiaryEntry(); // the default group makes it a month folder
-    newFolder.setYear(mYear);
-    newFolder.setMonth(mMonth);
-    mViewModel.insert(newFolder, new DiaryRepository.ResultCallback<DiaryEntry>() {
-      @Override
-      public void onSuccess(DiaryEntry inserted) {
-        if (isAdded()) openEditor(inserted);
-      }
-
-      @Override
-      public void onError(Exception e) {
-        mCreating = false;
-        if (!isAdded() || getView() == null) return;
-        render();
-        mHint.setVisibility(View.VISIBLE);
-        mHint.setText(R.string.month_save_failed);
-      }
-    });
-  }
-
-  private void openEditor(@NonNull DiaryEntry folder) {
-    CalendarFragmentDirections.AddEntryAction action = CalendarFragmentDirections.addEntryAction(folder.getId());
-    action.setDay(mDay);
+    CalendarFragmentDirections.AddEntryAction action = CalendarFragmentDirections.addEntryAction();
+    action.setDate(Days.number(mYear, mMonth, mDay));
     go(action);
   }
 

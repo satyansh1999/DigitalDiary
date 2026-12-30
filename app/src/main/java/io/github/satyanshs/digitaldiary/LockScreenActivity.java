@@ -33,6 +33,10 @@ import java.util.Arrays;
  *       were on. Back sends the whole task to the background instead of revealing the diary.</li>
  * </ul>
  *
+ * <p>From the writing reminder ({@link #EXTRA_WRITE_TODAY}, either mode): the tap is remembered in
+ * {@link AppLock#requestWrite}, and after the PIN {@link MainActivity} comes to the front and
+ * opens today's entry. If the diary is open and unlocked, that happens at once, without a PIN.
+ *
  * <p>Checking: the PIN is verified by {@link PinManager#verifyPin} on {@link SecurityExecutor}
  * (input is ignored while a check is running). A wrong PIN shows "Incorrect PIN"; from the second
  * wrong PIN in a row it also hints at the forgot-PIN gesture. When a lockout starts (or the user
@@ -60,6 +64,9 @@ public class LockScreenActivity extends AppCompatActivity {
    * running diary; false/absent for a normal launch from the home screen.
    */
   static final String EXTRA_RELOCK = "io.github.satyanshs.digitaldiary.EXTRA_RELOCK";
+
+  /** Intent extra (boolean). True when the writing reminder was tapped: open today's entry. */
+  static final String EXTRA_WRITE_TODAY = "io.github.satyanshs.digitaldiary.EXTRA_WRITE_TODAY";
 
   /** FragmentResult key sent by {@link SecurityQuestionSheet} after a successful PIN reset. */
   static final String REQUEST_RECOVERED = "io.github.satyanshs.digitaldiary.lock.RECOVERED";
@@ -122,6 +129,9 @@ public class LockScreenActivity extends AppCompatActivity {
       return;
     }
 
+    // Not when recreated (the request is still in AppLock, or has expired with it).
+    if (savedInstanceState == null && takeWriteRequest(getIntent())) return;
+
     setContentView(R.layout.activity_lock_screen);
     LauncherAliases.applyTaskDescription(this);
     getWindow().setStatusBarColor(Color.BLACK);
@@ -168,6 +178,30 @@ public class LockScreenActivity extends AppCompatActivity {
 
     getSupportFragmentManager().setFragmentResultListener(REQUEST_RECOVERED, this,
         (requestKey, result) -> onUnlocked());
+  }
+
+  /** The reminder was tapped while this screen was on top. */
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    if (mModel != null) takeWriteRequest(intent);
+  }
+
+  /**
+   * Remembers a tap on the reminder; opening the app again from Recents is not a new tap.
+   *
+   * @return true if the diary was unlocked, so it has been opened and this screen is closing
+   */
+  private boolean takeWriteRequest(@NonNull Intent intent) {
+    if (!intent.getBooleanExtra(EXTRA_WRITE_TODAY, false)
+        || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+      return false;
+    }
+    AppLock.requestWrite(Days.today());
+    if (AppLock.writeRequest() == 0) return false; // locked: after the PIN
+    openDiary();
+    overridePendingTransition(0, 0);
+    return true;
   }
 
   @Override
@@ -235,8 +269,18 @@ public class LockScreenActivity extends AppCompatActivity {
   private void onUnlocked() {
     AppLock.markUnlocked();
     SecurityText.toast(this, R.string.security_welcome_back);
+    openDiary();
+    overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+  }
+
+  private void openDiary() {
     if (mRelock) {
-      // The diary is already running underneath: just uncover it.
+      // The diary is already running underneath: just uncover it. For the reminder also close
+      // what may lie in between, such as another app's file picker.
+      if (AppLock.writeRequest() != 0) {
+        startActivity(new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+      }
       finish();
     } else {
       Intent intent = new Intent(this, MainActivity.class);
@@ -245,6 +289,5 @@ public class LockScreenActivity extends AppCompatActivity {
       intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
       startActivity(intent);
     }
-    overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
   }
 }

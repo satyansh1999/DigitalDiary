@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen (MonthFragment), its sheets, and the month menus shared with the month screen. -->
+<resources>
+  <!-- Header -->
+  <string name="home_search">Search</string>
+
+  <!-- Cards: "18 days" written this month, and the current streak -->
+  <plurals name="home_calendar_days">
+    <item quantity="one">%d day</item>
+    <item quantity="other">%d days</item>
+  </plurals>
+  <plurals name="home_calendar_description">
+    <item quantity="one">Calendar. %d day written this month</item>
+    <item quantity="other">Calendar. %d days written this month</item>
+  </plurals>
+  <string name="home_streak">Streak %1$d</string>
+  <string name="home_streak_none">Start a streak</string>
+  <plurals name="home_stats_description">
+    <item quantity="one">Statistics. Current streak: %d day</item>
+    <item quantity="other">Statistics. Current streak: %d days</item>
+  </plurals>
+  <string name="home_stats_description_none">Statistics. Start a streak</string>
+
+  <!-- Write button; the second also titles the date picker of its long press -->
+  <string name="home_write">Write</string>
+  <string name="home_write_other_day">Write for another day</string>
+  <string name="home_write_failed">Couldn\'t open the entry. Try again.</string>
+
+  <!-- Unsaved entries; %1$s = date, e.g. "12 Dec" -->
+  <string name="home_draft">Unsaved entry, %1$s</string>
+  <plurals name="home_drafts">
+    <item quantity="one">%d draft</item>
+    <item quantity="other">%d drafts</item>
+  </plurals>
+  <string name="drafts_title">Unsaved entries</string>
+  <string name="draft_kind_new">New entry</string>
+  <string name="draft_kind_changed">Changed entry</string>
+  <!-- TalkBack; %1$s = date -->
+  <string name="draft_continue_description">Continue, %1$s</string>
+  <string name="draft_discard_description">Discard, %1$s</string>
+
+  <!-- Look back -->
+  <string name="look_back_title">Look back</string>
+  <string name="look_back_day">On this day</string>
+  <string name="look_back_week">This week in earlier years</string>
+  <string name="look_back_random">Random entry</string>
+  <string name="look_back_another">Another entry</string>
+  <!-- %1$s = one of the above, %2$s = "2" (shown) or "2 entries" (TalkBack) -->
+  <string name="look_back_line">%1$s, %2$s</string>
+  <plurals name="look_back_years_ago">
+    <item quantity="one">%d year ago</item>
+    <item quantity="other">%d years ago</item>
+  </plurals>
+  <!-- TalkBack; %1$s = "2 years ago" or a date, %2$s = title -->
+  <string name="look_back_entry_description">%1$s: %2$s</string>
+
+  <!-- Years -->
+  <string name="home_year_open">Open</string>
+  <string name="home_year_closed">Closed</string>
+  <!-- %1$s = year -->
+  <string name="home_year_stats">Statistics of %1$s</string>
+
+  <!-- Menus of a year and a month -->
+  <string name="action_filter_month">Filter this month</string>
+  <string name="action_save_as_text">Save as PDF or text…</string>
+
+  <!-- Empty diary -->
+  <string name="home_empty_title">Your diary is empty</string>
+  <string name="home_empty_hint">Write about today, or bring your entries back from a backup.</string>
+  <string name="home_empty_write">Write your first entry</string>
+  <string name="home_empty_import">Import backup</string>
+</resources>

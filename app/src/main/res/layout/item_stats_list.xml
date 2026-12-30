@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One line of StatsListSheet: a tag with its number of entries, or a hidden word. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="24dp">
+
+  <TextView
+      android:id="@+id/text_stats_list_text"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginEnd="16dp"
+      android:layout_weight="1"
+      android:paddingVertical="8dp"
+      android:textAppearance="?attr/textAppearanceBodyLarge"
+      tools:text="Travel" />
+
+  <TextView
+      android:id="@+id/text_stats_list_detail"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      tools:text="12 entries" />
+</LinearLayout>

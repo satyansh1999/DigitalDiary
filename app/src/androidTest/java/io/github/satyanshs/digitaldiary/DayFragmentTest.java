@@ -22,11 +22,12 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -39,19 +40,44 @@ import java.util.concurrent.TimeUnit;
  * <p>The fragment gets a {@link TestNavHostController} as soon as its view exists (before
  * {@code onViewCreated}, which already uses the NavController and its back-stack
  * SavedStateHandle, hence the ViewModelStore), positioned on
- * {@code dayFragment} so that {@link NavHelper#navigate} finds {@code addEntryAction}. The
- * folder id is random, so the month is simply empty; the test only reads the database.
+ * {@code dayFragment} so that {@link NavHelper#navigate} finds {@code addEntryAction}. Each
+ * test makes its own month and deletes it afterwards.
  */
 @RunWith(AndroidJUnit4.class)
 public class DayFragmentTest {
 
+  private final DiaryRepository mRepository = DiaryRepository.getInstance();
+  private DiaryEntry mFolder;
+
+  @Before
+  public void setUp() throws Exception {
+    mFolder = new DiaryEntry();
+    mFolder.setMonth(11);
+    mFolder.setYear(1998);
+    CountDownLatch saved = new CountDownLatch(1);
+    mRepository.insert(mFolder, new DiaryRepository.ResultCallback<DiaryEntry>() {
+      @Override public void onSuccess(DiaryEntry result) { saved.countDown(); }
+      @Override public void onError(Exception e) { saved.countDown(); }
+    });
+    assertThat(saved.await(30, TimeUnit.SECONDS), is(true));
+  }
+
+  @After
+  public void tearDown() {
+    mRepository.deleteFolder(mFolder.getId());
+  }
+
   @Test
-  public void fabNavigatesToEditScreen() {
-    Bundle args = new DayFragmentArgs.Builder(UUID.randomUUID()).build().toBundle();
-    TestNavHostController navController = launch(args);
-
-    onView(withId(R.id.fab_new_entry)).perform(click());
-
+  public void fabNavigatesToEditScreen() throws Exception {
+    TestNavHostController navController =
+        launch(new DayFragmentArgs.Builder(mFolder.getId()).build().toBundle());
+    long end = System.currentTimeMillis() + 30_000;
+    // The button works once the month has been read.
+    while (navController.getCurrentDestination().getId() != R.id.dayEditFragment
+        && System.currentTimeMillis() < end) {
+      onView(withId(R.id.fab_new_entry)).perform(click());
+      Thread.sleep(100);
+    }
     NavDestination destination = Objects.requireNonNull(navController.getCurrentDestination());
     assertThat(destination.getId(), is(R.id.dayEditFragment));
   }
@@ -59,22 +85,14 @@ public class DayFragmentTest {
   /** A draft for a new entry in the month (crash, kill, lockout) shows the "Unsaved draft" card. */
   @Test
   public void newEntryDraftShowsTheDraftCard() throws Exception {
-    UUID folderId = UUID.randomUUID();
-    EntryDraft draft = new EntryDraft(folderId, null);
+    EntryDraft draft = EntryDraft.forNew(EntryDraft.newKey());
     draft.text = "Unsaved words";
-    draft.year = 2026;
+    draft.year = 1998;
     draft.month = 11;
     draft.day = 20;
-    DiaryRepository repository = DiaryRepository.getInstance();
-    CountDownLatch saved = new CountDownLatch(1);
-    InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
-        repository.saveDraft(draft, new DiaryRepository.ResultCallback<Void>() {
-          @Override public void onSuccess(Void result) { saved.countDown(); }
-          @Override public void onError(Exception e) { saved.countDown(); }
-        }));
-    assertThat(saved.await(30, TimeUnit.SECONDS), is(true));
+    mRepository.saveDraft(draft);
     try {
-      launch(new DayFragmentArgs.Builder(folderId).build().toBundle());
+      launch(new DayFragmentArgs.Builder(mFolder.getId()).build().toBundle());
       long end = System.currentTimeMillis() + 30_000;
       while (System.currentTimeMillis() < end) {
         try {
@@ -87,8 +105,7 @@ public class DayFragmentTest {
       onView(withId(R.id.card_draft)).check(matches(isDisplayed()));
       onView(withId(R.id.button_draft_continue)).check(matches(isDisplayed()));
     } finally {
-      InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
-          repository.clearDraft(folderId, null));
+      mRepository.clearDraft(null, draft.key);
     }
   }
 

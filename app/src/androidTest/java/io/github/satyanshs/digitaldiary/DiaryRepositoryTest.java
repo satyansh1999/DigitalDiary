@@ -170,29 +170,7 @@ public class DiaryRepositoryTest {
     mRepo.restore(rows, restored);
     assertEquals(Integer.valueOf(2), restored.get());
     assertEquals(1_000_000L, mDb.diaryEntryDao().getEntryNow(e.getId()).getCreatedAt());
-  }
-
-  @Test
-  public void draftsSaveReadAndClear() throws Exception {
-    UUID folder = UUID.randomUUID();
-    EntryDraft draft = new EntryDraft(folder, null);
-    draft.text = "unsaved";
-    Result<Void> saved = new Result<>();
-    mRepo.saveDraft(draft, saved);
-    saved.get();
-
-    Result<EntryDraft> read = new Result<>();
-    mRepo.getDraft(folder, null, read);
-    EntryDraft got = read.get();
-    assertEquals("unsaved", got.text);
-    assertEquals(1_000_000L, got.updatedAt);
-
-    Result<Void> cleared = new Result<>();
-    mRepo.clearDraft(folder, null, cleared);
-    cleared.get();
-    Result<EntryDraft> none = new Result<>();
-    mRepo.getLatestDraft(none);
-    assertNull(none.get());
+    assertEquals(0, mDb.diaryEntryDao().countTrashNow());
   }
 
   @Test
@@ -316,5 +294,139 @@ public class DiaryRepositoryTest {
     Result<Integer> after = new Result<>();
     mRepo.countEntries(after);
     assertEquals(Integer.valueOf(0), after.get());
+  }
+
+  private interface Call<T> {
+    void run(DiaryRepository.ResultCallback<T> callback);
+  }
+
+  private static <T> T call(Call<T> call) throws Exception {
+    Result<T> result = new Result<>();
+    call.run(result);
+    return result.get();
+  }
+
+  // --- 6.0: drafts, months, trash ---
+
+  @Test
+  public void draftsOfNewAndExistingEntries() throws Exception {
+    DiaryEntry march = folderRow(2, 2026);
+    DiaryEntry stored = dayRow(march.getId(), 5, 2, 2026);
+    importRows(java.util.Arrays.asList(march, stored));
+    mNow = 2_000_000L;
+    EntryDraft first = EntryDraft.forNew(EntryDraft.newKey());
+    first.text = "one";
+    first.year = 2026;
+    first.month = 2;
+    first.day = 9;
+    EntryDraft second = EntryDraft.forNew(EntryDraft.newKey());
+    second.text = "two";
+    EntryDraft empty = EntryDraft.forNew(EntryDraft.newKey());
+    EntryDraft change = EntryDraft.forEntry(stored.getId(), march.getId());
+    change.text = "changed";
+    for (EntryDraft draft : new EntryDraft[]{first, second, empty, change}) {
+      DiaryRepositoryTest.<Void>call(cb -> mRepo.saveDraft(draft, cb));
+    }
+    assertEquals(3, DiaryRepositoryTest.<List<EntryDraft>>call(mRepo::getOpenDrafts).size());
+    assertEquals("changed", DiaryRepositoryTest.<EntryDraft>call(
+        cb -> mRepo.getDraft(stored.getId(), null, cb)).text);
+
+    // Write continues the unsaved entry of the day, then opens the day's entry, then a new one.
+    WriteTarget target = DiaryRepositoryTest.call(cb -> mRepo.findWriteTarget(20260309, cb));
+    assertEquals(first.key, target.draftKey);
+    target = DiaryRepositoryTest.call(cb -> mRepo.findWriteTarget(20260305, cb));
+    assertEquals(stored.getId(), target.entryId);
+    target = DiaryRepositoryTest.call(cb -> mRepo.findWriteTarget(20260306, cb));
+    assertNull(target.entryId);
+    assertNull(target.draftKey);
+
+    mRepo.clearDraft(null, first.key);
+    mRepo.clearDraft(stored.getId(), null);
+    assertEquals(1, DiaryRepositoryTest.<List<EntryDraft>>call(mRepo::getOpenDrafts).size());
+  }
+
+  @Test
+  public void savingCreatesTheMonthOnceAndMovesOnlyWhenTheMonthChanges() throws Exception {
+    DiaryEntryDAO dao = mDb.diaryEntryDao();
+    DiaryEntry a = dayRow(null, 3, 6, 2026);
+    DiaryEntry b = dayRow(null, 4, 6, 2026);
+    DiaryRepositoryTest.<DiaryEntry>call(cb -> mRepo.saveNewEntry(a, "new/a", cb));
+    DiaryRepositoryTest.<DiaryEntry>call(cb -> mRepo.saveNewEntry(b, "new/b", cb));
+    assertEquals(1, dao.countFoldersNow(DiaryEntry.FOLDER_GROUP));
+    UUID july = dao.getEntryNow(a.getId()).getGroup();
+
+    a.setMonth(7);
+    assertTrue(DiaryRepositoryTest.<Boolean>call(cb -> mRepo.saveChangedEntry(a, cb)));
+    assertEquals(7, dao.getEntryNow(dao.getEntryNow(a.getId()).getGroup()).getMonth());
+
+    // An entry that an old version filed under another month stays there.
+    DiaryEntry stray = dayRow(july, 28, 1, 2026);
+    dao.insert(stray);
+    stray.setDay(27);
+    assertTrue(DiaryRepositoryTest.<Boolean>call(cb -> mRepo.saveChangedEntry(stray, cb)));
+    assertEquals(july, dao.getEntryNow(stray.getId()).getGroup());
+  }
+
+  @Test
+  public void trashKeepsAnEntryAndRestoresItsMonth() throws Exception {
+    DiaryEntryDAO dao = mDb.diaryEntryDao();
+    DiaryEntry march = folderRow(2, 2026);
+    DiaryEntry entry = dayRow(march.getId(), 5, 2, 2026);
+    entry.setMood(4);
+    entry.setTags("Family");
+    entry.setCreatedAt(77);
+    importRows(java.util.Arrays.asList(march, entry));
+
+    DiaryRepositoryTest.<Integer>call(cb -> mRepo.deleteFolder(march.getId(), cb));
+    assertEquals(0, dao.getAllEntriesNow().size());
+    assertEquals(1, dao.countTrashNow());
+    assertEquals(Integer.valueOf(1), DiaryRepositoryTest.<Integer>call(
+        cb -> mRepo.restoreFromTrash(java.util.Collections.singletonList(entry.getId()), cb)));
+    DiaryEntry back = dao.getEntryNow(entry.getId());
+    assertEquals(Integer.valueOf(4), back.getMood());
+    assertEquals("Family", back.getTags());
+    assertEquals(77L, back.getCreatedAt());
+    assertEquals(2, dao.getEntryNow(back.getGroup()).getMonth());
+    assertEquals(0, dao.countTrashNow());
+  }
+
+  @Test
+  public void trashIsKeptForThirtyDaysAndLeftByImports() throws Exception {
+    DiaryEntryDAO dao = mDb.diaryEntryDao();
+    DiaryEntry march = folderRow(2, 2026);
+    DiaryEntry entry = dayRow(march.getId(), 5, 2, 2026);
+    importRows(java.util.Arrays.asList(march, entry));
+    DiaryRepositoryTest.<Boolean>call(cb -> mRepo.delete(entry, cb));
+    importRows(java.util.Arrays.asList(march, entry));
+    assertEquals(0, dao.countTrashNow());
+
+    DiaryRepositoryTest.<Boolean>call(cb -> mRepo.delete(entry, cb));
+    mNow += TrashedEntry.KEEP_MILLIS - 1;
+    assertEquals(Integer.valueOf(0), DiaryRepositoryTest.<Integer>call(mRepo::purgeTrash));
+    mNow += 1;
+    assertEquals(Integer.valueOf(1), DiaryRepositoryTest.<Integer>call(mRepo::purgeTrash));
+  }
+
+  /** Deleting an entry and importing an older backup must not lose what was written since. */
+  @Test
+  public void importBringsATrashedEntryBackWithItsLatestText() throws Exception {
+    DiaryEntryDAO dao = mDb.diaryEntryDao();
+    DiaryEntry march = folderRow(2, 2026);
+    DiaryEntry inBackup = dayRow(march.getId(), 5, 2, 2026);
+    inBackup.setText("old");
+    importRows(java.util.Arrays.asList(march, inBackup));
+    DiaryEntry changed = dao.getEntryNow(inBackup.getId());
+    changed.setText("written after the backup");
+    changed.setTags("travel");
+    DiaryRepositoryTest.<Boolean>call(cb -> mRepo.update(changed, cb));
+    DiaryRepositoryTest.<Boolean>call(cb -> mRepo.delete(changed, cb));
+
+    importRows(java.util.Arrays.asList(march, inBackup));
+
+    DiaryEntry back = dao.getEntryNow(inBackup.getId());
+    assertEquals("written after the backup", back.getText());
+    assertEquals("travel", back.getTags());
+    assertEquals(march.getId(), back.getGroup());
+    assertEquals(0, dao.countTrashNow());
   }
 }

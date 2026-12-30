@@ -30,7 +30,8 @@ import java.util.UUID;
  * <p>Day-entry queries exclude month folders with {@code `group` != :folderGroup}; callers (the
  * repository) always pass {@link DiaryEntry#FOLDER_GROUP}. Months are 0-based everywhere.
  *
- * <p>Also holds the queries of {@code entry_draft} ({@link EntryDraft}).
+ * <p>Also holds the queries of {@code entry_draft} ({@link EntryDraft}) and {@code trash_table}
+ * ({@link TrashedEntry}: deleted entries, which no diary query can see).
  */
 @Dao
 public interface DiaryEntryDAO {
@@ -102,18 +103,6 @@ public interface DiaryEntryDAO {
      */
     @Query("SELECT * from diary_table where `group`=(:folderId) or `id`=(:folderId) ORDER BY rowid")
     List<DiaryEntry> getFolderRowsNow(UUID folderId);
-
-    /**
-     * In one transaction: reads the folder and its entries, deletes them (and the drafts of that
-     * month), and returns the deleted rows so they can be restored for undo.
-     */
-    @Transaction
-    default List<DiaryEntry> deleteFolderReturningRows(UUID folderId) {
-        List<DiaryEntry> rows = getFolderRowsNow(folderId);
-        deleteFolder(folderId);
-        deleteDraftsInFolder(folderId);
-        return rows;
-    }
 
     // --- diary_table reads ----------------------------------------------------------------------
 
@@ -193,41 +182,41 @@ public interface DiaryEntryDAO {
         + " AND (`group` IS NULL OR `group` != :folderGroup)")
     int countEntriesOnDayNow(int year, int month, int day, UUID folderGroup);
 
-    /**
-     * Observes previews of the day entries whose title or text contains {@code pattern}
-     * ({@code LIKE ... ESCAPE '\'}; build it with {@link SearchQuery#containsPattern}), newest
-     * first. {@code mood}/{@code year} null means "any"; {@code favoritesOnly} false means "any".
-     */
-    @Query("SELECT " + PREVIEW_COLUMNS + " FROM diary_table"
-            + " WHERE `group` != :folderGroup"
-            + " AND (ifnull(`desc`, '') LIKE :pattern ESCAPE '\\'"
-            + " OR ifnull(text, '') LIKE :pattern ESCAPE '\\')"
-            + " AND (:favoritesOnly = 0 OR favorite = 1)"
-            + " AND (:mood IS NULL OR mood = :mood)"
-            + " AND (:year IS NULL OR year = :year)"
-            + DATE_ORDER_DESC)
-    LiveData<List<EntryPreview>> search(String pattern, boolean favoritesOnly, Integer mood,
-                                        Integer year, UUID folderGroup);
+    /** Columns of an {@link EntryRow}. */
+    String ROW_COLUMNS = "id, `desc` AS title, text, year, month, day, favorite, mood, tags,"
+            + " created_at, rowid AS row_id, `group` AS folder";
 
-    /**
-     * Observes previews of the day entries dated {@code day}/{@code month} (0-based) in years
-     * before {@code currentYear}, newest year first.
-     */
-    @Query("SELECT " + PREVIEW_COLUMNS + " FROM diary_table"
-            + " WHERE `group` != :folderGroup AND month = :month AND day = :day"
-            + " AND year < :currentYear" + DATE_ORDER_DESC)
-    LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear, UUID folderGroup);
+    /** Observes every day entry with its whole text, oldest first (Search and Statistics). */
+    @Query("SELECT " + ROW_COLUMNS + " FROM diary_table WHERE `group` != :folderGroup"
+            + DATE_ORDER_ASC)
+    LiveData<List<EntryRow>> getRows(UUID folderGroup);
 
-    /**
-     * Observes the distinct days (1-31, ascending) of {@code month} (0-based) of {@code year}
-     * that have at least one day entry, by entry date, whatever folder the entry is in.
-     */
-    @Query("SELECT DISTINCT day FROM diary_table"
-            + " WHERE `group` != :folderGroup AND year = :year AND month = :month ORDER BY day")
-    LiveData<List<Integer>> entryDaysInMonth(int year, int month, UUID folderGroup);
+    /** Blocking form of {@link #getRows}. */
+    @Query("SELECT " + ROW_COLUMNS + " FROM diary_table WHERE `group` != :folderGroup"
+            + DATE_ORDER_ASC)
+    List<EntryRow> getRowsNow(UUID folderGroup);
+
+    /** Blocking: the ids of all day entries in reading order, oldest first (swiping). */
+    @Query("SELECT id FROM diary_table WHERE `group` != :folderGroup" + DATE_ORDER_ASC)
+    List<UUID> getEntryIdsNow(UUID folderGroup);
+
+    /** Blocking: the latest entry dated that day (month 0-based), or null. */
+    @Query("SELECT id FROM diary_table WHERE `group` != :folderGroup AND year = :year"
+            + " AND month = :month AND day = :day ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    UUID getLatestEntryIdOnDayNow(int year, int month, int day, UUID folderGroup);
+
+    /** Observes previews of the entries dated in a month (0-based), oldest first, any folder. */
+    @Query("SELECT " + PREVIEW_COLUMNS + " FROM diary_table"
+            + " WHERE `group` != :folderGroup AND year = :year AND month = :month" + DATE_ORDER_ASC)
+    LiveData<List<EntryPreview>> getEntryPreviewsInMonth(int year, int month, UUID folderGroup);
+
+    /** Observes date and mood of the entries dated in a year, oldest first (calendar, year view). */
+    @Query("SELECT month, day, mood FROM diary_table"
+            + " WHERE `group` != :folderGroup AND year = :year" + DATE_ORDER_ASC)
+    LiveData<List<EntryMood>> getEntryMoodsInYear(int year, UUID folderGroup);
 
     /** Observes one {@link EntryStat} per day entry, oldest first. */
-    @Query("SELECT year, month, day, mood, favorite, created_at,"
+    @Query("SELECT id, year, month, day, mood, favorite, created_at,"
             + " length(ifnull(text, '')) AS char_count,"
             + " CASE WHEN length(trim(ifnull(text, ''))) = 0 THEN 0"
             + " ELSE length(trim(text)) - length(replace(replace(trim(text), ' ', ''),"
@@ -241,13 +230,17 @@ public interface DiaryEntryDAO {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void upsertDraft(EntryDraft draft);
 
-    /** Blocking read of the draft with {@code key} ({@link EntryDraft#keyFor}), or null. */
+    /** Blocking read of the draft with {@code key}, or null. */
     @Query("SELECT * FROM entry_draft WHERE draft_key = :key")
     EntryDraft getDraftNow(String key);
 
-    /** Blocking read of the most recently saved draft, or null if there is none. */
-    @Query("SELECT * FROM entry_draft ORDER BY updated_at DESC LIMIT 1")
-    EntryDraft getLatestDraftNow();
+    /** Blocking read of the draft of an existing entry, or null. */
+    @Query("SELECT * FROM entry_draft WHERE entry_id = :entryId ORDER BY updated_at DESC LIMIT 1")
+    EntryDraft getDraftForEntryNow(UUID entryId);
+
+    /** Blocking: every draft, last saved first. */
+    @Query("SELECT * FROM entry_draft ORDER BY updated_at DESC")
+    List<EntryDraft> getDraftsNow();
 
     /** Deletes the draft with {@code key}. */
     @Query("DELETE FROM entry_draft WHERE draft_key = :key")
@@ -257,18 +250,53 @@ public interface DiaryEntryDAO {
     @Query("DELETE FROM entry_draft WHERE entry_id = :entryId")
     void deleteDraftsForEntry(UUID entryId);
 
-    /** Deletes every draft of month folder {@code folderId}. */
-    @Query("DELETE FROM entry_draft WHERE folder_id = :folderId")
+    /** Deletes the drafts of the entries in month folder {@code folderId}; new entries' stay. */
+    @Query("DELETE FROM entry_draft WHERE folder_id = :folderId AND entry_id IS NOT NULL")
     void deleteDraftsInFolder(UUID folderId);
 
     /** Deletes every draft. */
     @Query("DELETE FROM entry_draft")
     void deleteAllDrafts();
 
-    /** Deletes every row of both tables in one transaction ("Delete all data"). */
+    // --- trash_table ----------------------------------------------------------------------------
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    void insertTrashed(List<TrashedEntry> entries);
+
+    @Query("SELECT * FROM trash_table WHERE id = :id")
+    TrashedEntry getTrashedNow(UUID id);
+
+    /** Blocking: the ids of everything in the trash. */
+    @Query("SELECT id FROM trash_table")
+    List<UUID> getTrashedIdsNow();
+
+    /** Observes the trash, last deleted first. */
+    @Query("SELECT id, `desc` AS title, substr(text, 1, 300) AS preview, year, month, day,"
+            + " deleted_at FROM trash_table ORDER BY deleted_at DESC, year DESC, month DESC, day DESC")
+    LiveData<List<TrashPreview>> getTrash();
+
+    @Query("SELECT COUNT(*) FROM trash_table")
+    int countTrashNow();
+
+    @Query("DELETE FROM trash_table WHERE id = :id")
+    int deleteTrashed(UUID id);
+
+    /** Drops what is in the diary (again), e.g. after an import: an entry is never in both. */
+    @Query("DELETE FROM trash_table WHERE id IN (SELECT id FROM diary_table)")
+    int deleteTrashedThatAreInDiary();
+
+    /** Deletes for good what was deleted at or before {@code deletedAt}. @return rows deleted. */
+    @Query("DELETE FROM trash_table WHERE deleted_at <= :deletedAt")
+    int purgeTrash(long deletedAt);
+
+    @Query("DELETE FROM trash_table")
+    int emptyTrash();
+
+    /** Deletes every row of every table in one transaction ("Delete all data"). */
     @Transaction
     default void deleteEverything() {
         deleteAll();
+        emptyTrash();
         deleteAllDrafts();
     }
 }

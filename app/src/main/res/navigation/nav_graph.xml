@@ -11,11 +11,17 @@
     -> monthPickerSheet   editMonthAction    (bottom sheet: new month, or change one)
          -> dayFragment      openMonthAction  (opens the month just created, or the existing one)
     -> settingsFragment   openSettingsAction
-    -> searchFragment     openSearchAction   (v5)
-    -> calendarFragment   openCalendarAction (v5)
-    -> statsFragment      openStatsAction    (v5)
-    -> dayViewFragment    viewEntryAction    (v5: "On this day" card)
-  dayViewFragment -> searchFragment  searchTagAction (v5: tap a #hashtag; query = the tag)
+         -> autoBackupFragment openAutoBackupAction
+         -> trashFragment      openTrashAction
+    -> searchFragment     openSearchAction
+    -> calendarFragment   openCalendarAction
+    -> statsFragment      openStatsAction
+         -> searchFragment    openSearchAction ("See entries")
+         -> dayViewFragment   viewEntryAction  (around the longest silence)
+    -> dayViewFragment    viewEntryAction    (look back)
+    -> dayEditFragment    addEntryAction     ("Write", an unsaved draft)
+  dayFragment     -> searchFragment  openSearchAction ("Filter this month")
+  dayViewFragment -> searchFragment  searchTagAction (tap a tag; filter = the tag)
   searchFragment  -> dayViewFragment viewEntryAction
   calendarFragment -> dayViewFragment viewEntryAction (a day with entries)
                    -> dayFragment     openMonthAction (the month's entry list)
@@ -24,8 +30,8 @@
   Arguments: folderId = id of a month (a DiaryEntry folder row), entryId = id of a day entry.
   monthPickerSheet's folderId and dayEditFragment's entryId are nullable: null means "create".
   All ids are java.util.UUID (Serializable). Months are 0-based (0 = January) everywhere.
-  v5: dayEditFragment's optional day (default 0 = the usual default date) presets the day of a
-  new entry; searchFragment's query (nullable) is the initial search text; calendarFragment's
+  dayEditFragment's date, draftKey and restoreDraft are explained there and in WriteTarget;
+  searchFragment's query and filter (nullable) are the initial search; calendarFragment's
   year/month (default -1 = current month) choose the month shown.
 
   The Safe Args Gradle plugin generates <Fragment>Args / <Fragment>Directions classes from the
@@ -94,6 +100,14 @@
         app:exitAnim="@anim/nav_exit"
         app:popEnterAnim="@anim/nav_pop_enter"
         app:popExitAnim="@anim/nav_pop_exit" />
+    <!-- "Write" and an unsaved draft: the editor with WriteTarget.editorArgs or its own arguments. -->
+    <action
+        android:id="@+id/addEntryAction"
+        app:destination="@id/dayEditFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
   </fragment>
 
   <dialog
@@ -151,6 +165,14 @@
     <action
         android:id="@+id/editMonthAction"
         app:destination="@id/monthPickerSheet" />
+    <!-- "Filter this month": Search with the month as filter. -->
+    <action
+        android:id="@+id/openSearchAction"
+        app:destination="@id/searchFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
   </fragment>
 
   <fragment
@@ -162,6 +184,11 @@
     <argument
         android:name="entryId"
         app:argType="java.util.UUID" />
+    <!-- Opened from Search: swiping goes through the results instead of the whole diary. -->
+    <argument
+        android:name="fromSearch"
+        android:defaultValue="false"
+        app:argType="boolean" />
     <action
         android:id="@+id/editEntryAction"
         app:destination="@id/dayEditFragment"
@@ -184,37 +211,85 @@
       android:name="io.github.satyanshs.digitaldiary.DayEditFragment"
       android:label=""
       tools:layout="@layout/fragment_day_edit">
-    <!-- Month the entry belongs to (also decides the default date of a new entry). -->
-    <argument
-        android:name="folderId"
-        app:argType="java.util.UUID" />
     <!-- Entry to edit, or null to write a new one. -->
     <argument
         android:name="entryId"
         android:defaultValue="@null"
         app:argType="java.util.UUID"
         app:nullable="true" />
-    <!-- New entry only: day of month (1-31) to preset, or 0 for the usual default date. -->
+    <!-- New entry only: its date as in Days.number (20261230), or 0 for today. -->
     <argument
-        android:name="day"
+        android:name="date"
         android:defaultValue="0"
         app:argType="integer" />
+    <!-- New entry only: key of the draft to continue (EntryDraft.key), or null. -->
+    <argument
+        android:name="draftKey"
+        android:defaultValue="@null"
+        app:argType="string"
+        app:nullable="true" />
+    <!-- Take over an unsaved draft without asking. -->
+    <argument
+        android:name="restoreDraft"
+        android:defaultValue="false"
+        app:argType="boolean" />
+    <!-- Menu "New entry for today": an empty editor in place of this one. -->
+    <action
+        android:id="@+id/newEntryAction"
+        app:destination="@id/dayEditFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit"
+        app:popUpTo="@id/dayEditFragment"
+        app:popUpToInclusive="true" />
   </fragment>
 
   <fragment
       android:id="@+id/settingsFragment"
       android:name="io.github.satyanshs.digitaldiary.SettingsFragment"
-      android:label="@string/title_settings" />
+      android:label="@string/title_settings">
+    <action
+        android:id="@+id/openAutoBackupAction"
+        app:destination="@id/autoBackupFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <action
+        android:id="@+id/openTrashAction"
+        app:destination="@id/trashFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+  </fragment>
 
-  <!-- v5 (WP-C Discover). The classes start as stubs from phase 0. -->
+  <fragment
+      android:id="@+id/autoBackupFragment"
+      android:name="io.github.satyanshs.digitaldiary.AutoBackupFragment"
+      android:label="@string/title_auto_backup" />
+
+  <fragment
+      android:id="@+id/trashFragment"
+      android:name="io.github.satyanshs.digitaldiary.TrashFragment"
+      android:label="@string/title_trash" />
+
   <fragment
       android:id="@+id/searchFragment"
       android:name="io.github.satyanshs.digitaldiary.SearchFragment"
       android:label="@string/title_search"
       tools:layout="@layout/fragment_search">
-    <!-- Initial search text (e.g. "#trip" from a tapped hashtag), or null. -->
+    <!-- Initial search text, or null. -->
     <argument
         android:name="query"
+        android:defaultValue="@null"
+        app:argType="string"
+        app:nullable="true" />
+    <!-- Initial filter (SearchFilter.encode), or null: a tapped tag, "Filter this month", or
+         "See entries" in Statistics. -->
+    <argument
+        android:name="filter"
         android:defaultValue="@null"
         app:argType="string"
         app:nullable="true" />
@@ -268,5 +343,27 @@
       android:id="@+id/statsFragment"
       android:name="io.github.satyanshs.digitaldiary.StatsFragment"
       android:label="@string/title_stats"
-      tools:layout="@layout/fragment_stats" />
+      tools:layout="@layout/fragment_stats">
+    <!-- Year to show, or 0 for the current one. -->
+    <argument
+        android:name="year"
+        android:defaultValue="0"
+        app:argType="integer" />
+    <!-- "See entries": Search with the period and what was tapped as filter. -->
+    <action
+        android:id="@+id/openSearchAction"
+        app:destination="@id/searchFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+    <!-- The entries before and after the longest silence. -->
+    <action
+        android:id="@+id/viewEntryAction"
+        app:destination="@id/dayViewFragment"
+        app:enterAnim="@anim/nav_enter"
+        app:exitAnim="@anim/nav_exit"
+        app:popEnterAnim="@anim/nav_pop_enter"
+        app:popExitAnim="@anim/nav_pop_exit" />
+  </fragment>
 </navigation>

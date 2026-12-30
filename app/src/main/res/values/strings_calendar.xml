@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calendar (CalendarFragment, YearMoodsView), v6.0. More in strings_discover.xml. -->
+<resources>
+  <string name="calendar_view_month">Month</string>
+  <string name="calendar_view_year">Year</string>
+  <string name="calendar_previous_year">Previous year</string>
+  <string name="calendar_next_year">Next year</string>
+  <!-- %1$s = year -->
+  <string name="calendar_year_title_description">%1$s. Choose year</string>
+  <string name="calendar_pick_year_title">Go to year</string>
+  <!-- What a long press on a day does -->
+  <string name="calendar_open_day">Show this day</string>
+  <!-- Legend of the year view -->
+  <string name="calendar_legend_no_mood">Entry without a mood</string>
+  <string name="calendar_legend_description">Moods from 1, Awful, to 5, Great</string>
+  <!-- A month of the year view for screen readers; %1$s = month, %2$d = days -->
+  <plurals name="calendar_year_month">
+    <item quantity="one">%1$s, %2$d day written</item>
+    <item quantity="other">%1$s, %2$d days written</item>
+  </plurals>
+  <!-- %1$s = "March, 12 days written", %2$s = mood -->
+  <string name="calendar_year_mostly">%1$s, mostly %2$s</string>
+  <string name="calendar_year_month_none">%1$s, nothing written</string>
+</resources>

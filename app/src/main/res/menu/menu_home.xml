@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lock and Settings, beside the search field in the home screen's header. Added by MainActivity
+     and visible on the home destination only. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+  <item
+      android:id="@+id/action_lock_now"
+      android:icon="@drawable/ic_lock"
+      android:title="@string/action_lock_now"
+      app:showAsAction="ifRoom" />
+  <item
+      android:id="@+id/action_settings"
+      android:icon="@drawable/ic_settings"
+      android:title="@string/action_settings"
+      app:showAsAction="ifRoom" />
+</menu>

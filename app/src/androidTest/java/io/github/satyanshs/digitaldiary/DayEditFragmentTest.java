@@ -71,7 +71,7 @@ public class DayEditFragmentTest {
 
   @Test
   public void newerDraftIsOfferedAndRestored() throws Exception {
-    EntryDraft draft = new EntryDraft(mFolder.getId(), mEntry.getId());
+    EntryDraft draft = EntryDraft.forEntry(mEntry.getId(), mFolder.getId());
     draft.title = "Draft title";
     draft.text = "Draft text";
     draft.year = 1999;
@@ -107,7 +107,7 @@ public class DayEditFragmentTest {
   // ===== Helpers =====
 
   private FragmentScenario<DayEditFragment> launchEditor() {
-    Bundle args = new DayEditFragmentArgs.Builder(mFolder.getId())
+    Bundle args = new DayEditFragmentArgs.Builder()
         .setEntryId(mEntry.getId()).build().toBundle();
     TestNavHostController navController =
         new TestNavHostController(ApplicationProvider.getApplicationContext());

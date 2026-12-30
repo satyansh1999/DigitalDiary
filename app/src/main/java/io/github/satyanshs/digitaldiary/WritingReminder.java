@@ -39,7 +39,8 @@ import java.util.TimeZone;
  *       {@link WritingReminderRescheduler} re-arms on boot, clock and time-zone changes and app
  *       updates, and {@link DiaryApplication} on every app start.</li>
  *   <li><b>Privacy.</b> The notification is generic and never contains diary text. Tapping it
- *       opens the app through its launcher entry, so the lock screen comes first. Android shows
+ *       opens {@link LockScreenActivity}, and after the PIN today's entry
+ *       ({@link AppLock#requestWrite}). Android shows
  *       the app's real name in the notification header even when a disguised icon is chosen;
  *       Settings says so.</li>
  * </ul>
@@ -237,10 +238,8 @@ public final class WritingReminder {
   static void show(@NonNull Context context) {
     if (!canNotify(context)) return;
     ensureChannel(context);
-    Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-    if (open == null) return;
-    // Like tapping the launcher icon: the enabled launcher alias, so the lock screen comes first.
-    open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+    Intent open = new Intent(context, ReminderTapActivity.class)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     PendingIntent content = PendingIntent.getActivity(context, REQUEST_OPEN, open, immutable());
     NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_notification_write)

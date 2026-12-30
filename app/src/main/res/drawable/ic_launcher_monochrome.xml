@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour version for themed icons (Android 13): the lines are cut out of the page. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#000000"
+      android:fillType="evenOdd"
+      android:pathData="M43,27h22l10,10v34l-10,10H43L33,71V37zM47,43.75H61a2.25,2.25 0,0 1,0 4.5H47a2.25,2.25 0,0 1,0 -4.5zM47,52.75H61a2.25,2.25 0,0 1,0 4.5H47a2.25,2.25 0,0 1,0 -4.5zM47,61.75H54a2.25,2.25 0,0 1,0 4.5H47a2.25,2.25 0,0 1,0 -4.5z" />
+</vector>

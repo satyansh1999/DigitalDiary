@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon "Emerald page" (v6): a page with folded corners and three written lines. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#047857"
+      android:pathData="M43,27h22l10,10v34l-10,10H43L33,71V37z" />
+  <path
+      android:fillColor="#10B981"
+      android:pathData="M46,34h16l6,6v28l-6,6H46l-6,-6V40z" />
+  <path
+      android:pathData="M47,46h14M47,55h14M47,64h7"
+      android:strokeColor="#FFFFFF"
+      android:strokeWidth="4.5"
+      android:strokeLineCap="round" />
+</vector>

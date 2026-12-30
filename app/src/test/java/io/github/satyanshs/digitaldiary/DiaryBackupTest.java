@@ -105,7 +105,7 @@ public class DiaryBackupTest {
         String csv = write(Collections.singletonList(
                 entry(5, 3, 2021, UUID.randomUUID(), FOLDER_GROUP, "d", "t")));
         assertTrue(csv, csv.startsWith("\"day\",\"month\",\"year\",\"id\",\"group\",\"desc\",\"text\","
-                + "\"created_at\",\"updated_at\",\"favorite\",\"mood\"\n"));
+                + "\"created_at\",\"updated_at\",\"favorite\",\"mood\",\"tags\"\n"));
     }
 
     // ---- header v2 columns ----
@@ -125,8 +125,8 @@ public class DiaryBackupTest {
         List<DiaryEntry> entries = Arrays.asList(folder, starred, plain);
 
         String csv = write(entries);
-        assertTrue(csv, csv.contains("\"1734690000000\",\"1734690100000\",\"1\",\"5\"\n"));
-        assertTrue(csv, csv.contains("\"0\",\"0\",\"0\",\"\"\n"));
+        assertTrue(csv, csv.contains("\"1734690000000\",\"1734690100000\",\"1\",\"5\",\"\"\n"));
+        assertTrue(csv, csv.contains("\"0\",\"0\",\"0\",\"\",\"\"\n"));
         List<DiaryEntry> parsed = read(csv);
 
         assertEquals(entries.size(), parsed.size());
@@ -215,7 +215,7 @@ public class DiaryBackupTest {
         String csv = write(Collections.singletonList(e));
         String row = csv.substring(csv.indexOf('\n') + 1);
         assertEquals("\"2\",\"1\",\"2022\",\"00000000-0000-0000-0000-000000000001\",\""
-                + FOLDER_GROUP + "\",\"a \"\"b\"\", c\",\"\",\"0\",\"0\",\"0\",\"\"\n", row);
+                + FOLDER_GROUP + "\",\"a \"\"b\"\", c\",\"\",\"0\",\"0\",\"0\",\"\",\"\"\n", row);
     }
 
     @Test
@@ -462,5 +462,28 @@ public class DiaryBackupTest {
     public void read_rejectsWholeFileIfOneRowIsBad() throws Exception {
         String good = "1,0,2021," + UUID.randomUUID() + "," + FOLDER_GROUP + ",d,t\n";
         assertRejected("day,month,year,id,group,desc,text\n" + good + good.replace("2021", "abcd"));
+    }
+
+    // --- v3 header (6.0): tags ---
+
+    @Test
+    public void tagsSurviveABackup() throws Exception {
+        UUID folderId = UUID.randomUUID();
+        DiaryEntry entry = entry(14, 5, 2026, UUID.randomUUID(), folderId, "Title", "text #inline");
+        entry.setTags("Family\nsummer \"trip\", 2026");
+        StringWriter out = new StringWriter();
+        DiaryBackup.write(Arrays.asList(
+                entry(1, 5, 2026, folderId, FOLDER_GROUP, "", ""), entry), out);
+        assertTrue(out.toString().startsWith("\"day\",\"month\",\"year\",\"id\",\"group\",\"desc\","
+                + "\"text\",\"created_at\",\"updated_at\",\"favorite\",\"mood\",\"tags\"\n"));
+        List<DiaryEntry> parsed = read(out.toString());
+        assertEquals("Family\nsummer \"trip\", 2026", parsed.get(1).getTags());
+        assertEquals("text #inline", parsed.get(1).getText());
+        assertEquals("", parsed.get(0).getTags());
+    }
+
+    @Test
+    public void olderHeadersHaveNoTags() throws Exception {
+        assertEquals("", read(V2_HEADER + v2Row("5", "1", "3")).get(0).getTags());
     }
 }

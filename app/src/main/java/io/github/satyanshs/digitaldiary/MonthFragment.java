@@ -1,97 +1,106 @@
 package io.github.satyanshs.digitaldiary;
 
 import android.os.Bundle;
+import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuInflater;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import androidx.appcompat.widget.PopupMenu;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.view.MenuProvider;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.core.view.ViewCompat;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.recyclerview.widget.ConcatAdapter;
-import androidx.recyclerview.widget.DiffUtil;
-import androidx.recyclerview.widget.ListAdapter;
+import androidx.navigation.NavDestination;
+import androidx.navigation.NavDirections;
+import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.datepicker.MaterialDatePicker;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.snackbar.Snackbar;
 
-import com.google.android.material.button.MaterialButton;
-
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Home screen (nav_graph start destination, toolbar title "Digital Diary"): the list of months,
- * newest first.
+ * Home screen (nav_graph start destination). Its header (search field, lock, settings) is in the
+ * toolbar of {@link MainActivity}; everything else is one list ({@link HomeAdapter}):
  *
- * <p>Each row ({@code item_month.xml}) shows a round month badge, "March 2026" and the number of
- * entries. Tapping a row opens it ({@link DayFragment}, action {@code openMonthAction}); its ⋮
- * button or a long press opens a popup menu with "Change month" (the {@link MonthPickerSheet},
- * action {@code editMonthAction}) and "Delete month" (a rotation-safe
- * {@link ConfirmDialogFragment} naming the entry count; the month is deleted with
- * {@link AppViewModel#deleteFolderForUndo} and a Snackbar offers <b>Undo</b>, which puts the rows
- * back with {@link AppViewModel#restore}). The "New month" extended FAB opens the same sheet in
- * create mode.
+ * <ul>
+ *   <li>the Calendar and Statistics cards with the days written this month and the streak
+ *       ({@link HomeSummary});</li>
+ *   <li>a line for unsaved entries (date only): Continue, or {@link DraftsSheet} if there are
+ *       several; a long press discards after a question;</li>
+ *   <li>the look back line, which opens {@link LookBackSheet};</li>
+ *   <li>the years ({@link HomeRow#years}): a tap opens or closes one, which is remembered
+ *       ({@link HomePrefs}); a long press offers to save it as a file and its statistics; the +
+ *       of the latest year opens {@link MonthPickerSheet};</li>
+ *   <li>the months: a tap opens one ({@link DayFragment}); ⋮ or a long press opens its menu.
+ *       "Delete month" asks first and offers Undo ({@link AppViewModel#restore}).</li>
+ * </ul>
  *
- * <p>Toolbar: Search ({@link SearchFragment}), Calendar ({@link CalendarFragment}), the gear for
- * {@link SettingsFragment} (backup, theme, delete-all), and Statistics ({@link StatsFragment}) in
- * the overflow. Other menu providers (e.g. the Activity's) may add their own items.
- *
- * <p>Above the list, an "On this day" card ({@code item_on_this_day.xml}) lists entries dated
- * today's day and month in earlier years ({@link AppViewModel#onThisDay}); it is hidden when
- * there are none, shows up to {@link #ON_THIS_DAY_COLLAPSED} rows and expands for more. It is
- * part of the list (a {@link ConcatAdapter} header), so it scrolls away with it.
- *
- * <p>Data: {@link AppViewModel#getFolderSummaries()} (folder rows plus entry counts, sorted by
- * the query). In the UI a folder is called a "month".
+ * <p>"Write" opens what {@link WriteTarget} finds for today; a long press asks for another date.
+ * In the UI a folder is called a "month".
  */
-public class MonthFragment extends Fragment {
-  /** Rows of the "On this day" card before "Show n more". */
-  static final int ON_THIS_DAY_COLLAPSED = 3;
+public class MonthFragment extends Fragment implements HomeAdapter.Listener {
   private static final String REQUEST_DELETE_MONTH = "month_fragment_delete_month";
+  private static final String REQUEST_DISCARD_DRAFT = "month_fragment_discard_draft";
   private static final String PAYLOAD_FOLDER_ID = "folder_id";
   private static final String PAYLOAD_TITLE = "title";
-  private static final String STATE_ON_THIS_DAY_EXPANDED = "on_this_day_expanded";
+  private static final String PAYLOAD_ENTRY_ID = "entry_id";
+  private static final String PAYLOAD_DRAFT_KEY = "draft_key";
+  private static final String TAG_DATE_PICKER = "writeDatePicker";
 
   private AppViewModel mViewModel;
-  private MonthListAdapter mAdapter;
-  private OnThisDayAdapter mOnThisDayAdapter;
-  private boolean mOnThisDayExpanded;
+  private HomePrefs mPrefs;
+  private HomeAdapter mAdapter;
+  /** What the list shows; null until loaded. Nothing is shown before all three are there. */
+  @Nullable private List<FolderSummary> mMonths;
+  @Nullable private List<EntryStat> mStats;
+  @Nullable private List<EntryDraft> mDrafts;
+  /** True while looking up what "Write" opens (ignores more taps). */
+  private boolean mFindingTarget;
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
-    if (savedInstanceState != null) {
-      mOnThisDayExpanded = savedInstanceState.getBoolean(STATE_ON_THIS_DAY_EXPANDED);
-    }
-    getChildFragmentManager().setFragmentResultListener(REQUEST_DELETE_MONTH, this, (key, result) -> {
+    mPrefs = new HomePrefs(requireContext());
+    FragmentManager fm = getChildFragmentManager();
+    fm.setFragmentResultListener(REQUEST_DELETE_MONTH, this, (key, result) -> {
       if (!ConfirmDialogFragment.isConfirmed(result)) return;
       Bundle payload = ConfirmDialogFragment.payload(result);
       String id = payload.getString(PAYLOAD_FOLDER_ID);
       String title = payload.getString(PAYLOAD_TITLE, "");
       if (id != null) deleteMonth(UUID.fromString(id), title);
     });
-  }
-
-  @Override
-  public void onSaveInstanceState(@NonNull Bundle outState) {
-    super.onSaveInstanceState(outState);
-    outState.putBoolean(STATE_ON_THIS_DAY_EXPANDED, mOnThisDayExpanded);
+    fm.setFragmentResultListener(REQUEST_DISCARD_DRAFT, this, (key, result) -> {
+      if (!ConfirmDialogFragment.isConfirmed(result)) return;
+      discardDraft(mViewModel, ConfirmDialogFragment.payload(result));
+      loadDrafts();
+      View view = getView();
+      if (view != null) {
+        NavHelper.snackbar(this, view, getString(R.string.draft_discarded), Snackbar.LENGTH_SHORT).show();
+      }
+    });
+    // MaterialDatePicker is final, so its window is made secure from outside, before it is shown
+    // (also when it comes back after a rotation).
+    fm.registerFragmentLifecycleCallbacks(new FragmentManager.FragmentLifecycleCallbacks() {
+      @Override
+      public void onFragmentViewCreated(@NonNull FragmentManager manager, @NonNull Fragment f,
+                                        @NonNull View v, @Nullable Bundle state) {
+        if (f instanceof DialogFragment) SecureWindows.apply(((DialogFragment) f).getDialog());
+      }
+    }, false);
   }
 
   @Nullable
@@ -101,61 +110,110 @@ public class MonthFragment extends Fragment {
     return inflater.inflate(R.layout.fragment_month, container, false);
   }
 
-  /**
-   * Wires the list, the empty state, the FAB and the toolbar menu, and observes the months.
-   * Everything observed here is tied to the view's lifecycle.
-   */
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
     RecyclerView list = view.findViewById(R.id.list_months);
-    View emptyState = view.findViewById(R.id.empty_months);
-    ExtendedFloatingActionButton fab = view.findViewById(R.id.fab_new_month);
+    mAdapter = new HomeAdapter(this);
+    list.setAdapter(mAdapter);
 
-    mAdapter = new MonthListAdapter();
-    mOnThisDayAdapter = new OnThisDayAdapter();
-    list.setAdapter(new ConcatAdapter(mOnThisDayAdapter, mAdapter));
-    fab.setOnClickListener(v -> NavHelper.navigate(this, MonthFragmentDirections.editMonthAction()));
-    shrinkFabOnScroll(list, fab);
-
-    mViewModel.getFolderSummaries().observe(getViewLifecycleOwner(), summaries -> {
-      mAdapter.submitList(summaries);
-      emptyState.setVisibility(summaries.isEmpty() ? View.VISIBLE : View.GONE);
+    ExtendedFloatingActionButton fab = view.findViewById(R.id.fab_write);
+    fab.setOnClickListener(v -> write(Days.today()));
+    fab.setOnLongClickListener(v -> {
+      showDatePicker();
+      return true;
     });
+    ViewCompat.addAccessibilityAction(fab, getString(R.string.home_write_other_day), (v, args) -> {
+      showDatePicker();
+      return true;
+    });
+    shrinkFabOnScroll(list, fab);
+    // A picker restored after rotation lost its listener; attach it again.
+    MaterialDatePicker<?> picker =
+        (MaterialDatePicker<?>) getChildFragmentManager().findFragmentByTag(TAG_DATE_PICKER);
+    if (picker != null) attachDatePicker(picker);
 
-    Calendar today = Calendar.getInstance();
-    mViewModel.onThisDay(today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH),
-        today.get(Calendar.YEAR)).observe(getViewLifecycleOwner(), entries ->
-        mOnThisDayAdapter.setEntries(entries, today.get(Calendar.YEAR)));
-
-    requireActivity().addMenuProvider(new MenuProvider() {
-      @Override
-      public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
-        menuInflater.inflate(R.menu.menu_month, menu);
-      }
-
-      @Override
-      public boolean onMenuItemSelected(@NonNull MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.action_settings) {
-          NavHelper.navigate(MonthFragment.this, MonthFragmentDirections.openSettingsAction());
-          return true;
-        } else if (id == R.id.action_search) {
-          NavHelper.navigate(MonthFragment.this, MonthFragmentDirections.openSearchAction());
-          return true;
-        } else if (id == R.id.action_calendar) {
-          NavHelper.navigate(MonthFragment.this, MonthFragmentDirections.openCalendarAction());
-          return true;
-        } else if (id == R.id.action_stats) {
-          NavHelper.navigate(MonthFragment.this, MonthFragmentDirections.openStatsAction());
-          return true;
-        }
-        return false;
-      }
-    }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+    mViewModel.getFolderSummaries().observe(getViewLifecycleOwner(), months -> {
+      mMonths = months;
+      render();
+    });
+    mViewModel.statsRows().observe(getViewLifecycleOwner(), stats -> {
+      mStats = stats;
+      render();
+    });
 
     // E.g. "March 2026 deleted" from DayFragment.
     NavHelper.showMessages(this, view);
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    loadDrafts();
+    render(); // the day may have changed
+  }
+
+  @Override
+  public void onDestroyView() {
+    super.onDestroyView();
+    mAdapter = null;
+    mDrafts = null; // the editor may change them before this screen is back
+  }
+
+  /** Reads the unsaved entries again; {@link DraftsSheet} calls this after it discarded one. */
+  void loadDrafts() {
+    mViewModel.getOpenDrafts(new DiaryRepository.ResultCallback<List<EntryDraft>>() {
+      @Override
+      public void onSuccess(@NonNull List<EntryDraft> drafts) {
+        mDrafts = drafts;
+        render();
+      }
+
+      @Override
+      public void onError(@NonNull Exception e) {
+        mDrafts = Collections.emptyList();
+        render();
+      }
+    });
+  }
+
+  private void render() {
+    if (mAdapter == null || !isAdded() || mMonths == null || mStats == null || mDrafts == null) return;
+    HomeSummary summary = HomeSummary.of(mStats, Days.today());
+    List<HomeRow> rows = new ArrayList<>();
+    rows.add(HomeRow.shortcuts(summary.daysThisMonth, summary.streak));
+    if (!mDrafts.isEmpty()) rows.add(HomeRow.draft(draftText(mDrafts), mDrafts.size()));
+    if (summary.entries > 0) rows.add(lookBackRow(summary));
+    if (mMonths.isEmpty()) {
+      rows.add(HomeRow.empty());
+    } else {
+      rows.addAll(HomeRow.years(mMonths, mPrefs.toggledYears()));
+    }
+    mAdapter.submitList(rows);
+  }
+
+  /** "Unsaved entry, 12 Dec" (with the year if it isn't this one) or "2 drafts". */
+  @NonNull
+  private String draftText(@NonNull List<EntryDraft> drafts) {
+    int count = drafts.size();
+    if (count > 1) return getResources().getQuantityString(R.plurals.home_drafts, count, count);
+    EntryDraft draft = drafts.get(0);
+    return getString(R.string.home_draft, DateUtils.formatDateTime(requireContext(),
+        DateLabels.toUtcMillis(draft.year, draft.month, draft.day),
+        DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH | DateUtils.FORMAT_UTC));
+  }
+
+  @NonNull
+  private HomeRow lookBackRow(@NonNull HomeSummary summary) {
+    int count = summary.onThisDay > 0 ? summary.onThisDay : summary.thisWeek;
+    if (count == 0) {
+      String random = getString(R.string.look_back_random);
+      return HomeRow.lookBack(random, random);
+    }
+    String part = getString(summary.onThisDay > 0 ? R.string.look_back_day : R.string.look_back_week);
+    return HomeRow.lookBack(getString(R.string.look_back_line, part, String.valueOf(count)),
+        getString(R.string.look_back_line, part,
+            getResources().getQuantityString(R.plurals.entry_count, count, count)));
   }
 
   /**
@@ -172,28 +230,235 @@ public class MonthFragment extends Fragment {
     });
   }
 
-  /** @return "March 2026" for this month, in the device language. */
-  private static String monthTitle(@NonNull DiaryEntry folder) {
-    return DateLabels.monthYear(folder.getMonth(), folder.getYear(), Locale.getDefault());
+  // ===== Write =====
+
+  /**
+   * Opens the editor with what {@link WriteTarget} finds for a date ({@link Days#number}). The
+   * lookup takes a moment: if the user has gone elsewhere meanwhile, nothing opens.
+   */
+  private void write(int date) {
+    if (mFindingTarget) return;
+    mFindingTarget = true;
+    mViewModel.findWriteTarget(date, new DiaryRepository.ResultCallback<WriteTarget>() {
+      @Override
+      public void onSuccess(@NonNull WriteTarget target) {
+        mFindingTarget = false;
+        if (isInFront()) openEditor(target.editorArgs());
+      }
+
+      @Override
+      public void onError(@NonNull Exception e) {
+        mFindingTarget = false;
+        View view = getView();
+        if (view == null) return;
+        NavHelper.snackbar(MonthFragment.this, view, getString(R.string.home_write_failed),
+            Snackbar.LENGTH_LONG).show();
+      }
+    });
   }
 
-  /** Popup menu of one row: "Change month" / "Delete month". */
-  private void showRowMenu(@NonNull View anchor, @NonNull FolderSummary summary) {
+  private boolean isInFront() {
+    if (getView() == null || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+      return false;
+    }
+    NavDestination current = NavHostFragment.findNavController(this).getCurrentDestination();
+    return current != null && current.getId() == R.id.monthFragment;
+  }
+
+  private void openEditor(@NonNull Bundle args) {
+    NavHelper.navigate(this, new NavDirections() {
+      @Override
+      public int getActionId() {
+        return R.id.addEntryAction;
+      }
+
+      @NonNull
+      @Override
+      public Bundle getArguments() {
+        return args;
+      }
+    });
+  }
+
+  private void showDatePicker() {
+    FragmentManager fm = getChildFragmentManager();
+    if (fm.isStateSaved() || fm.findFragmentByTag(TAG_DATE_PICKER) != null) return;
+    int today = Days.today();
+    MaterialDatePicker<Long> picker = MaterialDatePicker.Builder.datePicker()
+        .setTitleText(R.string.home_write_other_day)
+        .setSelection(DateLabels.toUtcMillis(Days.year(today), Days.month(today), Days.day(today)))
+        .build();
+    attachDatePicker(picker);
+    picker.show(fm, TAG_DATE_PICKER);
+  }
+
+  private void attachDatePicker(@NonNull MaterialDatePicker<?> picker) {
+    picker.addOnPositiveButtonClickListener(selection -> {
+      if (!(selection instanceof Long)) return;
+      int[] date = DateLabels.fromUtcMillis((Long) selection);
+      write(Days.number(date[0], date[1], date[2]));
+    });
+  }
+
+  @Override
+  public void onWriteFirstEntry() {
+    write(Days.today());
+  }
+
+  @Override
+  public void onImport() {
+    BackupFlows.startImport(requireActivity());
+  }
+
+  // ===== Cards and lines =====
+
+  @Override
+  public void onOpenCalendar() {
+    NavHelper.navigate(this, MonthFragmentDirections.openCalendarAction());
+  }
+
+  @Override
+  public void onOpenStats() {
+    NavHelper.navigate(this, MonthFragmentDirections.openStatsAction());
+  }
+
+  @Override
+  public void onOpenDrafts() {
+    if (mDrafts == null || mDrafts.isEmpty()) return;
+    FragmentManager fm = getChildFragmentManager();
+    if (mDrafts.size() == 1) {
+      continueDraft(mDrafts.get(0));
+    } else if (!fm.isStateSaved() && fm.findFragmentByTag(DraftsSheet.TAG) == null) {
+      new DraftsSheet().show(fm, DraftsSheet.TAG);
+    }
+  }
+
+  @Override
+  public void onDiscardDraft() {
+    if (mDrafts == null || mDrafts.size() != 1) return;
+    confirmDiscard(getChildFragmentManager(), REQUEST_DISCARD_DRAFT, mDrafts.get(0));
+  }
+
+  /** Opens the editor, which takes the draft over without asking. */
+  void continueDraft(@NonNull EntryDraft draft) {
+    openEditor(new DayEditFragmentArgs.Builder().setEntryId(draft.entryId)
+        .setDraftKey(draft.entryId == null ? draft.key : null)
+        .setRestoreDraft(true).build().toBundle());
+  }
+
+  /** Asks before discarding; hand the confirmed payload to {@link #discardDraft}. */
+  static void confirmDiscard(@NonNull FragmentManager fm, @NonNull String requestKey,
+                             @NonNull EntryDraft draft) {
+    Bundle payload = new Bundle();
+    if (draft.entryId != null) payload.putString(PAYLOAD_ENTRY_ID, draft.entryId.toString());
+    payload.putString(PAYLOAD_DRAFT_KEY, draft.key);
+    ConfirmDialogFragment.builder(requestKey)
+        .title(R.string.draft_discard_title)
+        .message(R.string.draft_discard_message)
+        .positiveButton(R.string.action_discard)
+        .destructive(true)
+        .payload(payload)
+        .show(fm, requestKey);
+  }
+
+  static void discardDraft(@NonNull AppViewModel viewModel, @NonNull Bundle payload) {
+    String entryId = payload.getString(PAYLOAD_ENTRY_ID);
+    viewModel.clearDraft(entryId == null ? null : UUID.fromString(entryId),
+        payload.getString(PAYLOAD_DRAFT_KEY));
+  }
+
+  @Override
+  public void onOpenLookBack() {
+    FragmentManager fm = getChildFragmentManager();
+    if (fm.isStateSaved() || fm.findFragmentByTag(LookBackSheet.TAG) != null) return;
+    new LookBackSheet().show(fm, LookBackSheet.TAG);
+  }
+
+  // ===== Years =====
+
+  @Override
+  public void onToggleYear(int year, boolean open) {
+    mPrefs.setYearOpen(year, open);
+    render();
+  }
+
+  @Override
+  public void onNewMonth() {
+    NavHelper.navigate(this, MonthFragmentDirections.editMonthAction());
+  }
+
+  @Override
+  public void onYearMenu(@NonNull View anchor, int year) {
+    PopupMenu popup = new PopupMenu(requireContext(), anchor);
+    popup.inflate(R.menu.menu_year);
+    popup.getMenu().findItem(R.id.action_year_stats)
+        .setTitle(getString(R.string.home_year_stats, String.valueOf(year)));
+    popup.setOnMenuItemClickListener(item -> {
+      if (item.getItemId() == R.id.action_save_as_text) {
+        onExportYear(year);
+        return true;
+      } else if (item.getItemId() == R.id.action_year_stats) {
+        onYearStats(year);
+        return true;
+      }
+      return false;
+    });
+    popup.show();
+  }
+
+  @Override
+  public void onExportYear(int year) {
+    TextExport.start(this, SearchFilter.NONE.withYear(year), null, String.valueOf(year));
+  }
+
+  @Override
+  public void onYearStats(int year) {
+    MonthFragmentDirections.OpenStatsAction action = MonthFragmentDirections.openStatsAction();
+    action.setYear(year);
+    NavHelper.navigate(this, action);
+  }
+
+  // ===== Months =====
+
+  @Override
+  public void onOpenMonth(@NonNull FolderSummary month) {
+    NavHelper.navigate(this, MonthFragmentDirections.openMonthAction(month.folder.getId()));
+  }
+
+  @Override
+  public void onMonthMenu(@NonNull View anchor, @NonNull FolderSummary summary) {
+    DiaryEntry folder = summary.folder;
+    SearchFilter filter = SearchFilter.NONE.withMonth(folder.getYear(), folder.getMonth());
     PopupMenu popup = new PopupMenu(requireContext(), anchor, Gravity.END);
     popup.inflate(R.menu.menu_month_row);
     popup.setOnMenuItemClickListener(item -> {
-      if (item.getItemId() == R.id.action_change_month) {
-        MonthFragmentDirections.EditMonthAction action = MonthFragmentDirections.editMonthAction();
-        action.setFolderId(summary.folder.getId());
+      int id = item.getItemId();
+      if (id == R.id.action_filter_month) {
+        MonthFragmentDirections.OpenSearchAction action = MonthFragmentDirections.openSearchAction();
+        action.setFilter(filter.encode());
         NavHelper.navigate(this, action);
         return true;
-      } else if (item.getItemId() == R.id.action_delete_month) {
+      } else if (id == R.id.action_save_as_text) {
+        TextExport.start(this, SearchFilter.NONE.withFolder(folder.getId()), null,
+            monthTitle(folder));
+        return true;
+      } else if (id == R.id.action_change_month) {
+        MonthFragmentDirections.EditMonthAction action = MonthFragmentDirections.editMonthAction();
+        action.setFolderId(folder.getId());
+        NavHelper.navigate(this, action);
+        return true;
+      } else if (id == R.id.action_delete_month) {
         confirmDelete(summary);
         return true;
       }
       return false;
     });
     popup.show();
+  }
+
+  /** @return "March 2026" for this month, in the device language. */
+  private static String monthTitle(@NonNull DiaryEntry folder) {
+    return DateLabels.monthYear(folder.getMonth(), folder.getYear(), Locale.getDefault());
   }
 
   /**
@@ -226,6 +491,7 @@ public class MonthFragment extends Fragment {
     mViewModel.deleteFolderForUndo(folderId, new DiaryRepository.ResultCallback<List<DiaryEntry>>() {
       @Override
       public void onSuccess(List<DiaryEntry> rows) {
+        loadDrafts(); // those of the month's entries are gone
         View view = getView();
         if (view == null || rows == null || rows.isEmpty()) return;
         NavHelper.snackbar(MonthFragment.this, view, getString(R.string.month_deleted, title),
@@ -260,164 +526,5 @@ public class MonthFragment extends Fragment {
             Snackbar.LENGTH_LONG).show();
       }
     });
-  }
-
-  /** @return the title of an entry for a one-line list: its title, else the text's start, else "Untitled". */
-  @NonNull
-  static String displayTitle(@NonNull EntryPreview entry, @NonNull String untitled) {
-    if (entry.title != null && !entry.title.trim().isEmpty()) return entry.title.trim();
-    if (entry.preview != null && !entry.preview.trim().isEmpty()) {
-      return entry.preview.trim().replace('\n', ' ');
-    }
-    return untitled;
-  }
-
-  /**
-   * The "On this day" card: a list adapter with zero items (nothing from earlier years, card
-   * hidden) or one (the card).
-   */
-  private class OnThisDayAdapter extends RecyclerView.Adapter<OnThisDayHolder> {
-    private List<EntryPreview> mEntries = Collections.emptyList();
-    private int mCurrentYear;
-
-    void setEntries(@Nullable List<EntryPreview> entries, int currentYear) {
-      boolean hadCard = !mEntries.isEmpty();
-      mEntries = entries == null ? Collections.<EntryPreview>emptyList() : new ArrayList<>(entries);
-      mCurrentYear = currentYear;
-      boolean hasCard = !mEntries.isEmpty();
-      if (hadCard && hasCard) notifyItemChanged(0);
-      else if (hadCard) notifyItemRemoved(0);
-      else if (hasCard) notifyItemInserted(0);
-    }
-
-    @Override
-    public int getItemCount() {
-      return mEntries.isEmpty() ? 0 : 1;
-    }
-
-    @NonNull
-    @Override
-    public OnThisDayHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-      return new OnThisDayHolder(LayoutInflater.from(parent.getContext())
-          .inflate(R.layout.item_on_this_day, parent, false));
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull OnThisDayHolder holder, int position) {
-      holder.bind(mEntries, mCurrentYear);
-    }
-  }
-
-  /** View holder of the "On this day" card. */
-  private class OnThisDayHolder extends RecyclerView.ViewHolder {
-    private final ViewGroup mRows;
-    private final MaterialButton mMore;
-
-    OnThisDayHolder(@NonNull View itemView) {
-      super(itemView);
-      mRows = itemView.findViewById(R.id.rows_on_this_day);
-      mMore = itemView.findViewById(R.id.button_on_this_day_more);
-      mMore.setOnClickListener(v -> {
-        mOnThisDayExpanded = !mOnThisDayExpanded;
-        mOnThisDayAdapter.notifyItemChanged(0);
-      });
-    }
-
-    void bind(@NonNull List<EntryPreview> entries, int currentYear) {
-      mRows.removeAllViews();
-      LayoutInflater inflater = LayoutInflater.from(mRows.getContext());
-      int shown = mOnThisDayExpanded ? entries.size() : Math.min(entries.size(), ON_THIS_DAY_COLLAPSED);
-      String untitled = getString(R.string.entry_untitled);
-      for (int i = 0; i < shown; i++) {
-        EntryPreview entry = entries.get(i);
-        View row = inflater.inflate(R.layout.item_on_this_day_row, mRows, false);
-        int years = Math.max(1, currentYear - entry.year);
-        String when = getResources().getQuantityString(R.plurals.on_this_day_years_ago, years, years);
-        String title = displayTitle(entry, untitled);
-        ((TextView) row.findViewById(R.id.text_on_this_day_when)).setText(when);
-        ((TextView) row.findViewById(R.id.text_on_this_day_entry)).setText(title);
-        row.setContentDescription(getString(R.string.on_this_day_row_description, when, title));
-        UUID id = entry.id;
-        row.setOnClickListener(v -> NavHelper.navigate(MonthFragment.this,
-            MonthFragmentDirections.viewEntryAction(id)));
-        mRows.addView(row);
-      }
-      int hidden = entries.size() - ON_THIS_DAY_COLLAPSED;
-      if (hidden <= 0) {
-        mMore.setVisibility(View.GONE);
-      } else {
-        mMore.setVisibility(View.VISIBLE);
-        mMore.setText(mOnThisDayExpanded
-            ? getString(R.string.on_this_day_show_less)
-            : getResources().getQuantityString(R.plurals.on_this_day_show_more, hidden, hidden));
-      }
-    }
-  }
-
-  /** One row of the month list ({@code item_month.xml}). */
-  private class MonthViewHolder extends RecyclerView.ViewHolder {
-    private final TextView mBadge;
-    private final TextView mTitle;
-    private final TextView mCount;
-    private final View mMore;
-    /** Month currently bound to this holder; read by the listeners at click time. */
-    private FolderSummary mSummary;
-
-    MonthViewHolder(@NonNull View itemView) {
-      super(itemView);
-      mBadge = itemView.findViewById(R.id.text_month_badge);
-      mTitle = itemView.findViewById(R.id.text_month_title);
-      mCount = itemView.findViewById(R.id.text_month_count);
-      mMore = itemView.findViewById(R.id.button_month_more);
-
-      itemView.setOnClickListener(v -> NavHelper.navigate(MonthFragment.this,
-          MonthFragmentDirections.openMonthAction(mSummary.folder.getId())));
-      mMore.setOnClickListener(v -> showRowMenu(mMore, mSummary));
-      itemView.setOnLongClickListener(v -> {
-        showRowMenu(mMore, mSummary);
-        return true;
-      });
-    }
-
-    void bind(@NonNull FolderSummary summary) {
-      mSummary = summary;
-      DiaryEntry folder = summary.folder;
-      mBadge.setText(DateLabels.monthBadge(folder.getMonth(), Locale.getDefault()));
-      mTitle.setText(monthTitle(folder));
-      mCount.setText(summary.entryCount == 0
-          ? getString(R.string.entry_count_none)
-          : getResources().getQuantityString(R.plurals.entry_count, summary.entryCount, summary.entryCount));
-    }
-  }
-
-  /** Month list adapter; {@link DiffUtil} animates only the rows that changed. */
-  private class MonthListAdapter extends ListAdapter<FolderSummary, MonthViewHolder> {
-    MonthListAdapter() {
-      super(new DiffUtil.ItemCallback<FolderSummary>() {
-        @Override
-        public boolean areItemsTheSame(@NonNull FolderSummary a, @NonNull FolderSummary b) {
-          return a.folder.getId().equals(b.folder.getId());
-        }
-
-        @Override
-        public boolean areContentsTheSame(@NonNull FolderSummary a, @NonNull FolderSummary b) {
-          return a.folder.getMonth() == b.folder.getMonth()
-              && a.folder.getYear() == b.folder.getYear()
-              && a.entryCount == b.entryCount;
-        }
-      });
-    }
-
-    @NonNull
-    @Override
-    public MonthViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-      return new MonthViewHolder(LayoutInflater.from(parent.getContext())
-          .inflate(R.layout.item_month, parent, false));
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull MonthViewHolder holder, int position) {
-      holder.bind(getItem(position));
-    }
   }
 }

@@ -75,9 +75,4 @@ public class HashtagParserTest {
     assertTrue(HashtagParser.parse("#" + longTag).isEmpty());
     assertEquals(1, HashtagParser.parse("#" + longTag.substring(1)).size());
   }
-
-  @Test
-  public void queryAddsHash() {
-    assertEquals("#trip", HashtagParser.query("trip"));
-  }
 }

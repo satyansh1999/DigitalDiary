@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DraftsSheet: all unsaved entries (item_draft.xml, added in code). -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="24dp"
+      android:paddingTop="24dp"
+      android:paddingBottom="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:text="@string/drafts_title"
+        android:textAppearance="?attr/textAppearanceHeadlineSmall"
+        tools:ignore="UnusedAttribute" />
+
+    <LinearLayout
+        android:id="@+id/rows_drafts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
+  </LinearLayout>
+</androidx.core.widget.NestedScrollView>

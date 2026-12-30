@@ -1,6 +1,10 @@
 package io.github.satyanshs.digitaldiary;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Counts the words of an entry (editor and entry view) and estimates its reading time. Pure Java,
@@ -29,9 +33,22 @@ public final class WordCount {
 
   /** @return the number of words in {@code text} (0 for null or blank text). */
   public static int count(@Nullable CharSequence text) {
+    return scan(text, null);
+  }
+
+  /** @return the words {@link #count} counts, in the order of the text. */
+  @NonNull
+  public static List<String> words(@Nullable CharSequence text) {
+    List<String> words = new ArrayList<>();
+    scan(text, words);
+    return words;
+  }
+
+  /** Counts the words and, if {@code out} isn't null, adds each one to it. */
+  private static int scan(@Nullable CharSequence text, @Nullable List<String> out) {
     if (text == null) return 0;
     int words = 0;
-    boolean inWord = false;
+    int start = -1; // of the word we are in, or -1
     int length = text.length();
     int i = 0;
     int previous = -1;
@@ -39,24 +56,30 @@ public final class WordCount {
       int cp = Character.codePointAt(text, i);
       int next = i + Character.charCount(cp);
       if (isIdeographic(cp)) {
+        if (start >= 0 && out != null) out.add(text.subSequence(start, i).toString());
+        start = -1;
         words++;
-        inWord = false;
+        if (out != null) out.add(text.subSequence(i, next).toString());
       } else if (isWordChar(cp)) {
-        if (!inWord) words++;
-        inWord = true;
-      } else if (inWord && isJoiner(cp) && next < length
+        if (start < 0) {
+          words++;
+          start = i;
+        }
+      } else if (start >= 0 && isJoiner(cp) && next < length
           && isWordChar(Character.codePointAt(text, next))
           && !isIdeographic(Character.codePointAt(text, next))) {
         // "don't", "well-known": stay inside the word.
-      } else if (inWord && isNumberSeparator(cp) && Character.isDigit(previous) && next < length
+      } else if (start >= 0 && isNumberSeparator(cp) && Character.isDigit(previous) && next < length
           && Character.isDigit(Character.codePointAt(text, next))) {
         // "3.5", "1,000", "10:30": one number.
       } else {
-        inWord = false;
+        if (start >= 0 && out != null) out.add(text.subSequence(start, i).toString());
+        start = -1;
       }
       previous = cp;
       i = next;
     }
+    if (start >= 0 && out != null) out.add(text.subSequence(start, length).toString());
     return words;
   }
 

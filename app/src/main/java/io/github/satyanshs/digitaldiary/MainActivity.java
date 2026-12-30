@@ -9,15 +9,21 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.FloatingWindow;
+import androidx.navigation.NavBackStackEntry;
 import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
+import androidx.navigation.NavDirections;
+import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
@@ -41,6 +47,12 @@ import java.util.List;
  * screen except the start destination ({@link NavigationUI}). Fragments navigate themselves
  * through {@link NavHelper}; this Activity holds no navigation logic.
  *
+ * <p>On the home screen the toolbar is that screen's header: a button that looks like a search
+ * field instead of the title, with Lock and Settings ({@code menu_home.xml}) beside it.
+ *
+ * <p>A tap on the writing reminder ends here after the PIN: {@link #openRequestedEntry} opens
+ * today's entry.
+ *
  * <p>It also hosts the backup flows ({@link BackupHost}): {@link BackupFlows} reaches the
  * {@link BackupController} created here.
  *
@@ -52,11 +64,12 @@ import java.util.List;
  *       before the lock screen covers it (and the Recents preview, where the window is not secure)
  *       never shows diary text. On Android 13+ the task has no Recents snapshot either
  *       ({@code setRecentsScreenshotEnabled(false)}), so no old frame is shown while returning.</li>
- *   <li><b>Lock now</b>: a toolbar action on the home screen ({@code menu_lock.xml}, added here
- *       and shown only on the home destination) and in Settings; see {@link #lockNow}.</li>
+ *   <li><b>Lock now</b>: a toolbar action on the home screen and in Settings; see
+ *       {@link #lockNow}.</li>
  *   <li><b>Backup reminder</b>: when {@link PrivacyPrefs#shouldShowBackupReminder(long)} says a
  *       backup is due and the diary has entries, a Snackbar with an "Export" action on the home
- *       screen, at most once a day. Only inside the unlocked app; never a notification.</li>
+ *       screen, at most once a day. Only inside the unlocked app; never a notification. While the
+ *       automatic backup is on, {@link AutoBackupNotice} takes its place.</li>
  *   <li>The task's Recents label and icon follow the chosen launcher alias
  *       ({@link LauncherAliases#applyTaskDescription}).</li>
  * </ul>
@@ -72,6 +85,11 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
 
   private View mContentRoot;
   private NavController mNavController;
+  private View mSearchField;
+  /** True while the toolbar is the home screen's header. */
+  private boolean mHomeHeader;
+  /** True while looking up what a tap on the reminder opens. */
+  private boolean mOpeningRequest;
   /** Total number of day entries, or -1 until the first count arrives (for the reminder). */
   private int mEntryCount = -1;
 
@@ -110,17 +128,21 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
     NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
     mNavController = navController;
 
-    // "Lock now" on the home screen only. The menu is re-prepared on every destination change.
+    mSearchField = findViewById(R.id.button_home_search);
+    mSearchField.setOnClickListener(v -> navigateFromHome(MonthFragmentDirections.openSearchAction()));
+
+    // Lock and Settings, on the home screen only. The menu is re-prepared on every destination
+    // change.
     addMenuProvider(new MenuProvider() {
       @Override
       public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
-        menuInflater.inflate(R.menu.menu_lock, menu);
+        menuInflater.inflate(R.menu.menu_home, menu);
       }
 
       @Override
       public void onPrepareMenu(@NonNull Menu menu) {
-        MenuItem lock = menu.findItem(R.id.action_lock_now);
-        if (lock != null) lock.setVisible(isAtHome());
+        menu.findItem(R.id.action_lock_now).setVisible(mHomeHeader);
+        menu.findItem(R.id.action_settings).setVisible(mHomeHeader);
       }
 
       @Override
@@ -128,12 +150,15 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
         if (item.getItemId() == R.id.action_lock_now) {
           lockNow();
           return true;
+        } else if (item.getItemId() == R.id.action_settings) {
+          navigateFromHome(MonthFragmentDirections.openSettingsAction());
+          return true;
         }
         return false;
       }
     }, this);
     navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-      invalidateOptionsMenu();
+      updateHomeHeader(controller, destination);
       if (destination.getId() == R.id.monthFragment) {
         // Posted: the home fragment's view is created after this callback.
         mContentRoot.post(this::maybeShowBackupReminder);
@@ -146,6 +171,7 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
           mEntryCount = countEntries(summaries);
           maybeShowBackupReminder();
         });
+    AutoBackup.getInstance().getState().observe(this, state -> maybeShowBackupReminder());
   }
 
   /**
@@ -160,12 +186,67 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
     super.onStart();
     if (AppLock.isLocked()) {
       mContentRoot.setVisibility(View.INVISIBLE);
+      AutoBackupNotice.reset(this);
       startActivity(LockScreenActivity.newRelockIntent(this));
       overridePendingTransition(0, 0);
     } else {
       mContentRoot.setVisibility(View.VISIBLE);
-      maybeShowBackupReminder();
+      // Posted: since Android 10 the lifecycle counts as started only after this method.
+      mContentRoot.post(this::maybeShowBackupReminder);
     }
+  }
+
+  @Override
+  protected void onPostResume() {
+    super.onPostResume();
+    openRequestedEntry();
+  }
+
+  /**
+   * After a tap on the writing reminder ({@link AppLock#requestWrite}): opens that day's entry on
+   * top of the current screen. If the editor is open it is closed first, which saves its text as
+   * a draft; the lookup, which comes after that, then finds it if it is the same day's.
+   */
+  private void openRequestedEntry() {
+    int date = AppLock.writeRequest();
+    if (date == 0 || mOpeningRequest) return;
+    closeEditor();
+    mOpeningRequest = true;
+    new ViewModelProvider(this).get(AppViewModel.class).findWriteTarget(date,
+        new DiaryRepository.ResultCallback<WriteTarget>() {
+          @Override
+          public void onSuccess(@NonNull WriteTarget target) {
+            mOpeningRequest = false;
+            // Rotated or gone meanwhile: the next onPostResume does it, if the request still holds.
+            if (AppLock.writeRequest() != date || getSupportFragmentManager().isStateSaved()
+                || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+              return;
+            }
+            if (isAt(R.id.dayEditFragment)) { // opened by hand during the lookup
+              openRequestedEntry();
+              return;
+            }
+            AppLock.clearWriteRequest();
+            mNavController.navigate(R.id.dayEditFragment, target.editorArgs(), new NavOptions.Builder()
+                .setEnterAnim(R.anim.nav_enter).setExitAnim(R.anim.nav_exit)
+                .setPopEnterAnim(R.anim.nav_pop_enter).setPopExitAnim(R.anim.nav_pop_exit)
+                .build());
+          }
+
+          @Override
+          public void onError(@NonNull Exception e) {
+            mOpeningRequest = false;
+            AppLock.clearWriteRequest();
+          }
+        });
+  }
+
+  /** Leaves the editor, if it is open, without its question: {@code onStop} keeps the draft. */
+  private void closeEditor() {
+    Fragment editor = currentScreen();
+    if (!isAt(R.id.dayEditFragment) || editor == null) return;
+    mNavController.popBackStack();
+    editor.getParentFragmentManager().executePendingTransactions();
   }
 
   /**
@@ -184,6 +265,7 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
    */
   void lockNow() {
     AppLock.lockNow();
+    AutoBackupNotice.reset(this);
     mContentRoot.setVisibility(View.INVISIBLE);
     startActivity(LockScreenActivity.newRelockIntent(this));
     overridePendingTransition(0, 0);
@@ -195,8 +277,31 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
   }
 
   private boolean isAtHome() {
+    return isAt(R.id.monthFragment);
+  }
+
+  private boolean isAt(@IdRes int destinationId) {
     NavDestination current = mNavController == null ? null : mNavController.getCurrentDestination();
-    return current != null && current.getId() == R.id.monthFragment;
+    return current != null && current.getId() == destinationId;
+  }
+
+  /** Shows the home header at home, also under a bottom sheet such as "New month". */
+  private void updateHomeHeader(@NonNull NavController controller, @NonNull NavDestination destination) {
+    NavDestination screen = destination;
+    if (destination instanceof FloatingWindow) {
+      NavBackStackEntry below = controller.getPreviousBackStackEntry();
+      if (below != null) screen = below.getDestination();
+    }
+    mHomeHeader = screen.getId() == R.id.monthFragment;
+    mSearchField.setVisibility(mHomeHeader ? View.VISIBLE : View.GONE);
+    ActionBar bar = getSupportActionBar();
+    if (bar != null) bar.setDisplayShowTitleEnabled(!mHomeHeader);
+    invalidateOptionsMenu();
+  }
+
+  private void navigateFromHome(@NonNull NavDirections directions) {
+    Fragment home = currentScreen();
+    if (home != null) NavHelper.navigate(home, directions);
   }
 
   private static int countEntries(@Nullable List<FolderSummary> summaries) {
@@ -208,10 +313,11 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
 
   /**
    * Shows the backup reminder on the home screen if one is due ({@link PrivacyPrefs}), the app is
-   * unlocked and visible, and the diary has entries. At most once a day.
+   * unlocked and visible, and the diary has entries. At most once a day, and never while the
+   * automatic backup is on, which only reports its own problems.
    */
   private void maybeShowBackupReminder() {
-    if (mEntryCount <= 0 || AppLock.isLocked() || !isAtHome()
+    if (mEntryCount <= 0 || AppLock.isLocked() || AppLock.writeRequest() != 0 || !isAtHome()
         || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
         || mContentRoot.getVisibility() != View.VISIBLE) {
       return;
@@ -219,6 +325,7 @@ public class MainActivity extends AppCompatActivity implements BackupHost {
     Fragment home = currentScreen();
     View parent = home == null ? null : home.getView();
     if (parent == null) return;
+    if (AutoBackupNotice.show(this, home, parent, REMINDER_DURATION_MS)) return;
     PrivacyPrefs prefs = PrivacyPrefs.get(this);
     long now = System.currentTimeMillis();
     if (!prefs.shouldShowBackupReminder(now)) return;

@@ -2,7 +2,7 @@
 <!--
   The writing part of the entry editor (DayEditFragment), merged into fragment_day_edit.xml (both
   orientations): title, divider, live dictation line, body, the writing-prompt card and the bottom
-  bar (prompt chip + word count). The parent is a vertical LinearLayout; the body takes the
+  bar (tags, prompt chip, word count). The parent is a vertical LinearLayout; the body takes the
   remaining height.
 -->
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
@@ -122,7 +122,7 @@
     </LinearLayout>
   </com.google.android.material.card.MaterialCardView>
 
-  <!-- Bottom bar: prompt chip (empty body only) and the live word count. -->
+  <!-- Bottom bar: tags, prompt chip (empty body only) and the live word count. -->
   <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
@@ -132,6 +132,16 @@
       android:paddingBottom="4dp"
       android:paddingStart="12dp"
       android:paddingEnd="@dimen/screen_padding">
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/chip_tags"
+        style="@style/Widget.Material3.Chip.Assist"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:text="@string/tags_chip"
+        app:chipIcon="@drawable/ic_tag"
+        app:chipIconTint="?attr/colorPrimary" />
 
     <com.google.android.material.chip.Chip
         android:id="@+id/chip_prompt"

@@ -62,11 +62,23 @@ public class AppViewModel extends ViewModel {
                        @NonNull DiaryRepository.ResultCallback<Boolean> callback) {
         mRepository.update(entry, callback);
     }
-    /** Async delete of a single row (and its drafts), fire-and-forget. */
+    /** See {@link DiaryRepository#saveNewEntry}. */
+    public void saveNewEntry(@NonNull DiaryEntry entry, @NonNull String draftKey,
+                             @NonNull DiaryRepository.ResultCallback<DiaryEntry> callback) {
+        mRepository.saveNewEntry(entry, draftKey, callback);
+    }
+
+    /** See {@link DiaryRepository#saveChangedEntry}. */
+    public void saveChangedEntry(@NonNull DiaryEntry entry,
+                                 @NonNull DiaryRepository.ResultCallback<Boolean> callback) {
+        mRepository.saveChangedEntry(entry, callback);
+    }
+
+    /** Moves an entry to the trash, fire-and-forget. */
     public void delete(DiaryEntry entry) {
         mRepository.delete(entry);
     }
-    /** Async delete of a single row (and its drafts); {@code callback} gets true if it existed. */
+    /** Moves an entry to the trash; {@code callback} gets true if it existed. */
     public void delete(@NonNull DiaryEntry entry,
                        @NonNull DiaryRepository.ResultCallback<Boolean> callback) {
         mRepository.delete(entry, callback);
@@ -99,10 +111,6 @@ public class AppViewModel extends ViewModel {
                         @NonNull DiaryRepository.ResultCallback<Integer> callback) {
         mRepository.restore(rows, callback);
     }
-    /** Async delete of the entire table and all drafts, fire-and-forget. Irreversible. */
-    void deleteAll() {
-        mRepository.deleteAll();
-    }
     /** Async delete of the entire table and all drafts. Irreversible. */
     void deleteAll(@NonNull DiaryRepository.ResultCallback<Void> callback) {
         mRepository.deleteAll(callback);
@@ -126,18 +134,59 @@ public class AppViewModel extends ViewModel {
     public void saveDraft(@NonNull EntryDraft draft) {
         mRepository.saveDraft(draft);
     }
-    /** Reads the draft of {@code entryId} (null = new entry) in {@code folderId}; null if none. */
-    public void getDraft(@NonNull UUID folderId, @Nullable UUID entryId,
+    /** See {@link DiaryRepository#getDraft}. */
+    public void getDraft(@Nullable UUID entryId, @Nullable String key,
                          @NonNull DiaryRepository.ResultCallback<EntryDraft> callback) {
-        mRepository.getDraft(folderId, entryId, callback);
+        mRepository.getDraft(entryId, key, callback);
     }
-    /** Reads the most recently saved draft; null if none. */
-    public void getLatestDraft(@NonNull DiaryRepository.ResultCallback<EntryDraft> callback) {
-        mRepository.getLatestDraft(callback);
+
+    /** See {@link DiaryRepository#getOpenDrafts}. */
+    public void getOpenDrafts(@NonNull DiaryRepository.ResultCallback<List<EntryDraft>> callback) {
+        mRepository.getOpenDrafts(callback);
     }
-    /** Deletes the draft of {@code entryId} (null = new entry) in {@code folderId}. */
-    public void clearDraft(@NonNull UUID folderId, @Nullable UUID entryId) {
-        mRepository.clearDraft(folderId, entryId);
+
+    /** See {@link DiaryRepository#findWriteTarget}. */
+    public void findWriteTarget(int date, @NonNull DiaryRepository.ResultCallback<WriteTarget> callback) {
+        mRepository.findWriteTarget(date, callback);
+    }
+
+    /** See {@link DiaryRepository#clearDraft}. */
+    public void clearDraft(@Nullable UUID entryId, @Nullable String key) {
+        mRepository.clearDraft(entryId, key);
+    }
+
+    // --- Tags and trash --------------------------------------------------------------------------
+
+    /** See {@link DiaryRepository#loadTags}. */
+    public void loadTags(@NonNull DiaryRepository.ResultCallback<List<TagUse>> callback) {
+        mRepository.loadTags(callback);
+    }
+
+    /** See {@link DiaryRepository#getTrash}. */
+    public LiveData<List<TrashPreview>> getTrash() {
+        return mRepository.getTrash();
+    }
+
+    /** See {@link DiaryRepository#countTrash}. */
+    public void countTrash(@NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.countTrash(callback);
+    }
+
+    /** See {@link DiaryRepository#restoreFromTrash}. */
+    public void restoreFromTrash(@NonNull List<UUID> ids,
+                                 @NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.restoreFromTrash(ids, callback);
+    }
+
+    /** See {@link DiaryRepository#deleteFromTrash}. */
+    public void deleteFromTrash(@NonNull List<UUID> ids,
+                                @NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.deleteFromTrash(ids, callback);
+    }
+
+    /** See {@link DiaryRepository#emptyTrash}. */
+    public void emptyTrash(@NonNull DiaryRepository.ResultCallback<Integer> callback) {
+        mRepository.emptyTrash(callback);
     }
 
     // --- Reads -----------------------------------------------------------------------------------
@@ -146,7 +195,18 @@ public class AppViewModel extends ViewModel {
     public LiveData<List<DiaryEntry>> getAllFolders() {
         return mRepository.getAllFolders();
     }
-    /**
+
+    /** See {@link DiaryRepository#getEntryPreviewsInMonth}. */
+    public LiveData<List<EntryPreview>> getEntryPreviewsInMonth(int year, int month) {
+        return mRepository.getEntryPreviewsInMonth(year, month);
+    }
+
+    /** See {@link DiaryRepository#getRows}. */
+    public LiveData<List<EntryRow>> getRows() {
+        return mRepository.getRows();
+    }
+
+   /**
      * @return LiveData of all month folders with their entry counts, newest first (home list,
      *         Settings).
      */
@@ -172,18 +232,6 @@ public class AppViewModel extends ViewModel {
     /** @return LiveData of every row in the table. */
     public LiveData<List<DiaryEntry>> getAllEntries() {
         return mRepository.getAllEntries();
-    }
-    /** @return LiveData of day-entry previews matching {@code query} and {@code filter}, newest first. */
-    public LiveData<List<EntryPreview>> search(@Nullable String query, @Nullable SearchFilter filter) {
-        return mRepository.search(query, filter);
-    }
-    /** @return LiveData of entries on {@code month} (0-based)/{@code day} in years before {@code currentYear}. */
-    public LiveData<List<EntryPreview>> onThisDay(int month, int day, int currentYear) {
-        return mRepository.onThisDay(month, day, currentYear);
-    }
-    /** @return LiveData of the days of {@code month} (0-based) of {@code year} that have entries. */
-    public LiveData<List<Integer>> entryDaysInMonth(int year, int month) {
-        return mRepository.entryDaysInMonth(year, month);
     }
     /** @return LiveData of one stats row per day entry. */
     public LiveData<List<EntryStat>> statsRows() {

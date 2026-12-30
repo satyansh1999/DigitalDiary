@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tags in the editor (TagsSheet) and leaving the editor (DayEditFragment), v6.0. -->
+<resources>
+  <string name="tags_chip">Tags</string>
+  <string name="tags_chip_count">Tags: %1$d</string>
+  <plurals name="tags_chip_description">
+    <item quantity="one">%1$d tag</item>
+    <item quantity="other">%1$d tags</item>
+  </plurals>
+  <string name="tags_sheet_title">Tags</string>
+  <string name="tags_field_hint">Add a tag</string>
+  <string name="tags_add">Add</string>
+  <string name="tags_added">On this entry</string>
+  <string name="tags_from_text">From #words in the text</string>
+  <string name="tags_recent">Recent tags</string>
+  <string name="tags_matching">Your tags</string>
+  <string name="tags_remove_description">Remove tag %1$s</string>
+  <string name="tags_add_description">Add tag %1$s</string>
+  <string name="tags_done">Done</string>
+  <string name="action_new_entry_today">New entry for today</string>
+  <string name="leave_editor_title">Save your changes?</string>
+</resources>

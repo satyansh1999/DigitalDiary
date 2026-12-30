@@ -2,13 +2,13 @@ package io.github.satyanshs.digitaldiary;
 
 import android.view.View;
 
-import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.SavedStateHandle;
@@ -19,6 +19,9 @@ import androidx.navigation.NavDirections;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.snackbar.Snackbar;
+
+import java.util.Collections;
+import java.util.UUID;
 
 /**
  * Small navigation helpers shared by the screens of nav_graph.xml.
@@ -66,15 +69,22 @@ public final class NavHelper {
     }
   }
 
-  /** Leaves {@code message} for the topmost back-stack entry of {@code destinationId}, if any. */
-  public static void postMessage(@NonNull Fragment from, @IdRes int destinationId,
-                                 @NonNull CharSequence message) {
-    try {
-      NavHostFragment.findNavController(from).getBackStackEntry(destinationId)
-          .getSavedStateHandle().set(KEY_MESSAGE, message.toString());
-    } catch (IllegalArgumentException notOnBackStack) {
-      // Nothing to show it on.
-    }
+  /**
+   * "Entry deleted · Undo" on the screen that is visible after the entry's screen was popped. Call it
+   * right after popping.
+   *
+   * @param screens the FragmentManager of the screens ({@code getParentFragmentManager()})
+   */
+  public static void showEntryDeleted(@NonNull FragmentManager screens,
+                                      @NonNull AppViewModel viewModel, @NonNull UUID entryId) {
+    if (!screens.isStateSaved()) screens.executePendingTransactions();
+    Fragment screen = screens.getPrimaryNavigationFragment();
+    if (screen == null || screen.getView() == null) return;
+    snackbar(screen, screen.requireView(), screen.getString(R.string.entry_deleted),
+        Snackbar.LENGTH_LONG)
+        .setAction(R.string.action_undo, v -> viewModel.restoreFromTrash(
+            Collections.singletonList(entryId), DiaryRepository.ResultCallback.ignore()))
+        .show();
   }
 
   /**

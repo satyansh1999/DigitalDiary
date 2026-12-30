@@ -2,74 +2,82 @@ package io.github.satyanshs.digitaldiary;
 
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.text.format.DateFormat;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.MenuProvider;
-import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavBackStackEntry;
+import androidx.navigation.NavController;
+import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
+import androidx.viewpager2.widget.ViewPager2;
 
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.color.MaterialColors;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Collections;
+import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.UUID;
 
 /**
- * Read-only view of one entry: full date ("Sunday, 20 December 2026"), title, a meta line (mood,
- * word count, reading time), the entry's {@code #tags} as chips and the body (title and body are
- * selectable, so text can be copied). The toolbar has the star (favourite, saved at once with
- * {@link AppViewModel#setFavorite}), an Edit icon ({@link DayEditFragment},
- * {@code editEntryAction}) and Delete in the overflow (asks first with a rotation-safe
- * {@link ConfirmDialogFragment}, then returns to the previous screen).
+ * Reading screen: one entry per page ({@link EntryPageAdapter}), swiped through by date, with the
+ * dates of the entries before and after in a bar at the bottom. The toolbar has the star
+ * (favourite, saved at once with {@link AppViewModel#setFavorite}), an Edit icon
+ * ({@link DayEditFragment}, {@code editEntryAction}) and Delete in the overflow (asks first, then
+ * returns to the previous screen, which offers Undo). They act on the page shown.
  *
- * <p>Tapping a tag chip opens the search screen with {@code "#tag"} ({@code searchTagAction}).
- * Tags come from {@link HashtagParser}; word count and reading time from {@link WordCount}.
- *
- * <p>Reached via {@code viewEntryAction} (month screen, search, calendar, home) with the Safe
- * Args argument {@code entryId}. Uses a fragment-scoped {@link AppViewModel}; the Room LiveData
- * re-emits after an edit is saved, so returning from the editor shows the new text (plus an
- * "Entry updated" Snackbar left by the editor).
+ * <p>Reached via {@code viewEntryAction} with the Safe Args argument {@code entryId}. The pages are
+ * the whole diary or, with {@code fromSearch}, the entries that were found ({@link FoundEntries}).
+ * Which ones and the one shown are in {@link EntryPagesViewModel}. Every time the view is created
+ * the order is read again, so the pages are right after an edit has changed a date.
  */
-public class DayViewFragment extends Fragment {
+public class DayViewFragment extends Fragment implements EntryPageAdapter.Host {
   private static final String REQUEST_DELETE = "view_delete";
+  private static final String PAYLOAD_ENTRY_ID = "entryId";
 
   private AppViewModel mViewModel;
-  private UUID mEntryId;
-  private LiveData<DiaryEntry> mEntryLiveData;
-  /** Latest copy of the entry; null until loaded (or after it is deleted). */
+  private EntryPagesViewModel mReader;
+  /** The entry of the page shown; null until loaded. */
   @Nullable
   private DiaryEntry mEntry;
-  private TextView mDate, mTitle, mMeta, mBody;
-  private ChipGroup mTags;
-  /** Tags shown, to skip rebuilding the chips when they did not change. */
+  private EntryPageAdapter mAdapter;
+  private ViewPager2 mPager;
+  private View mBar;
+  private MaterialButton mPrevious, mNext;
   @Nullable
-  private List<String> mShownTags;
+  private DiaryEntry mPreviousEntry, mNextEntry;
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     mViewModel = new ViewModelProvider(this).get(AppViewModel.class);
-    mEntryId = DayViewFragmentArgs.fromBundle(requireArguments()).getEntryId();
-    mEntryLiveData = mViewModel.getEntry(mEntryId);
+    mReader = new ViewModelProvider(this).get(EntryPagesViewModel.class);
+    if (mReader.isNew()) {
+      DayViewFragmentArgs args = DayViewFragmentArgs.fromBundle(requireArguments());
+      mReader.init(args.getEntryId(), args.getFromSearch() ? FoundEntries.get(searchBelow()) : null);
+    }
     getChildFragmentManager().setFragmentResultListener(REQUEST_DELETE, this, (key, result) -> {
-      if (ConfirmDialogFragment.isConfirmed(result)) deleteEntry();
+      if (ConfirmDialogFragment.isConfirmed(result)) {
+        deleteEntry(ConfirmDialogFragment.payload(result).getString(PAYLOAD_ENTRY_ID));
+      }
     });
   }
 
@@ -80,24 +88,170 @@ public class DayViewFragment extends Fragment {
     return inflater.inflate(R.layout.fragment_day_view, container, false);
   }
 
-  /** Observes the entry (redraws on every change) and adds the toolbar menu. */
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    mDate = view.findViewById(R.id.text_entry_date);
-    mTitle = view.findViewById(R.id.text_entry_title);
-    mMeta = view.findViewById(R.id.text_entry_meta);
-    mTags = view.findViewById(R.id.chips_tags);
-    mBody = view.findViewById(R.id.text_entry_body);
-    mShownTags = null;
+    mEntry = mPreviousEntry = mNextEntry = null;
+    mBar = view.findViewById(R.id.bar_entry_pages);
+    mPrevious = view.findViewById(R.id.button_previous_entry);
+    mNext = view.findViewById(R.id.button_next_entry);
+    setUpButton(mPrevious, R.drawable.ic_chevron_left, -1);
+    setUpButton(mNext, R.drawable.ic_chevron_right, 1);
 
-    mEntryLiveData.observe(getViewLifecycleOwner(), entry -> {
-      if (entry == null) return; // not loaded yet, or just deleted (this screen is closing)
-      mEntry = entry;
-      showEntry(entry);
-      requireActivity().invalidateMenu();
+    mAdapter = new EntryPageAdapter(getViewLifecycleOwner(), this);
+    mPager = view.findViewById(R.id.pager_entries);
+    mPager.setSaveEnabled(false); // the view model knows the page, also when the order changes
+    mPager.setOffscreenPageLimit(1);
+    mPager.setAdapter(mAdapter);
+    mPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+      @Override
+      public void onPageSelected(int position) {
+        mReader.show(position);
+      }
     });
 
+    mReader.getPages().observe(getViewLifecycleOwner(), this::showPages);
+    mReader.getShown().observe(getViewLifecycleOwner(), entry -> {
+      EntryPages pages = mReader.getPages().getValue();
+      // null: not loaded yet, or just deleted (this screen is closing).
+      if (entry == null || pages == null || !entry.getId().equals(pages.id(0))) return;
+      mEntry = entry;
+      showNeighbours();
+      requireActivity().invalidateMenu();
+    });
+    mReader.getPrevious().observe(getViewLifecycleOwner(), entry -> {
+      mPreviousEntry = entry;
+      showNeighbours();
+    });
+    mReader.getNext().observe(getViewLifecycleOwner(), entry -> {
+      mNextEntry = entry;
+      showNeighbours();
+    });
+    mReader.refresh();
+
+    addMenu();
+    // "Entry updated" from the editor.
+    NavHelper.showMessages(this, view.findViewById(R.id.frame_entry_pages));
+  }
+
+  private void showPages(@NonNull EntryPages pages) {
+    if (pages.isEmpty()) { // the entry was deleted from another screen, and nothing is left
+      NavHostFragment.findNavController(this).popBackStack();
+      return;
+    }
+    if (mEntry != null && !mEntry.getId().equals(pages.id(0))) {
+      mEntry = null;
+      requireActivity().invalidateMenu();
+    }
+    mAdapter.setIds(pages.ids);
+    if (mPager.getCurrentItem() != pages.index) mPager.setCurrentItem(pages.index, false);
+    mBar.setVisibility(pages.ids.size() > 1 ? View.VISIBLE : View.GONE);
+  }
+
+  // ===== Bar with the neighbours =====
+
+  private void setUpButton(@NonNull MaterialButton button, @DrawableRes int icon, int step) {
+    Drawable arrow = AppCompatResources.getDrawable(requireContext(), icon);
+    if (arrow != null) {
+      arrow = arrow.mutate();
+      arrow.setAutoMirrored(true);
+    }
+    button.setIcon(arrow);
+    button.setOnClickListener(v -> {
+      View focused = mPager.findFocus();
+      if (focused != null) focused.clearFocus(); // ends a selection
+      mPager.setCurrentItem(mPager.getCurrentItem() + step);
+    });
+  }
+
+  private void showNeighbours() {
+    showNeighbour(mPrevious, mPreviousEntry, R.string.reading_previous);
+    showNeighbour(mNext, mNextEntry, R.string.reading_next);
+  }
+
+  private void showNeighbour(@NonNull MaterialButton button, @Nullable DiaryEntry entry,
+                             @StringRes int description) {
+    button.setVisibility(entry == null ? View.INVISIBLE : View.VISIBLE);
+    if (entry == null) return;
+    Locale locale = Locale.getDefault();
+    int year = entry.getYear(), month = entry.getMonth(), day = entry.getDay();
+    boolean sameYear = mEntry == null || mEntry.getYear() == year;
+    button.setText(sameYear ? shortDayMonth(year, month, day, locale)
+        : DateLabels.shortDate(year, month, day, locale));
+    button.setContentDescription(getString(description, sameYear
+        ? DateLabels.dayMonth(year, month, day, locale)
+        : DateLabels.fullDate(year, month, day, locale)));
+  }
+
+  /** "3 Dec" */
+  @NonNull
+  private static String shortDayMonth(int year, int month, int day, @NonNull Locale locale) {
+    SimpleDateFormat format =
+        new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale);
+    format.setTimeZone(TimeZone.getTimeZone("UTC"));
+    return format.format(new Date(DateLabels.toUtcMillis(year, month, day)));
+  }
+
+  // ===== EntryPageAdapter.Host =====
+
+  @NonNull
+  @Override
+  public LiveData<DiaryEntry> getEntry(@NonNull UUID id) {
+    return mReader.getEntry(id);
+  }
+
+  /** While text is selected, dragging must not turn the page. */
+  @Override
+  public void onSelecting(boolean selecting) {
+    mPager.setUserInputEnabled(!selecting);
+  }
+
+  /**
+   * Opens Search with this tag. If this entry was itself opened from the search for a tag, the new
+   * search takes the place of that one: going from tag to tag would pile up screens without end.
+   */
+  @Override
+  public void onTagClicked(@NonNull String tag) {
+    DayViewFragmentDirections.SearchTagAction action = DayViewFragmentDirections.searchTagAction();
+    action.setFilter(SearchFilter.NONE.withTags(Collections.singletonList(tag),
+        SearchFilter.TagMode.ANY).encode());
+    NavBackStackEntry search = searchBelow();
+    if (search == null || !isTagSearch(search)) {
+      NavHelper.navigate(this, action);
+      return;
+    }
+    NavController nav = NavHostFragment.findNavController(this);
+    if (nav.getCurrentDestination() == null
+        || nav.getCurrentDestination().getId() != R.id.dayViewFragment) {
+      return; // a double tap
+    }
+    nav.navigate(action, new NavOptions.Builder()
+        .setPopUpTo(R.id.searchFragment, true)
+        .setEnterAnim(R.anim.nav_enter).setExitAnim(R.anim.nav_exit)
+        .setPopEnterAnim(R.anim.nav_pop_enter).setPopExitAnim(R.anim.nav_pop_exit)
+        .build());
+  }
+
+  /** The Search screen this one was opened from, or null. */
+  @Nullable
+  private NavBackStackEntry searchBelow() {
+    NavBackStackEntry below = NavHostFragment.findNavController(this).getPreviousBackStackEntry();
+    return below != null && below.getDestination().getId() == R.id.searchFragment ? below : null;
+  }
+
+  /** Whether that Search screen was opened by tapping a tag. */
+  private static boolean isTagSearch(@NonNull NavBackStackEntry search) {
+    Bundle arguments = search.getArguments();
+    if (arguments == null) return false;
+    SearchFilter filter =
+        SearchFilter.decode(SearchFragmentArgs.fromBundle(arguments).getFilter());
+    return filter.hasTags()
+        && filter.withTags(Collections.<String>emptyList(), SearchFilter.TagMode.ANY).isEmpty();
+  }
+
+  // ===== Toolbar =====
+
+  private void addMenu() {
     requireActivity().addMenuProvider(new MenuProvider() {
       @Override
       public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
@@ -119,13 +273,13 @@ public class DayViewFragment extends Fragment {
         if (item.getItemId() == R.id.action_edit_entry) {
           if (mEntry != null) {
             DayViewFragmentDirections.EditEntryAction action =
-                DayViewFragmentDirections.editEntryAction(mEntry.getGroup());
-            action.setEntryId(mEntryId);
+                DayViewFragmentDirections.editEntryAction();
+            action.setEntryId(mEntry.getId());
             NavHelper.navigate(DayViewFragment.this, action);
           }
           return true;
         } else if (item.getItemId() == R.id.action_delete_entry) {
-          if (mEntry != null) confirmDelete();
+          if (mEntry != null) confirmDelete(mEntry.getId());
           return true;
         } else if (item.getItemId() == R.id.action_toggle_favorite) {
           if (mEntry != null) toggleFavorite(mEntry);
@@ -134,78 +288,6 @@ public class DayViewFragment extends Fragment {
         return false;
       }
     }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
-
-    // "Entry updated" from the editor.
-    NavHelper.showMessages(this, view);
-  }
-
-  private void showEntry(@NonNull DiaryEntry entry) {
-    Locale locale = Locale.getDefault();
-    mDate.setText(DateLabels.fullDate(entry.getYear(), entry.getMonth(), entry.getDay(), locale));
-    String title = entry.getDesc() == null ? "" : entry.getDesc().trim();
-    mTitle.setText(title.isEmpty() ? getString(R.string.entry_untitled) : title);
-    String text = entry.getText() == null ? "" : entry.getText();
-    mBody.setText(text);
-    mBody.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
-    showMeta(entry.getMood(), WordCount.count(text), locale);
-    showTags(HashtagParser.parse(title + "\n" + text));
-  }
-
-  /** "Good · 312 words · 2 min read" with the mood face; just the words line without a mood. */
-  private void showMeta(@Nullable Integer mood, int words, @NonNull Locale locale) {
-    StringBuilder text = new StringBuilder();
-    StringBuilder spoken = new StringBuilder();
-    if (mood != null) {
-      String moodName = getString(MoodPicker.labelFor(mood));
-      text.append(moodName);
-      spoken.append(getString(R.string.mood_value_description, moodName));
-    }
-    if (words > 0) {
-      String count = getResources().getQuantityString(R.plurals.word_count, words,
-          String.format(locale, "%,d", words));
-      int minutes = WordCount.readingMinutes(words);
-      String time = getResources().getQuantityString(R.plurals.reading_time, minutes, minutes);
-      String wordsAndTime = getString(R.string.entry_meta_separator, count, time);
-      text = text.length() == 0 ? new StringBuilder(wordsAndTime)
-          : new StringBuilder(getString(R.string.entry_meta_separator, text, wordsAndTime));
-      if (spoken.length() > 0) spoken.append(", ");
-      spoken.append(count).append(", ").append(time);
-    }
-    mMeta.setText(text);
-    mMeta.setContentDescription(spoken);
-    mMeta.setVisibility(text.length() == 0 ? View.GONE : View.VISIBLE);
-    Drawable face = null;
-    if (mood != null) {
-      Drawable icon = AppCompatResources.getDrawable(requireContext(), MoodPicker.iconFor(mood));
-      if (icon != null) {
-        face = DrawableCompat.wrap(icon).mutate();
-        int size = Math.round(20 * getResources().getDisplayMetrics().density);
-        face.setBounds(0, 0, size, size);
-        DrawableCompat.setTint(face, MaterialColors.getColor(mMeta, androidx.appcompat.R.attr.colorPrimary));
-      }
-    }
-    TextViewCompat.setCompoundDrawablesRelative(mMeta, face, null, null, null);
-  }
-
-  /** One chip per tag; tapping it searches for "#tag". */
-  private void showTags(@NonNull List<String> tags) {
-    if (tags.equals(mShownTags)) return;
-    mShownTags = tags;
-    mTags.removeAllViews();
-    for (String tag : tags) {
-      String query = HashtagParser.query(tag);
-      Chip chip = new Chip(requireContext(), null,
-          com.google.android.material.R.attr.chipStyle);
-      chip.setText(query);
-      chip.setContentDescription(getString(R.string.tag_search_description, query));
-      chip.setOnClickListener(v -> {
-        DayViewFragmentDirections.SearchTagAction action = DayViewFragmentDirections.searchTagAction();
-        action.setQuery(query);
-        NavHelper.navigate(this, action);
-      });
-      mTags.addView(chip);
-    }
-    mTags.setVisibility(tags.isEmpty() ? View.GONE : View.VISIBLE);
   }
 
   /** Stars/un-stars at once; the LiveData then redraws the icon. */
@@ -214,11 +296,9 @@ public class DayViewFragment extends Fragment {
     mViewModel.setFavorite(entry.getId(), favorite, new DiaryRepository.ResultCallback<Boolean>() {
       @Override
       public void onSuccess(@Nullable Boolean exists) {
-        View view = getView();
-        if (view == null || exists == null || !exists) return;
-        NavHelper.snackbar(DayViewFragment.this, view,
-            getString(favorite ? R.string.favorite_added : R.string.favorite_removed),
-            Snackbar.LENGTH_SHORT).show();
+        if (exists == null || !exists) return;
+        showMessage(favorite ? R.string.favorite_added : R.string.favorite_removed,
+            Snackbar.LENGTH_SHORT);
       }
 
       @Override
@@ -228,35 +308,42 @@ public class DayViewFragment extends Fragment {
     });
   }
 
+  private void showMessage(@StringRes int message, int duration) {
+    View view = getView();
+    if (view == null) return;
+    NavHelper.snackbar(this, view.findViewById(R.id.frame_entry_pages), getString(message), duration)
+        .show();
+  }
+
   /** Asks first (survives rotation). */
-  private void confirmDelete() {
+  private void confirmDelete(@NonNull UUID entryId) {
+    Bundle payload = new Bundle();
+    payload.putString(PAYLOAD_ENTRY_ID, entryId.toString());
     ConfirmDialogFragment.builder(REQUEST_DELETE)
         .title(R.string.delete_entry_title)
         .message(R.string.delete_entry_message)
         .positiveButton(R.string.action_delete)
         .destructive(true)
+        .payload(payload)
         .show(getChildFragmentManager(), REQUEST_DELETE);
   }
 
-  /** Deletes the entry and returns to the previous screen, which shows "Entry deleted". */
-  private void deleteEntry() {
+  /** Moves the entry to the trash and returns to the previous screen, which offers Undo. */
+  private void deleteEntry(@Nullable String entryId) {
     DiaryEntry entry = mEntry;
-    if (entry == null) return;
+    if (entry == null || !entry.getId().toString().equals(entryId)) return;
     mViewModel.delete(entry, new DiaryRepository.ResultCallback<Boolean>() {
       @Override
       public void onSuccess(@Nullable Boolean deleted) {
         if (!isAdded() || getView() == null) return;
-        NavHelper.postMessage(DayViewFragment.this, getString(R.string.entry_deleted));
+        FragmentManager screens = getParentFragmentManager();
         NavHostFragment.findNavController(DayViewFragment.this).popBackStack();
+        NavHelper.showEntryDeleted(screens, mViewModel, entry.getId());
       }
 
       @Override
       public void onError(@NonNull Exception e) {
-        View view = getView();
-        if (view != null) {
-          NavHelper.snackbar(DayViewFragment.this, view, getString(R.string.entry_delete_failed),
-              Snackbar.LENGTH_LONG).show();
-        }
+        showMessage(R.string.entry_delete_failed, Snackbar.LENGTH_LONG);
       }
     });
   }

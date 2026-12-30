@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Toolbar of the entry editor (DayEditFragment): star (favourite, saved with the entry), Save,
-     and Delete in the overflow (hidden for a new entry). -->
+     and "New entry for today" and Delete in the overflow (both hidden for a new entry). -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <item
@@ -13,6 +13,10 @@
       android:icon="@drawable/ic_check"
       android:title="@string/action_save"
       app:showAsAction="ifRoom" />
+  <item
+      android:id="@+id/action_new_entry_today"
+      android:title="@string/action_new_entry_today"
+      app:showAsAction="never" />
   <item
       android:id="@+id/action_delete_entry"
       android:title="@string/action_delete"

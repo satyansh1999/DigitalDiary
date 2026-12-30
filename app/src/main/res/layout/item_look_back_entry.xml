@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One entry in the look back sheet: "2 years ago" or the date, above the title. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="vertical"
+    android:paddingVertical="8dp">
+
+  <TextView
+      android:id="@+id/text_look_back_when"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textAppearance="?attr/textAppearanceLabelMedium"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      tools:text="1 year ago" />
+
+  <TextView
+      android:id="@+id/text_look_back_entry"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="2"
+      android:textAppearance="?attr/textAppearanceBodyLarge"
+      tools:text="Trip to the hills" />
+</LinearLayout>

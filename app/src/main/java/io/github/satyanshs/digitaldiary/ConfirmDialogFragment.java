@@ -58,6 +58,8 @@ public class ConfirmDialogFragment extends SecureDialogFragment {
   private static final String ARG_MESSAGE = "message";
   private static final String ARG_POSITIVE_RES = "positive_res";
   private static final String ARG_NEGATIVE_RES = "negative_res";
+  private static final String RESULT_NEUTRAL = "confirm_dialog_neutral";
+  private static final String ARG_NEUTRAL_RES = "neutral_res";
   private static final String ARG_DESTRUCTIVE = "destructive";
   private static final String ARG_PAYLOAD = "payload";
   private static final String STATE_DELIVERED = "delivered";
@@ -73,6 +75,11 @@ public class ConfirmDialogFragment extends SecureDialogFragment {
   /** @return true if {@code result} (from the result listener) means "confirmed". */
   public static boolean isConfirmed(@NonNull Bundle result) {
     return result.getBoolean(RESULT_CONFIRMED, false);
+  }
+
+  /** @return whether the third button was pressed ({@link Builder#neutralButton}). */
+  public static boolean isNeutral(@NonNull Bundle result) {
+    return result.getBoolean(RESULT_NEUTRAL, false);
   }
 
   /** @return the payload given to the builder, or an empty Bundle. */
@@ -130,6 +137,13 @@ public class ConfirmDialogFragment extends SecureDialogFragment {
       return this;
     }
 
+    /** A third button, for example Discard next to Save; see {@link #isNeutral}. None by default. */
+    @NonNull
+    public Builder neutralButton(@StringRes int label) {
+      mArgs.putInt(ARG_NEUTRAL_RES, label);
+      return this;
+    }
+
     /** Red positive button, for irreversible actions. Default false. */
     @NonNull
     public Builder destructive(boolean destructive) {
@@ -184,9 +198,13 @@ public class ConfirmDialogFragment extends SecureDialogFragment {
     CharSequence message = text(args, ARG_MESSAGE, ARG_MESSAGE_RES);
     if (message != null) builder.setMessage(message);
     builder.setPositiveButton(args.getInt(ARG_POSITIVE_RES, android.R.string.ok),
-        (d, which) -> deliver(true));
+        (d, which) -> deliver(true, false));
     builder.setNegativeButton(args.getInt(ARG_NEGATIVE_RES, R.string.action_cancel),
-        (d, which) -> deliver(false));
+        (d, which) -> deliver(false, false));
+    int neutral = args.getInt(ARG_NEUTRAL_RES, 0);
+    if (neutral != 0) {
+      builder.setNeutralButton(neutral, (d, which) -> deliver(false, true));
+    }
     return builder.create();
   }
 
@@ -201,7 +219,7 @@ public class ConfirmDialogFragment extends SecureDialogFragment {
   @Override
   public void onCancel(@NonNull DialogInterface dialog) {
     super.onCancel(dialog);
-    deliver(false);
+    deliver(false, false);
   }
 
   @Override
@@ -211,12 +229,13 @@ public class ConfirmDialogFragment extends SecureDialogFragment {
   }
 
   /** Sends the answer once. */
-  private void deliver(boolean confirmed) {
+  private void deliver(boolean confirmed, boolean neutral) {
     if (mDelivered) return;
     mDelivered = true;
     Bundle args = requireArguments();
     Bundle result = new Bundle();
     result.putBoolean(RESULT_CONFIRMED, confirmed);
+    result.putBoolean(RESULT_NEUTRAL, neutral);
     Bundle payload = args.getBundle(ARG_PAYLOAD);
     result.putBundle(RESULT_PAYLOAD, payload == null ? new Bundle() : payload);
     String key = args.getString(ARG_REQUEST_KEY);

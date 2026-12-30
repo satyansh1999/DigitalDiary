@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tags to search for (SearchTagsSheet). The list (item_search_check.xml) takes the height that is
+  left, so a long one scrolls between the title and the button.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="16dp">
+
+  <TextView
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:accessibilityHeading="true"
+      android:text="@string/search_filter_tags"
+      android:textAppearance="?attr/textAppearanceHeadlineSmall"
+      tools:ignore="UnusedAttribute" />
+
+  <com.google.android.material.chip.ChipGroup
+      android:id="@+id/chips_tag_mode"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      app:checkedChip="@id/chip_tags_any"
+      app:chipSpacingVertical="0dp"
+      app:selectionRequired="true"
+      app:singleSelection="true">
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/chip_tags_any"
+        style="@style/Widget.Material3.Chip.Filter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:saveEnabled="false"
+        android:text="@string/search_tags_any" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/chip_tags_all"
+        style="@style/Widget.Material3.Chip.Filter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:saveEnabled="false"
+        android:text="@string/search_tags_all" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/chip_tags_none"
+        style="@style/Widget.Material3.Chip.Filter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:saveEnabled="false"
+        android:text="@string/search_tags_none" />
+  </com.google.android.material.chip.ChipGroup>
+
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/layout_find_tag"
+      style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:hint="@string/search_tags_find"
+      android:visibility="gone"
+      app:endIconMode="clear_text"
+      tools:visibility="visible">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/edit_find_tag"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLength="60"
+        android:maxLines="1" />
+  </com.google.android.material.textfield.TextInputLayout>
+
+  <TextView
+      android:id="@+id/text_no_tag_found"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:text="@string/search_tags_no_match"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      android:textColor="?attr/colorOnSurfaceVariant"
+      android:visibility="gone" />
+
+  <androidx.recyclerview.widget.RecyclerView
+      android:id="@+id/list_search_tags"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_marginTop="8dp"
+      android:layout_weight="1"
+      app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+      tools:listitem="@layout/item_search_check" />
+
+  <com.google.android.material.button.MaterialButton
+      android:id="@+id/button_search_tags_done"
+      style="@style/Widget.DigitalDiary.Button.Tonal"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_gravity="end"
+      android:layout_marginTop="8dp"
+      android:text="@string/tags_done" />
+</LinearLayout>

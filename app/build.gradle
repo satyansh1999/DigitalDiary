@@ -12,8 +12,8 @@ android {
     minSdk = 21
     // Kept at 34 (not 35) to avoid the forced edge-to-edge layout behaviour of API 35.
     targetSdk = 34
-    versionCode = 6
-    versionName = "5.1"
+    versionCode = 7
+    versionName = "6.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -69,6 +69,10 @@ dependencies {
   // 2.9.0 matches the lifecycle version the libraries above already resolve to; lifecycle 2.10+
   // needs minSdk 23.
   implementation 'androidx.lifecycle:lifecycle-process:2.9.0'
+
+  // Automatic backup while the app is closed (Upkeep). Needs no network; the newest version with
+  // minSdk 21.
+  implementation 'androidx.work:work-runtime:2.10.5'
 
   def room_version = "2.7.2"
   implementation "androidx.room:room-runtime:$room_version"

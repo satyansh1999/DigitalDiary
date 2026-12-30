@@ -67,12 +67,6 @@ public final class HashtagParser {
     return tags;
   }
 
-  /** @return {@code "#" + tag}, the search query for a tag. */
-  @NonNull
-  public static String query(@NonNull String tag) {
-    return "#" + tag;
-  }
-
   /** True if the {@code #} at {@code index} is at the start of the text or after a separator. */
   private static boolean startsWord(@NonNull CharSequence text, int index) {
     if (index == 0) return true;

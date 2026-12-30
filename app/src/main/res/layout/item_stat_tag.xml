@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Statistics: one tag of "Tags over time": its name (opens its entries) and its bars. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+  <TextView
+      android:id="@+id/text_stat_tag"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginEnd="8dp"
+      android:layout_weight="3"
+      android:background="?attr/selectableItemBackground"
+      android:ellipsize="end"
+      android:gravity="center_vertical"
+      android:maxLines="2"
+      android:minHeight="48dp"
+      android:textAppearance="?attr/textAppearanceBodyMedium"
+      tools:text="Travel" />
+
+  <io.github.satyanshs.digitaldiary.StatsBarChartView
+      android:id="@+id/chart_stat_tag"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="7" />
+</LinearLayout>
