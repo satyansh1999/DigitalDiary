@@ -666,7 +666,7 @@ What is stored where, and what that means, is in [SECURITY.md sections 9, 11 and
 
 **Save as PDF or text.** `TextExport.start(fragment, filter, query)` is called from the year menu, Search and Settings, `startMonth(fragment, folder)` from the month menu and the month screen. A month is first chosen by its folder (`SearchFilter.withFolder`), so entries dated outside it are included; once a date or a shortcut is used, only dates count (`ExportPeriod`). A range up to the last day of a month ends on day 31 (`Days.monthEnd`), so that impossible dates of old versions (31 February) are not lost.
 
-`TextExportSheet` has the dates, the number of entries, the format, the cover switch and the warning that the file is not encrypted, then opens `CreateDocument` under `AppLock.launchExternal`. `TextExportViewModel` finds the entries (`ExportText.select`, the same rules as Search, oldest first) and writes them on its own thread, only while the app is unlocked; a file that fails is deleted. `ExportPdf` runs twice over the entries, first only measuring: that gives the total for "Page 2 of 9" and the page of each month for the contents. It lays out one paragraph at a time on A4 pages with `PdfDocument`, so long entries are never cut.
+`TextExportSheet` has the dates, the number of entries, the format, the cover switch and the warning that the file is not encrypted, then opens `CreateDocument` under `AppLock.launchExternal`. `TextExportViewModel` finds the entries (`ExportText.select`, the same rules as Search, oldest first) and writes them on its own thread, only while the app is unlocked; a file that fails is deleted. `ExportPdf` runs twice over the entries, first only measuring: that gives the total for "Page 2 of 9" and the page of each month for the contents. It lays out one paragraph at a time on A4 pages with `PdfDocument`, so long entries are never cut. A month begins on a new page, and so does an entry that has no room on the rest of a page (`fits`).
 
 ## Writing: editor, drafts, tags and reading screen
 
@@ -795,7 +795,7 @@ Because export encryption runs on the repository executor, writes submitted duri
 
 ## Tests
 
-Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.1: **440 JVM tests in 43 classes** and **55 instrumented tests in 12 classes**.
+Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest` (device or emulator). Counts are for version 6.1: **440 JVM tests in 43 classes** and **57 instrumented tests in 12 classes**.
 
 | Test | Type | Tests | Covers |
 |---|---|---|---|
@@ -848,7 +848,7 @@ Run `./gradlew testDebugUnitTest` (JVM) and `./gradlew connectedDebugAndroidTest
 | `DayFragmentTest` | Instrumented | 2 | `FragmentScenario` with a `TestNavHostController`: the "New entry" FAB navigates to `dayEditFragment`; a new-entry draft shows the draft card. |
 | `DiaryDaoTest` | Instrumented | 10 | In-memory Room: previews (truncation, tie-break), rows with the whole text, moods of a year, stats rows, `setFavorite`, `deleteEverything`, null group, pre-v5 same-day order, counts with orphans, entries on one day. |
 | `DiaryRepositoryTest` | Instrumented | 15 | Timestamps, update of a deleted row, a failed write reported instead of crashing, month undo, drafts, `setFavorite`, saving creates or changes the month, trash (restore, 30 days, imports), import merging months and re-homing an empty-group row, export count, counts and `deleteAll`. |
-| `ExportPdfDeviceTest` | Instrumented | 2 | Pages are numbered to the last one, over several pages; the cover has no number and the contents follow it. |
+| `ExportPdfDeviceTest` | Instrumented | 4 | Pages are numbered to the last one, over several pages; the cover has no number and the contents follow it; months and entries that don't fit begin a page. |
 | `DiscoverScreensTest` | Instrumented | 11 | Calendar month from the arguments, recreation, swipe and year view; search pre-fills query and filter, dates sheet; statistics opens, also on a year, and keeps its period. |
 | `LauncherAliasesDeviceTest` | Instrumented | 2 | Every alias targets the lock screen, which is not exported; switching leaves one launcher entry. |
 | `MigrationTest` | Instrumented | 3 | `MigrationTestHelper` 1 → 2 and 2 → 3 keep the data, apply defaults and add the index and the trash; the migrated database opens with Room. |

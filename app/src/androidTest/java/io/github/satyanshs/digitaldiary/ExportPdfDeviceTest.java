@@ -138,4 +138,31 @@ public class ExportPdfDeviceTest {
     assertEquals(count, write(Collections.unmodifiableList(rows()),
         new ExportPdf.Cover("My diary", "x"), "export-test-cover.pdf", new Words()));
   }
+
+  /** An entry of so many short lines. */
+  private static EntryRow row(int year, int month, int day, int lines) {
+    EntryRow row = new EntryRow();
+    row.id = UUID.randomUUID();
+    row.year = year;
+    row.month = month;
+    row.day = day;
+    StringBuilder text = new StringBuilder("line");
+    for (int i = 1; i < lines; i++) text.append("\nline");
+    row.text = text.toString();
+    return row;
+  }
+
+  @Test
+  public void eachMonthBeginsAPage() throws Exception {
+    List<EntryRow> rows = Arrays.asList(row(2024, 0, 5, 2), row(2024, 1, 5, 2), row(2024, 1, 6, 2),
+        row(2025, 1, 5, 2));
+    assertEquals(3, write(rows, null, "export-test.pdf", new Words()));
+  }
+
+  /** Three of 24 lines would take two pages if they were divided. */
+  @Test
+  public void entryThatDoesNotFitBeginsTheNextPage() throws Exception {
+    List<EntryRow> rows = Arrays.asList(row(2024, 0, 5, 24), row(2024, 0, 6, 24), row(2024, 0, 7, 24));
+    assertEquals(3, write(rows, null, "export-test.pdf", new Words()));
+  }
 }

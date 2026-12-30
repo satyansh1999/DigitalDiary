@@ -28,8 +28,9 @@ import java.util.Locale;
  * and a list of the months can come first. Android lays out the lines, so Hindi, emoji and
  * right-to-left text look as they do in the app.
  *
- * <p>One paragraph is laid out at a time and lines are never divided between pages, so an entry of
- * any length flows on without a lost or cut line, and only the finished pages stay in memory.
+ * <p>A month begins on a new page, and an entry that does not fit on the rest of a page begins on
+ * the next one. Only an entry longer than a page is divided: one paragraph is laid out at a time and
+ * lines are never cut, so it flows on without a lost line, and only the finished pages stay in memory.
  *
  * <p>The number of pages and the pages of the months are only known at the end, so everything is
  * done twice: first only measured ({@link #mDocument} is null), then drawn.
@@ -65,7 +66,6 @@ final class ExportPdf {
   private static final float LINE_SPACING = 1.3f;
   private static final int LINE_GAP = 3;
   private static final int ENTRY_GAP = 20;
-  private static final int MONTH_GAP = 30;
   private static final int CONTENTS_LINE = 22;
   private static final float DOT_RADIUS = 3.5f;
   private static final int DOT_SPACE = 13;
@@ -151,9 +151,12 @@ final class ExportPdf {
     for (int i = 0; i < mRows.size(); i++) {
       EntryRow row = mRows.get(i);
       if (next < mMonths.size() && mMonths.get(next).first == i) {
-        drawMonth(next++, row);
+        if (next > 0) newPage();
+        drawMonth(next++);
+      } else if (fits(row)) {
+        mY += ENTRY_GAP;
       } else {
-        startEntry(row, ENTRY_GAP, 0);
+        newPage();
       }
       drawEntry(row);
       progress.onWritten(i + 1);
@@ -213,41 +216,37 @@ final class ExportPdf {
 
   // --- Months and entries ------------------------------------------------------------------------------
 
-  /** The heading of a month, on the same page as the beginning of its first entry. */
-  private void drawMonth(int index, @NonNull EntryRow first) {
+  /** The heading of a month, at the top of a page. */
+  private void drawMonth(int index) {
     ExportText.Month month = mMonths.get(index);
-    String name = month.name(mLocale), entries = mWords.entries(month.count);
-    float height = layout(name, mHeading, WIDTH).getHeight()
-        + layout(entries, mSmall, WIDTH).getHeight() + 2 * LINE_GAP + 12;
-    startEntry(first, MONTH_GAP, height);
     mMonthPages[index] = mPageNumber;
-    draw(name, mHeading, MARGIN, WIDTH);
-    draw(entries, mSmall, MARGIN, WIDTH);
+    draw(month.name(mLocale), mHeading, MARGIN, WIDTH);
+    draw(mWords.entries(month.count), mSmall, MARGIN, WIDTH);
     mY += 12;
   }
 
-  /**
-   * Leaves a gap, or begins a page if there is no room for what comes first: the date, title and
-   * first two lines never stand alone at the end of a page.
-   *
-   * @param above height of what is drawn before the entry
-   */
-  private void startEntry(@NonNull EntryRow row, int gap, float above) {
-    if (mY == MARGIN) return;
+  /** Whether the whole entry has room on the rest of the page, after a gap. */
+  private boolean fits(@NonNull EntryRow row) {
     ExportText.Entry entry = ExportText.entry(row, mWords, mLocale);
-    float needed = 2 * mText.getTextSize() * 1.8f;
+    float room = BOTTOM - mY - ENTRY_GAP;
+    if (room < DAY_HEIGHT) return false;
+    // As drawEntry() does it; the gap below the last line may be cut off.
+    room += LINE_GAP;
     if (!entry.title.isEmpty()) {
-      needed += layout(entry.title, mTitle, ENTRY_WIDTH).getHeight() + LINE_GAP;
+      room -= layout(entry.title, mTitle, ENTRY_WIDTH).getHeight() + LINE_GAP;
     }
     if (!entry.line.isEmpty()) {
-      needed += layout(entry.line, mSmall, ENTRY_WIDTH - DOT_SPACE).getHeight() + LINE_GAP;
+      room -= layout(entry.line, mSmall, entry.mood == 0 ? ENTRY_WIDTH : ENTRY_WIDTH - DOT_SPACE)
+          .getHeight() + LINE_GAP;
     }
-    needed = above + Math.max(needed, DAY_HEIGHT);
-    if (mY + gap + needed > BOTTOM && needed < BOTTOM - MARGIN) {
-      newPage();
-    } else {
-      mY += gap;
+    int start = 0;
+    while (!entry.text.isEmpty() && start <= entry.text.length() && room >= 0) {
+      int end = entry.text.indexOf('\n', start);
+      if (end < 0) end = entry.text.length();
+      room -= layout(entry.text.substring(start, end), mText, ENTRY_WIDTH).getHeight() + LINE_GAP;
+      start = end + 1;
     }
+    return room >= 0;
   }
 
   private void drawEntry(@NonNull EntryRow row) {

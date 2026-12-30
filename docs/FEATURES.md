@@ -20,7 +20,7 @@ Everything Digital Diary 6.1 does, by area. For what changed in each version see
 - **Calendar and Statistics** cards show how many days you wrote this month and your current streak ("Streak 4").
 - **Write** opens today's entry: the unsaved one if there is one, else today's latest entry, else an empty one. Hold it to choose another day. For a second entry on the same day use **New entry for today** in the editor's ⋮ menu, or the calendar.
 - **Unsaved entries.** A line names the day of an entry you never saved, with **Continue**. If there are several it opens a list. Hold the line to discard it. The line never shows diary text.
-- **Look back.** A small grey line for entries from today's date in earlier years ("On this day, 2"), else from this week in earlier years (three days either side), else just "Look back" for a random one. It opens a sheet with all three; the random entry has a button for another one and avoids the last ten.
+- **Look back.** A small grey line for entries from today's date in earlier years ("On this day, 2"), else from this week in earlier years (three days either side), else just "Look back" for a random one. It opens a sheet with all three, each entry on a card that opens it; the random entry has a button for another one and avoids the last ten.
 - **Years.** Months are grouped by year with the number of entries. Tap a year to open or close it; the latest is open at first and your choice is remembered. Hold a year for **Save as PDF or text** and **Statistics of 2025**. The + on the latest year opens **New month**: a year (arrows or typing) and a grid of twelve months. You rarely need it, because a month appears by itself when you save an entry in it.
 - **A month's ⋮ menu** (or a long press): **Filter this month** (opens Search with the month set), **Save as PDF or text**, **Change month**, **Delete month**. Deleting says how many entries move to the trash and can be undone.
 
@@ -62,7 +62,7 @@ All computed on the device.
 In the ⋮ menu of a month, on a long press of a year, in Search for whatever was found (a tag, for example), and in **Settings > Backup**.
 
 - **Dates.** Choose **From** and **To**, or tap **This month**, **Last 3 months** (this month and the two before), **This year** or **Whole diary**. From a month or a year its dates are already filled in. From a search only what was found is saved, and the widest choice is **All dates**. The sheet shows how many entries that is.
-- **PDF** is laid out like a journal: a heading for each month with its number of entries, the day in the margin, the title, one line with mood, favourite and tags, and the whole text. Each page has the dates and its number. **Cover and contents** adds a first page and a list of the months with their pages.
+- **PDF** is laid out like a journal: a heading for each month with its number of entries, the day in the margin, the title, one line with mood, favourite and tags, and the whole text. Each month begins on a new page. An entry that doesn't fit on the rest of a page begins on the next one; only an entry longer than a page is divided. Each page has the dates and its number. **Cover and contents** adds a first page and a list of the months with their pages.
 - **Text** is a plain file with the same month headings.
 
 Then you choose where to save. The app warns you first: unlike a backup, anyone who gets this file can read it. Entries are in order, oldest first. The file can't be imported again; use a backup for that.
