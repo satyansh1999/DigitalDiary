@@ -28,4 +28,25 @@
     <item name="chipSurfaceColor">@android:color/transparent</item>
     <item name="chipBackgroundColor">@color/sheet_chip_background</item>
   </style>
+
+  <!--
+    Tags on the reading screen: small and in a quiet colour, so that they stay behind the text. The height is in
+    sp because a chip doesn't grow with its text. No 48dp touch target: it would spread the rows.
+  -->
+  <style name="Widget.DigitalDiary.EntryTag" parent="Widget.Material3.Chip.Suggestion">
+    <item name="android:checkable">false</item>
+    <item name="android:textAppearance">?attr/textAppearanceLabelMedium</item>
+    <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    <item name="chipSurfaceColor">@android:color/transparent</item>
+    <item name="chipBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+    <item name="chipStrokeWidth">0dp</item>
+    <item name="chipMinHeight">24sp</item>
+    <item name="chipStartPadding">4dp</item>
+    <item name="textStartPadding">6dp</item>
+    <item name="textEndPadding">6dp</item>
+    <item name="chipEndPadding">4dp</item>
+    <item name="chipCornerRadius">12sp</item>
+    <item name="shapeAppearanceOverlay">@null</item>
+    <item name="ensureMinTouchTargetSize">false</item>
+  </style>
 </resources>

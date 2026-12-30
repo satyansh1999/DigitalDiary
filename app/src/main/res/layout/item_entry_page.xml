@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   One entry on the reading screen (EntryPageAdapter): full date, title, a meta line (mood face and
-  name, word count, reading time), the tags as chips (tap to search) and the selectable text.
+  name, word count, reading time), the tags as small chips (tap to search) and the selectable text.
 -->
 <io.github.satyanshs.digitaldiary.EntryPageView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -54,7 +54,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:visibility="gone"
-        app:chipSpacingVertical="0dp"
+        app:chipSpacingHorizontal="6dp"
+        app:chipSpacingVertical="8dp"
         tools:visibility="visible" />
 
     <TextView

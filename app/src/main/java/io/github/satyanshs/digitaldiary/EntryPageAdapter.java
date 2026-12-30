@@ -198,8 +198,9 @@ class EntryPageAdapter extends RecyclerView.Adapter<EntryPageAdapter.PageHolder>
       mShownTags = tags;
       mTags.removeAllViews();
       Context context = itemView.getContext();
+      LayoutInflater inflater = LayoutInflater.from(context);
       for (String tag : tags) {
-        Chip chip = new Chip(context, null, com.google.android.material.R.attr.chipStyle);
+        Chip chip = (Chip) inflater.inflate(R.layout.item_entry_tag, mTags, false);
         chip.setText(tag);
         chip.setContentDescription(context.getString(R.string.tag_search_description, tag));
         chip.setOnClickListener(v -> mHost.onTagClicked(tag));

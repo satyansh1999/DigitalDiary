@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reading screen: a tag of the entry (EntryPageAdapter); a tap searches for it. -->
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.DigitalDiary.EntryTag"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    tools:text="family" />

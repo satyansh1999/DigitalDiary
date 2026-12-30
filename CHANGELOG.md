@@ -11,6 +11,7 @@ Installs over v6.0 and older and keeps all entries. The database and the backup 
 - **Save as PDF or text** takes any dates: From and To, or This month, Last 3 months, This year and Whole diary. It shows how many entries that is. It can also be opened from Settings > Backup.
 - **The PDF looks like a journal:** month headings with the number of entries, the day in the margin, mood, favourite and tags on one line, and page numbers with the dates. Each month begins on a new page, and an entry that doesn't fit on the rest of a page begins on the next one. A cover and a list of contents are optional. The text file has the same month headings.
 - **Look back** on the home screen is a small grey line without a card. A random entry is now simply called "Look back". In its sheet each entry is a card with its title, the beginning of its text, its mood and an arrow.
+- **Tags on the reading screen** are smaller: soft pills in a quiet colour of the theme, without an outline.
 
 Tests: 440 JVM tests in 43 classes and 57 instrumented tests in 12 classes. Lint: 0 errors.
 
